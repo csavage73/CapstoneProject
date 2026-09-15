@@ -1,7 +1,6 @@
 -- Reference DDL for the StudyPath schema (24 tables).
 -- This is the Postgres SQL Django's migrations generate from core/models.py.
 -- It is not applied directly; `python manage.py migrate` is the source of truth.
--- Kept here for documentation/grading purposes.
 
 BEGIN;
 --
