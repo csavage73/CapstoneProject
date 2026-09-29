@@ -20,5 +20,10 @@ from django.urls import path, include
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+<<<<<<< Updated upstream
     path("", include("core.urls")),
 ]
+=======
+    path("", include("accounts.urls")),
+]
+>>>>>>> Stashed changes
