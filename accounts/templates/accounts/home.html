@@ -1,0 +1,7 @@
+<h1>StudyPath</h1>
+{% if user.is_authenticated %}
+    <p>Welcome, {{ user.display_name|default:user.email }}!</p>
+    <a href="{% url 'logout' %}">Log out</a>
+{% else %}
+    <p><a href="{% url 'login' %}">Log in</a> or <a href="{% url 'signup' %}">Sign up</a></p>
+{% endif %}

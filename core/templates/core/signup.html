@@ -1,0 +1,14 @@
+<h1>Sign Up</h1>
+{% if messages %}
+    {% for message in messages %}
+        <p style="color: red;">{{ message }}</p>
+    {% endfor %}
+{% endif %}
+<form method="post">
+    {% csrf_token %}
+    <label>Email: <input type="email" name="email" required></label><br>
+    <label>Display Name: <input type="text" name="display_name"></label><br>
+    <label>Password: <input type="password" name="password" required></label><br>
+    <label>Confirm Password: <input type="password" name="password_confirm" required></label><br>
+    <button type="submit">Sign Up</button>
+</form>
