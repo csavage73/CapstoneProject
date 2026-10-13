@@ -426,6 +426,7 @@
     mood('dw-confident', n ? 'Yay! Welcome, ' + n + '!' : "Yay! Let's study!", 'hop');
     submit.disabled = true; submit.textContent = 'Creating…';
     toast.classList.add('show');
+    setTimeout(function () { if (location.protocol === 'file:') location.href = 'onboarding.html'; }, 1800);
     clearTimeout(timer);
     timer = setTimeout(function () { toast.classList.remove('show'); submit.disabled = false; submit.textContent = 'Create account'; delete hero.dataset.done; mood('dw-happy', "Hi! I'm Dewey!"); }, 3200);
   });

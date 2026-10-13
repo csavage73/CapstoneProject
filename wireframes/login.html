@@ -324,7 +324,7 @@
       </form>
 
       <div class="divider">or</div>
-      <a class="btn-alt" href="#">Create an account</a>
+      <a class="btn-alt" href="signup.html">Create an account</a>
 
       <p class="demo"><b>Demo only.</b> Try <code>marco@example.com</code> / <code>studypath</code> to see Dewey cheer. Anything else shows an error.</p>
     </div>
@@ -391,6 +391,7 @@
       mood('dw-confident', "Yay! Let's study!", 'hop');
       submit.disabled = true; submit.textContent = 'Logging in…';
       toast.classList.add('show');
+      setTimeout(function () { if (location.protocol === 'file:') location.href = 'dashboard.html'; }, 1800);
       clearTimeout(timer);
       timer = setTimeout(function () { toast.classList.remove('show'); submit.disabled = false; submit.textContent = 'Log in'; delete hero.dataset.done; mood(idle.face, idle.text); }, 3200);
     } else {
