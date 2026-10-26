@@ -93,6 +93,20 @@ Store the answer here. Wrong answers in `main` sessions feed the `review` sessio
 ### `GET api/dashboard/`
 Returns the dashboard state.
 
+## Access gate (who can see the dashboard)
+Only paying students use the app. The flow is: sign up, onboarding questions, diagnostic,
+scores, payment, then the site. So every page and API in this app (dashboard, sessions,
+profile and the rest) requires an ACTIVE Pro subscription.
+
+- A student who has a diagnostic result but no active subscription should be sent to the
+  results and payment screen, not the dashboard.
+- A student with no diagnostic yet should be sent back into onboarding and the diagnostic.
+- API calls from an unpaid student should return `403` with `{"error": "subscription_required"}`.
+  The page will treat that as "send them to the payment screen".
+- When a subscription ends, the student keeps their results and history (they are not
+  deleted), but loses access until they subscribe again.
+- The dashboard state has no "free plan" case, so nothing about the plan tier needs to be in the JSON.
+
 ## Errors
 Return `{"error": "message"}` with 400 / 403 / 404. The page shows a friendly "try again"
 message for any failure and never loses the student's timer.

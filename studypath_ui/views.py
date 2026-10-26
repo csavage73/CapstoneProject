@@ -22,7 +22,8 @@ from django.views.decorators.http import require_GET, require_POST
 from . import mock_backend as backend  # TODO(backend): swap for real queries
 
 
-# TODO(backend): add @login_required to every view in this file.
+# TODO(backend): add @login_required to every view in this file, plus a check for an ACTIVE Pro
+# subscription (see "Access gate" in DATA_CONTRACT.md). Unpaid students go to the payment screen.
 
 @ensure_csrf_cookie
 def dashboard(request):

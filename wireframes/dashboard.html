@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #FFFFFF;
+    --line: #E1E9E7;
+    --ink: #243532;
+    --ink-soft: #66797A;
+
+    --green: #3DBE6C;
+    --green-edge: #2B9C55;
+    --green-tint: #E3F6EA;
+    --blue: #2E9BE8;
+    --blue-edge: #1E7CC2;
+    --blue-tint: #E0F0FC;
+    --gold: #FFC445;
+    --gold-edge: #E09E1A;
+    --orange: #FF8F3A;
+    --orange-tint: #FFEAD6;
+    --lock: #E6ECEA;
+    --lock-edge: #CCD6D3;
+    --lock-ink: #A0AEAB;
+    --on-solid: #FFFFFF;
+    --belly: #D6F4E1;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B;
+      --card: #142527;
+      --line: #264244;
+      --ink: #E6F1EF;
+      --ink-soft: #9DB6B2;
+      --green: #4CCB7A;
+      --green-edge: #2F9F58;
+      --green-tint: #17342A;
+      --blue: #4AAEF2;
+      --blue-edge: #2A86C6;
+      --blue-tint: #15303F;
+      --gold: #FFCB5C;
+      --gold-edge: #D9A02A;
+      --orange: #FFA05C;
+      --orange-tint: #3A2A1B;
+      --lock: #1F3335;
+      --lock-edge: #162A2C;
+      --lock-ink: #607C78;
+      --on-solid: #0E1A1B;
+      --belly: #BFE9CE;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B;
+    --card: #142527;
+    --line: #264244;
+    --ink: #E6F1EF;
+    --ink-soft: #9DB6B2;
+    --green: #4CCB7A;
+    --green-edge: #2F9F58;
+    --green-tint: #17342A;
+    --blue: #4AAEF2;
+    --blue-edge: #2A86C6;
+    --blue-tint: #15303F;
+    --gold: #FFCB5C;
+    --gold-edge: #D9A02A;
+    --orange: #FFA05C;
+    --orange-tint: #3A2A1B;
+    --lock: #1F3335;
+    --lock-edge: #162A2C;
+    --lock-ink: #607C78;
+    --on-solid: #0E1A1B;
+    --belly: #BFE9CE;
+  }
+
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ico { width: 24px; height: 24px; flex-shrink: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) 340px;
+    gap: 36px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px;
+    align-items: start;
+  }
+
+  /* Left nav */
+  .side { position: sticky; top: 0; padding: 28px 0; display: flex; flex-direction: column; gap: 26px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); padding-left: 8px; }
+  .nav { display: flex; flex-direction: column; gap: 6px; }
+  .nav a {
+    display: flex; align-items: center; gap: 16px;
+    padding: 11px 16px;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    font-weight: 800; font-size: 15.5px;
+    color: var(--ink-soft);
+  }
+  .nav a:hover { background: var(--green-tint); }
+  .nav a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+
+  /* Mobile-only top bar */
+  .topbar { display: none; }
+
+  /* Center */
+  .center { padding: 28px 0 80px; min-width: 0; }
+  .banner {
+    background: var(--green);
+    color: var(--on-solid);
+    border-radius: 18px;
+    border-bottom: 5px solid var(--green-edge);
+    padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .banner h1 { font-size: 19px; font-weight: 900; line-height: 1.2; }
+  .banner p { font-size: 14px; font-weight: 700; margin-top: 3px; opacity: .92; }
+  .banner .btn-ghost {
+    flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,.55);
+    border-bottom-width: 4px;
+    border-radius: 14px;
+    padding: 9px 16px;
+    font-weight: 800; font-size: 14.5px;
+    color: inherit;
+  }
+  :root[data-theme="dark"] .banner .btn-ghost { border-color: rgba(14,26,27,.45); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .banner .btn-ghost { border-color: rgba(14,26,27,.45); } }
+
+  .path { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 26px 0 10px; }
+  .day-div {
+    width: 100%;
+    display: flex; align-items: center; gap: 14px;
+    color: var(--ink-soft); font-weight: 800; font-size: 14.5px;
+    margin: 6px 0;
+  }
+  .day-div::before, .day-div::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 1px; }
+  .day-div.today { color: var(--blue); }
+  .day-div.today::before, .day-div.today::after { background: var(--blue-tint); }
+
+  .pnode {
+    display: flex; flex-direction: column; align-items: center;
+    width: 100%;
+    transform: translateX(var(--x, 0px));
+  }
+  .node {
+    width: 74px; height: 74px;
+    border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    color: var(--on-solid);
+    background: var(--green);
+    box-shadow: 0 6px 0 var(--green-edge);
+    cursor: default;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .node .ico { width: 34px; height: 34px; }
+  .node.current { width: 84px; height: 84px; background: var(--blue); box-shadow: 0 7px 0 var(--blue-edge); cursor: pointer; }
+  .node.current:active { transform: translateY(4px); box-shadow: 0 3px 0 var(--blue-edge); }
+  .node.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.chest { background: var(--gold); box-shadow: 0 6px 0 var(--gold-edge); color: var(--on-solid); }
+  .node.chest.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.missed { background: var(--orange-tint); color: var(--orange); box-shadow: none; border: 3px dashed var(--orange); }
+
+  .start {
+    position: relative;
+    margin-bottom: 14px;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 7px 16px;
+    font-weight: 900; font-size: 15px;
+    color: var(--blue);
+    animation: bob 1.8s ease-in-out infinite;
+  }
+  .start::after {
+    content: ""; position: absolute; left: 50%; bottom: -8px;
+    width: 12px; height: 12px; background: var(--card);
+    border-right: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+  .plabel { margin-top: 16px; text-align: center; max-width: 240px; }
+  .ptitle { font-size: 16px; font-weight: 800; line-height: 1.25; }
+  .psub { margin-top: 3px; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.lr { background: var(--green); }
+  .dot.rc { background: var(--blue); }
+  .pnode.is-locked .ptitle { color: var(--lock-ink); }
+  .pnode.is-missed .psub { color: var(--orange); }
+
+  /* Right widgets */
+  .widgets { padding: 28px 0 80px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card h2 { font-size: 17px; font-weight: 800; }
+
+  .mascot { display: flex; align-items: center; gap: 12px; }
+  .mascot svg { width: 86px; height: 86px; flex-shrink: 0; }
+  .bubble {
+    position: relative;
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    padding: 11px 14px;
+    font-size: 14.5px; font-weight: 700; line-height: 1.4;
+  }
+  .bubble::before {
+    content: ""; position: absolute; left: -8px; top: 50%;
+    width: 12px; height: 12px; background: var(--card);
+    border-left: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  .streak-top { display: flex; align-items: center; gap: 12px; }
+  .streak-top svg { width: 40px; height: 40px; flex-shrink: 0; }
+  .streak-num { font-size: 26px; font-weight: 900; color: var(--orange); line-height: 1.1; }
+  .streak-sub { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+  .week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 16px; }
+  .wd { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .wd i {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--lock);
+  }
+  .wd.done i { background: var(--orange); color: var(--on-solid); }
+  .wd.today i { background: var(--orange-tint); box-shadow: inset 0 0 0 3px var(--orange); }
+  .wd.today { color: var(--ink); }
+  .wd .ico { width: 16px; height: 16px; }
+
+  .goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .goal-head span { font-size: 14px; color: var(--ink-soft); font-weight: 700; }
+  .bar { position: relative; height: 16px; border-radius: 8px; background: var(--lock); margin-top: 12px; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--green); transition: width .4s ease; }
+  .bar i::after { content: ""; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
+  .bar.blue i { background: var(--blue); }
+  .goal-note { margin-top: 10px; font-size: 13.5px; color: var(--ink-soft); }
+
+  .count { display: flex; align-items: center; gap: 14px; }
+  .count .tile { width: 52px; height: 52px; border-radius: 14px; background: var(--blue-tint); color: var(--blue); display: grid; place-items: center; flex-shrink: 0; }
+  .count .tile .ico { width: 28px; height: 28px; }
+  .count .big { font-size: 26px; font-weight: 900; color: var(--blue); line-height: 1.1; }
+  .count .small { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+
+  .score-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .score-num { font-size: 34px; font-weight: 900; color: var(--green); line-height: 1; }
+  .score-sub { font-size: 13.5px; color: var(--ink-soft); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--bg);
+    padding: 12px 20px; border-radius: 14px;
+    font-weight: 800; font-size: 15px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Narrow screens */
+  @media (max-width: 1020px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; max-width: 600px; }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 2px solid var(--line); flex-direction: row; gap: 0; }
+    .side .logo { display: none; }
+    .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
+    .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 11.5px; flex: 1; align-items: center; }
+    .nav a.hide-m { display: none; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg); padding: 12px 0; border-bottom: 2px solid var(--line);
+      margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+    }
+    .topbar .logo { font-size: 22px; padding: 0; }
+    .chips { display: flex; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14.5px; padding: 6px 12px; border-radius: 12px; }
+    .chip.s { color: var(--orange); background: var(--orange-tint); }
+    .chip.c { color: var(--blue); background: var(--blue-tint); }
+    .chip.pf { color: var(--ink-soft); background: var(--lock); }
+    .chip svg { width: 18px; height: 18px; }
+    .center { padding-top: 18px; padding-bottom: 8px; }
+    .widgets { padding-top: 10px; padding-bottom: 110px; }
+    .banner { flex-wrap: wrap; }
+    .pnode { transform: translateX(calc(var(--x, 0px) * 0.7)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .start { animation: none; }
+    .node, .bar i, .toast { transition: none; }
+  }
+
+  /* ACT additions */
+  .path { overflow-x: clip; }
+  :root { --purple: #8E6BE8; --purple-tint: #EEE8FC; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --purple: #A58BF0; --purple-tint: #2A2347; } }
+  :root[data-theme="dark"] { --purple: #A58BF0; --purple-tint: #2A2347; }
+  .dot.en { background: var(--green); } .dot.ma { background: var(--blue); } .dot.re { background: var(--orange); } .dot.sc { background: var(--purple); }
+  .mascot svg { width: 92px; height: 92px; }
+  .range { position: relative; height: 16px; border-radius: 8px; background: var(--lock); margin-top: 14px; }
+  .range .band { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--green); opacity: .9; }
+  .range .mark { position: absolute; top: -5px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--blue); border: 4px solid var(--card); box-shadow: 0 2px 0 var(--blue-edge); }
+  .range-lbl { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .range-lbl span:nth-child(2) { color: var(--green); }
+
+  /* ---------- Lesson (question) screen ---------- */
+  :root { --red: #E5484D; --red-tint: #FDE8E8; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --red: #FF7A7F; --red-tint: #3A1E20; } }
+  :root[data-theme="dark"] { --red: #FF7A7F; --red-tint: #3A1E20; }
+  .lesson { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
+  .lesson[hidden] { display: none; }
+  .l-top { display: flex; align-items: center; gap: 14px; padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 8px; width: 100%; max-width: 860px; margin: 0 auto; }
+  .l-x { border: 0; background: none; font: inherit; font-weight: 900; font-size: 28px; color: var(--ink-soft); cursor: pointer; line-height: 1; padding: 4px 10px; border-radius: 12px; }
+  .l-x:hover { background: var(--lock); }
+  .l-prog { flex: 1; height: 16px; background: var(--lock); border-radius: 99px; overflow: hidden; }
+  .l-prog i { display: block; height: 100%; width: 0; background: var(--green); border-radius: 99px; transition: width .35s ease; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+  .l-count { font-weight: 900; font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+  .l-main { flex: 1; overflow-y: auto; padding: 8px 20px 28px; -webkit-overflow-scrolling: touch; }
+  .l-wrap { max-width: 860px; margin: 0 auto; }
+  .l-head { color: var(--ink-soft); font-weight: 800; font-size: 14.5px; margin-bottom: 12px; }
+  .passage { border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; background: var(--card); margin-bottom: 20px; }
+  .passage summary { cursor: pointer; font-weight: 900; padding: 14px 18px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .passage summary::-webkit-details-marker { display: none; }
+  .passage summary::after { content: "Hide"; color: var(--blue); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; }
+  .passage:not([open]) summary::after { content: "Show"; }
+  .pbody { padding: 0 18px 12px; font-size: 15.5px; }
+  .pbody p { margin: 0 0 10px; }
+  .pbody .ptitle2 { font-weight: 900; color: var(--blue); }
+  .pbody .cap, .pbody .who { font-weight: 900; margin: 8px 0 4px; }
+  .pbody table { border-collapse: collapse; margin: 4px 0 14px; font-size: 14.5px; }
+  .pbody th, .pbody td { border: 2px solid var(--line); padding: 6px 12px; text-align: left; }
+  .pbody th { background: var(--blue-tint); font-weight: 900; }
+  .qtype { display: inline-block; font-weight: 900; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; background: var(--blue-tint); color: var(--blue); padding: 3px 10px; border-radius: 8px; margin-bottom: 10px; }
+  .qtext { font-size: 21px; font-weight: 900; line-height: 1.3; margin: 0 0 16px; }
+  .choices { display: grid; gap: 12px; }
+  .choice {
+    display: flex; gap: 14px; align-items: center; text-align: left; font: inherit; font-weight: 800; font-size: 17px; color: var(--ink);
+    padding: 13px 16px; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; background: var(--card); cursor: pointer; width: 100%;
+  }
+  .choice .ltr { width: 34px; height: 34px; flex: none; border: 2px solid var(--line); border-radius: 10px; display: grid; place-items: center; font-weight: 900; color: var(--ink-soft); font-size: 15px; }
+  .choice:hover:not(:disabled) { background: var(--blue-tint); }
+  .choice:active:not(:disabled) { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px; }
+  .choice[aria-checked="true"] { border-color: var(--blue); background: var(--blue-tint); }
+  .choice[aria-checked="true"] .ltr { border-color: var(--blue); color: var(--blue); }
+  .choice.right { border-color: var(--green); background: var(--green-tint); }
+  .choice.right .ltr { border-color: var(--green); color: var(--green); }
+  .choice.wrong { border-color: var(--red); background: var(--red-tint); }
+  .choice.wrong .ltr { border-color: var(--red); color: var(--red); }
+  .choice:disabled { cursor: default; }
+  .l-foot { border-top: 2px solid var(--line); padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .l-foot.ok { background: var(--green-tint); border-top-color: var(--green); }
+  .l-foot.bad { background: var(--red-tint); border-top-color: var(--red); }
+  .l-foot .in { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 16px; justify-content: flex-end; }
+  .fb { flex: 1; display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .fb svg { width: 56px; height: 56px; flex: none; }
+  .fb b { display: block; font-size: 19px; font-weight: 900; }
+  .fb span { font-size: 14.5px; font-weight: 700; }
+  .l-btn {
+    font: inherit; font-weight: 900; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 0; border-radius: 16px; padding: 14px 34px; min-height: 52px;
+    background: var(--green); color: var(--on-solid); box-shadow: 0 5px 0 var(--green-edge); flex: none;
+  }
+  .l-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--green-edge); }
+  .l-btn[disabled] { background: var(--lock); color: var(--lock-ink); box-shadow: 0 5px 0 var(--lock-edge); cursor: not-allowed; }
+  .l-foot.bad .l-btn { background: var(--red); box-shadow: 0 5px 0 #B93438; }
+  .l-btn:focus-visible, .choice:focus-visible, .l-x:focus-visible, .passage summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-done { text-align: center; padding: 28px 0; }
+  .l-done svg { width: 150px; height: 150px; animation: bob 1.8s ease-in-out infinite; }
+  .l-done h2 { font-size: 30px; font-weight: 900; margin: 8px 0 4px; }
+  .l-done .big { font-size: 22px; color: var(--green); font-weight: 900; }
+  .l-done .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0 6px; }
+  .l-done .types span { background: var(--lock); border-radius: 12px; padding: 6px 14px; font-weight: 800; font-size: 14.5px; }
+  .l-done .types span.miss { background: var(--orange-tint); color: var(--ink); }
+  .l-done p { color: var(--ink-soft); max-width: 44ch; margin: 8px auto 0; }
+  @media (max-width: 640px) {
+    .l-main { padding: 6px 16px 20px; } .l-top { padding-left: 12px; padding-right: 12px; }
+    .qtext { font-size: 19px; } .choice { font-size: 16px; }
+    .l-foot { padding-left: 16px; padding-right: 16px; }
+    .l-foot .in { flex-wrap: wrap; } .l-btn { width: 100%; } .fb { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .l-done svg { animation: none; } .l-prog i { transition: none; } }
+
+  .l-top { position: relative; z-index: 6; }
+  .l-time { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .l-time .ico { width: 18px; height: 18px; }
+  .l-pausebtn, .l-demo { font: inherit; font-weight: 900; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 12px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+  .l-pausebtn:hover { background: var(--blue-tint); }
+  .l-demo { color: var(--ink-soft); font-size: 11.5px; letter-spacing: .02em; text-transform: none; }
+  .l-pausebtn:focus-visible, .l-demo:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-pause { position: absolute; inset: 0; z-index: 8; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  .l-pause[hidden] { display: none; }
+  .l-pause .pbox { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .l-pause svg { width: 120px; height: 120px; }
+  .l-pause h2 { font-size: 28px; font-weight: 900; margin: 0; }
+  .l-pause p { color: var(--ink-soft); margin: 0 0 8px; }
+  .l-pause .l-btn { width: 100%; }
+  .l-btn2 { font: inherit; font-weight: 900; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; width: 100%; cursor: pointer; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 13px 20px; min-height: 52px; }
+  .l-btn2:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-done .tline { color: var(--ink); font-weight: 800; margin-top: 10px; }
+  .rev { text-align: left; margin: 22px auto 0; max-width: 640px; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; background: var(--card); }
+  .rev summary { cursor: pointer; font-weight: 900; padding: 14px 18px; color: var(--blue); }
+  .rev summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ri { padding: 12px 18px 14px; border-top: 2px solid var(--line); }
+  .ri b { font-weight: 900; font-size: 13.5px; letter-spacing: .05em; text-transform: uppercase; }
+  .ri.ok b { color: var(--green); } .ri.bad b { color: var(--red); }
+  .ri p { margin: 6px 0 0; color: var(--ink); max-width: none; font-size: 15px; }
+  .ri .exp { color: var(--ink-soft); }
+  @media (max-width: 640px) { .l-count, .l-demo { display: none; } .l-top { gap: 10px; } }
+
+  /* log prompt + weekly card */
+  .logbar { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 16px; border: 2px solid var(--blue); border-bottom-width: 5px; border-radius: 18px; background: var(--blue-tint); }
+  .logbar svg { width: 52px; height: 52px; flex-shrink: 0; }
+  .logbar div { flex: 1; min-width: 0; } .logbar b { display: block; font-size: 16px; font-weight: 900; } .logbar span { font-size: 13.5px; color: var(--ink-soft); }
+  .logbar .go { font-style: normal; font-weight: 900; font-size: 13.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--on-solid); background: var(--blue); border-bottom: 4px solid var(--blue-edge); border-radius: 12px; padding: 9px 14px; white-space: nowrap; }
+  .seg { display: flex; height: 16px; border-radius: 8px; background: var(--lock); overflow: hidden; margin-top: 12px; }
+  .seg i { display: block; height: 100%; } .seg .p { background: var(--green); } .seg .x { background: var(--orange); }
+  .btn-out { display: block; text-align: center; font-weight: 900; font-size: 14.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 12px 16px; }
+  .btn-out:hover { background: var(--blue-tint); }
+  @media (max-width: 640px) { .logbar span { display: none; } .logbar svg { width: 44px; height: 44px; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 1.5c1 4.2 6.5 6.2 6.5 12.5a6.5 6.5 0 0 1-13 0c0-3.2 2.1-5.2 3.2-7.4.9 1.7 1.7 2.2 2.4 2.3-.1-2.2-.5-4.4.9-7.4z" fill="#FF8F3A"/><path d="M12 22a3.4 3.4 0 0 1-3.4-3.4c0-2.1 2.1-3.3 3.4-5.6 1.3 2.3 3.4 3.5 3.4 5.6A3.4 3.4 0 0 1 12 22z" fill="#FFC445"/></symbol>
+  
+<symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol><symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol><symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol><symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol><symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+
+  <aside class="side">
+    <a class="logo" href="dashboard.html" aria-label="StudyPath home">
+      <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+      </svg>
+      StudyPath
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="dashboard.html" aria-current="page"><svg class="ico"><use href="#i-home"/></svg><span>Dashboard</span></a>
+      <a href="plan.html"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
+      <a href="practice.html"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
+      <a href="history.html"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
+      <a href="#"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
+      <a href="profile.html" class="hide-m"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+    </nav>
+  </aside>
+
+  <main class="center">
+
+    <div class="topbar">
+      <a class="logo" href="dashboard.html" aria-label="StudyPath home">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+        </svg>
+        StudyPath
+      </a>
+      <div class="chips">
+        <span class="chip s"><svg><use href="#i-flame"/></svg>1</span>
+        <span class="chip c"><svg><use href="#i-cal"/></svg>52 days</span>
+        <a class="chip pf" href="profile.html" aria-label="Profile and settings"><svg><use href="#i-user"/></svg></a>
+      </div>
+    </div>
+
+    <section class="banner" aria-labelledby="banner-h">
+      <div>
+        <h1 id="banner-h">Hi Tester! Your ACT plan, this week</h1>
+        <p id="week-count">3 of 7 sessions done</p>
+      </div>
+      <a href="plan.html" class="btn-ghost">See full plan</a>
+    </section>
+
+    <a class="logbar" href="log.html" aria-label="Log how today went">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <div><b>Log your day</b><span>Tell Dewey how today's studying went. It takes a minute.</span></div>
+      <i class="go">Log today</i>
+    </a>
+
+    <ol class="path" id="path">
+
+      <li class="day-div"><span>Monday: all 3 sessions done</span></li>
+
+      <li class="day-div today"><span>Wednesday, today</span></li>
+
+      <li class="pnode" data-today="1" data-min="40" style="--x: -40px">
+        <div class="start" aria-hidden="true">Start</div>
+        <button class="node current" type="button" aria-label="Start: Table reading set, Science, 40 minutes"><svg class="ico"><use href="#i-star"/></svg></button>
+        <div class="plabel">
+          <div class="ptitle">Table reading set</div>
+          <div class="psub"><i class="dot sc"></i> Science, 40 min</div>
+        </div>
+      </li>
+
+      <li class="pnode is-locked" data-today="1" data-min="35" style="--x: 44px">
+        <div class="node locked" aria-hidden="true"><svg class="ico"><use href="#i-lock"/></svg></div>
+        <div class="plabel">
+          <div class="ptitle">Conflicting viewpoints passage</div>
+          <div class="psub"><i class="dot sc"></i> Science, 35 min</div>
+        </div>
+      </li>
+
+      <li class="pnode is-locked" data-today="1" data-min="30" style="--x: -10px">
+        <div class="node locked" aria-hidden="true"><svg class="ico"><use href="#i-lock"/></svg></div>
+        <div class="plabel">
+          <div class="ptitle">Review missed questions</div>
+          <div class="psub"><i class="dot sc"></i> Science, 30 min</div>
+        </div>
+      </li>
+
+      <li class="day-div"><span>Saturday, 9:00 AM</span></li>
+
+      <li class="pnode is-locked" style="--x: 0px">
+        <div class="node chest locked" aria-hidden="true"><svg class="ico"><use href="#i-trophy"/></svg></div>
+        <div class="plabel">
+          <div class="ptitle">Weekly timed practice test</div>
+          <div class="psub">All sections, 2h 30m, timed</div>
+        </div>
+      </li>
+
+    </ol>
+  </main>
+
+  <aside class="widgets" aria-label="Your progress">
+
+    <section class="card mascot" aria-label="Message from Dewey">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="mface" href="#dw-happy" width="100" height="100"/></svg>
+      <div class="bubble" id="mascot-msg" aria-live="polite">Math is your biggest focus, so it got the most time this week. Today is Science. You've got this!</div>
+    </section>
+
+    <section class="card" aria-labelledby="streak-h">
+      <div class="streak-top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flame"/></svg>
+        <div>
+          <h2 id="streak-h" class="sr">Study streak</h2>
+          <div class="streak-num">1 day streak</div>
+          <div class="streak-sub">Rest days don't break it.</div>
+        </div>
+      </div>
+      <div class="week-row" role="img" aria-label="Monday studied. Tuesday is a rest day. Wednesday is today.">
+        <div class="wd done"><span>M</span><i><svg class="ico"><use href="#i-check"/></svg></i></div>
+        <div class="wd"><span>T</span><i></i></div>
+        <div class="wd today"><span>W</span><i></i></div>
+        <div class="wd"><span>T</span><i></i></div>
+        <div class="wd"><span>F</span><i></i></div>
+        <div class="wd"><span>S</span><i></i></div>
+        <div class="wd"><span>S</span><i></i></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="goal-h">
+      <div class="goal-head">
+        <h2 id="goal-h">Today's goal</h2>
+        <span id="goal-text">0 of 105 minutes</span>
+      </div>
+      <div class="bar" role="progressbar" aria-labelledby="goal-h" aria-valuemin="0" aria-valuemax="105" aria-valuenow="0" id="goal-bar"><i style="width: 0%;"></i></div>
+      <p class="goal-note" id="goal-note">Three sessions to go.</p>
+    </section>
+
+
+    <section class="card" aria-labelledby="wk-h">
+      <div class="goal-head"><h2 id="wk-h">This week</h2><span id="wk-text">1h 45m of 6 hrs</span></div>
+      <div class="seg" role="img" id="wk-bar" aria-label="Study time this week"><i class="p" style="width:29%"></i><i class="x" style="width:0%"></i></div>
+      <p class="goal-note" id="wk-note">Planned sessions only so far. Practice drills add extra time.</p>
+      <a class="btn-out" href="practice.html" style="margin-top:12px">Practice drills</a>
+    </section>
+
+    <section class="card count" aria-label="Exam countdown">
+      <div class="tile"><svg class="ico"><use href="#i-cal"/></svg></div>
+      <div>
+        <div class="big">52 days</div>
+        <div class="small">until your ACT on December 5</div>
+      </div>
+    </section>
+
+    <section class="card count" aria-label="Next timed practice test">
+      <div class="tile" style="background: var(--orange-tint); color: var(--orange);"><svg class="ico"><use href="#i-clock"/></svg></div>
+      <div>
+        <div class="big" style="color: var(--orange); font-size: 20px;">Saturday, 9:00 AM</div>
+        <div class="small">Next timed practice test, 2h 30m</div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="score-h">
+      <h2 id="score-h" class="sr">Score progress</h2>
+      <div class="score-top">
+        <div class="score-num">24</div>
+        <div class="score-sub">Estimated score (sample)</div>
+      </div>
+      <div class="range" role="img" aria-label="Your score of 24 on a scale of 1 to 36. Your target range is 28 to 32.">
+        <i class="band" style="left: 77%; width: 11.5%;"></i>
+        <b class="mark" style="left: 65.7%;"></b>
+      </div>
+      <div class="range-lbl"><span>1</span><span>Target 28 to 32</span><span>36</span></div>
+      <p class="goal-note">From 112 of 171 correct on your diagnostic. 4 points to the low end of your target, and Math has the most room to grow.</p>
+    </section>
+
+  </aside>
+
+</div>
+
+<div class="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Practice session" hidden>
+  <div class="l-top">
+    <button type="button" class="l-x" id="l-x" aria-label="Close lesson and save my time">&times;</button>
+    <div class="l-prog" aria-hidden="true"><i id="l-prog"></i></div>
+    <span class="l-count" id="l-count">1 of 5</span>
+    <span class="l-time" role="timer" aria-label="Time spent"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span id="l-time">0:00</span></span>
+    <button type="button" class="l-pausebtn" id="l-pausebtn">Pause</button>
+    <button type="button" class="l-demo" id="l-demo" title="Demo only: skip ahead 5 minutes">+5 min (demo)</button>
+  </div>
+  <div class="l-main" id="l-main"></div>
+  <div class="l-foot" id="l-foot"><div class="in"><div class="fb" id="l-fb" aria-live="polite"></div><button type="button" class="l-btn" id="l-btn" disabled>Check</button></div></div>
+  <div class="l-pause" id="l-pause" role="group" aria-label="Paused" hidden>
+    <div class="pbox">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <h2>Paused</h2>
+      <p>Your timer is stopped. Take a breath. <span id="l-ptime"></span></p>
+      <button type="button" class="l-btn" id="l-resume">Resume</button>
+      <button type="button" class="l-btn2" id="l-endp">End session for now</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  (function () {
+    'use strict';
+    var ICON_CHECK = '<svg class="ico"><use href="#i-check"/></svg>';
+    var ICON_STAR = '<svg class="ico"><use href="#i-star"/></svg>';
+
+    var todayNodes = Array.prototype.slice.call(document.querySelectorAll('.pnode[data-today]'));
+    var weekCount = document.getElementById('week-count');
+    var goalText = document.getElementById('goal-text');
+    var goalBar = document.getElementById('goal-bar');
+    var goalFill = goalBar.querySelector('i');
+    var goalNote = document.getElementById('goal-note');
+    var mascot = document.getElementById('mascot-msg');
+    var mface = document.getElementById('mface');
+    var toast = document.getElementById('toast');
+    var toastTimer;
+
+    var WEEK_DONE_EARLIER = 3;  /* Monday's three sessions */
+    var WEEK_TOTAL = 7;
+    var GOAL_TOTAL = 105;
+    var WORDS = ['No', 'One', 'Two', 'Three'];
+
+    function isDone(p) { return p.getAttribute('data-done') === '1'; }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
+    }
+
+    function totalSecs() { var s = 0; document.querySelectorAll('.pnode[data-today]').forEach(function (p) { s += +(p.getAttribute('data-sec') || 0); }); return s; }
+    function totalMins() { return Math.round(totalSecs() / 60); }
+
+    function render() {
+      var doneCount = 0;
+      document.querySelectorAll('.pnode[data-today]').forEach(function (p) { if (isDone(p) && !p.hasAttribute('data-bonus')) doneCount++; });
+      var mins = totalMins();
+      weekCount.textContent = (WEEK_DONE_EARLIER + doneCount) + ' of ' + WEEK_TOTAL + ' sessions done';
+      goalText.textContent = mins + ' of ' + GOAL_TOTAL + ' minutes';
+      goalBar.setAttribute('aria-valuenow', Math.min(mins, GOAL_TOTAL));
+      goalFill.style.width = Math.min(100, Math.round(mins / GOAL_TOTAL * 100)) + '%';
+      var left = todayNodes.length - doneCount, short = GOAL_TOTAL - mins;
+      goalNote.textContent = left > 0 ? WORDS[left] + (left === 1 ? ' session' : ' sessions') + ' to go.' :
+        (short > 0 ? 'All sessions done. ' + short + ' more minutes to hit your goal.' : 'Goal complete. Nice work today.');
+    }
+
+    function makeCurrent(p) {
+      var old = p.querySelector('.node');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'node current';
+      btn.setAttribute('aria-label', 'Start: ' + p.querySelector('.ptitle').textContent);
+      btn.innerHTML = ICON_STAR;
+      btn.addEventListener('click', function () { openLesson(p); });
+      old.replaceWith(btn);
+      p.classList.remove('is-locked');
+      var bubble = document.createElement('div');
+      bubble.className = 'start';
+      bubble.setAttribute('aria-hidden', 'true');
+      bubble.textContent = 'Start';
+      p.insertBefore(bubble, p.firstChild);
+    }
+
+    var streakBumped = false, bonusN = 0;
+    function addBonus() {
+      var li = document.createElement('li');
+      li.className = 'pnode'; li.setAttribute('data-today', '1'); li.setAttribute('data-bonus', '1');
+      li.style.setProperty('--x', (bonusN++ % 2 ? '-34px' : '34px'));
+      li.innerHTML = '<div class="start" aria-hidden="true">Start</div>' +
+        '<button class="node current" type="button" aria-label="Start: Bonus practice set">' + ICON_STAR + '</button>' +
+        '<div class="plabel"><div class="ptitle">Bonus practice set</div><div class="psub">Optional, counts toward today\'s goal</div></div>';
+      li.querySelector('button').addEventListener('click', function () { openLesson(li); });
+      var divs = document.querySelectorAll('#path .day-div');
+      document.getElementById('path').insertBefore(li, divs[divs.length - 1]);
+    }
+
+    function complete(p) {
+      var btn = p.querySelector('.node');
+      var bubble = p.querySelector('.start');
+      if (bubble) bubble.remove();
+      var done = document.createElement('div');
+      done.className = 'node';
+      done.setAttribute('aria-hidden', 'true');
+      done.innerHTML = ICON_CHECK;
+      btn.replaceWith(done);
+      p.setAttribute('data-done', '1');
+
+      var mins = Math.max(1, Math.round(+(p.getAttribute('data-sec') || 0) / 60));
+      showToast('Session logged. ' + mins + (mins === 1 ? ' minute' : ' minutes') + ' of study time added.');
+      var next = todayNodes.filter(function (q) { return !isDone(q) && q.classList.contains('is-locked'); })[0];
+      if (next) {
+        makeCurrent(next);
+        mface.setAttribute('href', '#dw-confident');
+        mascot.textContent = 'Nice one! Keep going, you are on a roll.';
+      } else {
+        var short = GOAL_TOTAL - totalMins();
+        if (!streakBumped) {
+          streakBumped = true;
+          document.querySelector('.wd.today').className = 'wd done';
+          document.querySelector('.wd.done:nth-child(3) i').innerHTML = ICON_CHECK;
+          document.querySelector('.streak-num').textContent = '2 day streak';
+        }
+        if (short > 0) {
+          addBonus();
+          mface.setAttribute('href', '#dw-okay');
+          mascot.textContent = 'All sessions done! You are ' + short + ' minutes short of today\'s goal. A bonus set can close the gap.';
+        } else {
+          mface.setAttribute('href', '#dw-happy');
+          mascot.textContent = "Goal reached! Your streak is safe. See you Saturday for the timed test!";
+        }
+      }
+      render();
+    }
+
+    /* ---------- Lesson (question) screen ---------- */
+    var DATA = {"passages": {"p1": "<p class=\"ptitle2\">Passage I: Data representation. Properties of Metals<\/p><p>Metals differ in many physical properties. Table 1 lists the density, melting point (MP), and relative electrical conductivity of 7 metals. Density was measured at 20°C, and MP was measured at 1 atmosphere (atm) of pressure. Conductivity is given relative to copper, which is assigned a value of 100.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Metal<\/th><th>Density (g/cm³)<\/th><th>MP (°C)<\/th><th>Relative conductivity<\/th><\/tr><\/thead><tbody><tr><td>Silver<\/td><td>10.5<\/td><td>962<\/td><td>106<\/td><\/tr><tr><td>Copper<\/td><td>8.96<\/td><td>1085<\/td><td>100<\/td><\/tr><tr><td>Gold<\/td><td>19.3<\/td><td>1064<\/td><td>70<\/td><\/tr><tr><td>Aluminum<\/td><td>2.7<\/td><td>660<\/td><td>63<\/td><\/tr><tr><td>Zinc<\/td><td>7.14<\/td><td>420<\/td><td>29<\/td><\/tr><tr><td>Iron<\/td><td>7.87<\/td><td>1538<\/td><td>17<\/td><\/tr><tr><td>Lead<\/td><td>11.3<\/td><td>327<\/td><td>8<\/td><\/tr><\/tbody><\/table><p class=\"cap\">Table 2 lists the specific heat of each metal, which is the amount of heat needed to raise the temperature of 1 g of the metal by 1°C.<\/p><p class=\"cap\">Table 2<\/p><table><thead><tr><th>Metal<\/th><th>Specific heat (J/g·°C)<\/th><\/tr><\/thead><tbody><tr><td>Silver<\/td><td>0.235<\/td><\/tr><tr><td>Copper<\/td><td>0.385<\/td><\/tr><tr><td>Gold<\/td><td>0.129<\/td><\/tr><tr><td>Aluminum<\/td><td>0.897<\/td><\/tr><tr><td>Zinc<\/td><td>0.388<\/td><\/tr><tr><td>Iron<\/td><td>0.449<\/td><\/tr><tr><td>Lead<\/td><td>0.129<\/td><\/tr><\/tbody><\/table>", "p2": "<p class=\"ptitle2\">Passage II: Conflicting viewpoints. How Songbirds Find Their Way<\/p><p>Many songbirds migrate at night over long distances. Three scientists discuss which cues the birds use to keep their direction.<\/p><p class=\"who\">Scientist 1<\/p><p>The Earth’s magnetic field is the birds’ primary compass. Stars may serve as a minor, supplementary cue, but a bird that cannot sense the magnetic field will lose its direction even when the sky is clear.<\/p><p class=\"who\">Scientist 2<\/p><p>The stars are the birds’ primary compass. The magnetic field is a backup used only when clouds hide the stars. Disturbing a bird’s sense of the magnetic field will have little effect when the sky is clear.<\/p><p class=\"who\">Scientist 3<\/p><p>Birds combine both cues, and either one alone is enough to keep their direction. Only when both are unavailable at the same time do birds become disoriented.<\/p><p>In an experiment, researchers placed 100 songbirds in each of 4 conditions. Some birds had small magnets attached to the head to disrupt their sense of the magnetic field; others did not. Trials were run under a clear sky or under complete cloud cover. Table 1 shows the percent of birds in each condition that oriented in the correct migratory direction.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Sky<\/th><th>Magnets<\/th><th>Birds oriented correctly (%)<\/th><\/tr><\/thead><tbody><tr><td>Clear<\/td><td>No<\/td><td>90<\/td><\/tr><tr><td>Cloudy<\/td><td>No<\/td><td>80<\/td><\/tr><tr><td>Clear<\/td><td>Yes<\/td><td>85<\/td><\/tr><tr><td>Cloudy<\/td><td>Yes<\/td><td>35<\/td><\/tr><\/tbody><\/table>"}, "s1": [{"id": 1, "q": "According to Table 1, which of the metals listed has the greatest density?", "c": [{"l": "A", "t": "Iron"}, {"l": "B", "t": "Silver"}, {"l": "C", "t": "Lead"}, {"l": "D", "t": "Gold"}], "a": "D", "type": "Table reading", "exp": "Gold’s density of 19.3 g/cm³ is the highest in Table 1.", "p": "p1"}, {"id": 2, "q": "According to Table 1, how many of the metals listed have an MP above 1,000°C?", "c": [{"l": "F", "t": "3"}, {"l": "G", "t": "4"}, {"l": "H", "t": "5"}, {"l": "J", "t": "2"}], "a": "F", "type": "Table reading", "exp": "Copper (1,085), gold (1,064), and iron (1,538) are above 1,000°C; silver (962) is not.", "p": "p1"}, {"id": 3, "q": "Based on Table 2, which of the following pairs of metals have the same specific heat?", "c": [{"l": "A", "t": "Gold and lead"}, {"l": "B", "t": "Aluminum and iron"}, {"l": "C", "t": "Copper and zinc"}, {"l": "D", "t": "Silver and gold"}], "a": "A", "type": "Table reading", "exp": "Both gold and lead are listed at 0.129 J/g·°C. Copper (0.385) and zinc (0.388) are close but not equal.", "p": "p1"}, {"id": 4, "q": "According to Tables 1 and 2, the metal with the lowest MP is the metal with which of the following specific heats?", "c": [{"l": "F", "t": "0.897 J/g·°C"}, {"l": "G", "t": "0.235 J/g·°C"}, {"l": "H", "t": "0.388 J/g·°C"}, {"l": "J", "t": "0.129 J/g·°C"}], "a": "J", "type": "Multiple tables", "exp": "Lead has the lowest MP (327°C), and its specific heat is 0.129 J/g·°C.", "p": "p1"}, {"id": 5, "q": "The heat needed to warm a sample equals the sample’s mass times its specific heat times its temperature change. Based on Table 2, how much heat is needed to raise the temperature of 20.0 g of aluminum by 5.0°C?", "c": [{"l": "A", "t": "about 180 J"}, {"l": "B", "t": "about 22 J"}, {"l": "C", "t": "about 90 J"}, {"l": "D", "t": "about 4.5 J"}], "a": "C", "type": "Calculation", "exp": "20.0 g × 0.897 J/g·°C × 5.0°C = 89.7 J, or about 90 J.", "p": "p1"}], "s2": [{"id": 6, "q": "Scientists 1 and 2 disagree about which of the following?", "c": [{"l": "F", "t": "Whether the stars or the magnetic field is the primary cue"}, {"l": "G", "t": "Whether birds can use the stars at all"}, {"l": "H", "t": "Whether clouds block the magnetic field"}, {"l": "J", "t": "Whether birds migrate at night"}], "a": "F", "type": "Comparing viewpoints", "exp": "Scientist 1 names the magnetic field as primary and Scientist 2 names the stars. Neither denies that birds can use both.", "p": "p2"}, {"id": 7, "q": "According to Table 1, the lowest percent of birds oriented correctly was observed under which conditions?", "c": [{"l": "A", "t": "Cloudy sky with magnets"}, {"l": "B", "t": "Clear sky with magnets"}, {"l": "C", "t": "Cloudy sky without magnets"}, {"l": "D", "t": "Clear sky without magnets"}], "a": "A", "type": "Table reading", "exp": "The lowest value, 35%, is for the cloudy sky with magnets.", "p": "p2"}, {"id": 8, "q": "Which of the scientists’ viewpoints is LEAST consistent with the result for birds under a clear sky with magnets (85%)?", "c": [{"l": "F", "t": "Scientist 3’s, because the stars should have been hidden"}, {"l": "G", "t": "Scientist 2’s, because the stars should not have mattered"}, {"l": "H", "t": "Scientist 3’s, because birds should have used both cues"}, {"l": "J", "t": "Scientist 1’s, because disrupting the primary compass should have caused a large drop"}], "a": "J", "type": "Evaluating viewpoints", "exp": "If the magnetic field were the primary compass, magnets should have sharply reduced orientation under a clear sky. The result dropped only from 90% to 85%.", "p": "p2"}, {"id": 9, "q": "Scientist 3 would most likely explain the low percent for birds under a cloudy sky with magnets as the result of:", "c": [{"l": "A", "t": "the magnets blocking the birds’ vision"}, {"l": "B", "t": "both the stars and the magnetic field being unavailable"}, {"l": "C", "t": "the birds being unable to fly in clouds"}, {"l": "D", "t": "the clouds disrupting the magnetic field"}], "a": "B", "type": "Applying viewpoints", "exp": "Scientist 3 says birds become disoriented only when both cues are unavailable, which occurs with clouds and magnets together.", "p": "p2"}, {"id": 10, "q": "Scientists 2 and 3 would most likely agree that birds:", "c": [{"l": "F", "t": "use the magnetic field only on clear nights"}, {"l": "G", "t": "can find their direction using the magnetic field when the stars are hidden"}, {"l": "H", "t": "cannot migrate under cloudy skies"}, {"l": "J", "t": "rely only on the stars for navigation"}], "a": "G", "type": "Comparing viewpoints", "exp": "Both say the magnetic field works when the stars are not available. The cloudy, no-magnet result (80%) supports this.", "p": "p2"}, {"id": 11, "q": "Scientists 1 and 3 would both most likely agree that the result for the cloudy sky with magnets is explained by:", "c": [{"l": "A", "t": "the magnetic field becoming stronger"}, {"l": "B", "t": "birds’ being unable to use either cue"}, {"l": "C", "t": "the birds’ having no need to navigate"}, {"l": "D", "t": "the birds’ relying heavily on the stars"}], "a": "B", "type": "Comparing viewpoints", "exp": "For Scientist 1, magnets remove the primary cue and clouds remove the supplementary one. For Scientist 3, both cues are gone. Both predict disorientation.", "p": "p2"}], "bonus": [{"id": 8, "q": "Which of the scientists’ viewpoints is LEAST consistent with the result for birds under a clear sky with magnets (85%)?", "c": [{"l": "F", "t": "Scientist 3’s, because the stars should have been hidden"}, {"l": "G", "t": "Scientist 2’s, because the stars should not have mattered"}, {"l": "H", "t": "Scientist 3’s, because birds should have used both cues"}, {"l": "J", "t": "Scientist 1’s, because disrupting the primary compass should have caused a large drop"}], "a": "J", "type": "Evaluating viewpoints", "exp": "If the magnetic field were the primary compass, magnets should have sharply reduced orientation under a clear sky. The result dropped only from 90% to 85%.", "p": "p2"}, {"id": 5, "q": "The heat needed to warm a sample equals the sample’s mass times its specific heat times its temperature change. Based on Table 2, how much heat is needed to raise the temperature of 20.0 g of aluminum by 5.0°C?", "c": [{"l": "A", "t": "about 180 J"}, {"l": "B", "t": "about 22 J"}, {"l": "C", "t": "about 90 J"}, {"l": "D", "t": "about 4.5 J"}], "a": "C", "type": "Calculation", "exp": "20.0 g × 0.897 J/g·°C × 5.0°C = 89.7 J, or about 90 J.", "p": "p1"}], "extra": [{"id": 9, "q": "Scientist 3 would most likely explain the low percent for birds under a cloudy sky with magnets as the result of:", "c": [{"l": "A", "t": "the magnets blocking the birds’ vision"}, {"l": "B", "t": "both the stars and the magnetic field being unavailable"}, {"l": "C", "t": "the birds being unable to fly in clouds"}, {"l": "D", "t": "the clouds disrupting the magnetic field"}], "a": "B", "type": "Applying viewpoints", "exp": "Scientist 3 says birds become disoriented only when both cues are unavailable, which occurs with clouds and magnets together.", "p": "p2"}, {"id": 4, "q": "According to Tables 1 and 2, the metal with the lowest MP is the metal with which of the following specific heats?", "c": [{"l": "F", "t": "0.897 J/g·°C"}, {"l": "G", "t": "0.235 J/g·°C"}, {"l": "H", "t": "0.388 J/g·°C"}, {"l": "J", "t": "0.129 J/g·°C"}], "a": "J", "type": "Multiple tables", "exp": "Lead has the lowest MP (327°C), and its specific heat is 0.129 J/g·°C.", "p": "p1"}, {"id": 10, "q": "Scientists 2 and 3 would most likely agree that birds:", "c": [{"l": "F", "t": "use the magnetic field only on clear nights"}, {"l": "G", "t": "can find their direction using the magnetic field when the stars are hidden"}, {"l": "H", "t": "cannot migrate under cloudy skies"}, {"l": "J", "t": "rely only on the stars for navigation"}], "a": "G", "type": "Comparing viewpoints", "exp": "Both say the magnetic field works when the stars are not available. The cloudy, no-magnet result (80%) supports this.", "p": "p2"}, {"id": 3, "q": "Based on Table 2, which of the following pairs of metals have the same specific heat?", "c": [{"l": "A", "t": "Gold and lead"}, {"l": "B", "t": "Aluminum and iron"}, {"l": "C", "t": "Copper and zinc"}, {"l": "D", "t": "Silver and gold"}], "a": "A", "type": "Table reading", "exp": "Both gold and lead are listed at 0.129 J/g·°C. Copper (0.385) and zinc (0.388) are close but not equal.", "p": "p1"}]};
+    var $ = function (id) { return document.getElementById(id); };
+    var lesson = $('lesson');
+    var L = { prog: $('l-prog'), count: $('l-count'), main: $('l-main'), foot: $('l-foot'), fb: $('l-fb'), btn: $('l-btn'), x: $('l-x'),
+      time: $('l-time'), pbtn: $('l-pausebtn'), pause: $('l-pause') };
+    var st = null, lastFocus = null, missedAll = [];
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    function fmt(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+    function updTime() { L.time.textContent = fmt(st.sec); }
+
+    function sessionQs(p) {
+      if (p.hasAttribute('data-bonus')) return { qs: DATA.extra.slice(), kind: 'extra' };
+      var idx = todayNodes.indexOf(p);
+      if (idx === 0) return { qs: DATA.s1.slice(), kind: 'main' };
+      if (idx === 1) return { qs: DATA.s2.slice(), kind: 'main' };
+      return missedAll.length ? { qs: missedAll.slice(), kind: 'review' } : { qs: DATA.bonus.slice(), kind: 'bonus' };
+    }
+
+    function openLesson(p) {
+      var s = sessionQs(p);
+      st = { p: p, qs: s.qs, kind: s.kind, i: 0, picked: null, checked: false, right: 0, results: [], sec: 0, paused: false, banked: false, done: false };
+      lastFocus = document.activeElement;
+      lesson.hidden = false; L.pause.hidden = true; L.pbtn.hidden = false;
+      document.querySelector('.layout').inert = true;
+      document.body.style.overflow = 'hidden';
+      updTime();
+      st.timer = setInterval(function () { if (!st.paused && !st.done) { st.sec++; updTime(); } }, 1000);
+      renderQ();
+    }
+    function bank() {
+      if (!st || st.banked) return;
+      st.banked = true;
+      st.p.setAttribute('data-sec', (+(st.p.getAttribute('data-sec') || 0)) + st.sec);
+    }
+    function closeLesson() {
+      clearInterval(st.timer);
+      L.main.inert = false; L.foot.inert = false;
+      lesson.hidden = true;
+      document.querySelector('.layout').inert = false;
+      document.body.style.overflow = '';
+      if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+    }
+    function quit() {
+      var sec = st.sec; bank(); closeLesson(); render();
+      if (sec >= 5) showToast('Saved ' + fmt(sec) + ' of study time. Your circle is still open.');
+    }
+    function setPause(on) {
+      st.paused = on; L.pause.hidden = !on;
+      L.main.inert = on; L.foot.inert = on;
+      if (on) { $('l-ptime').textContent = 'Time so far: ' + fmt(st.sec) + '.'; $('l-resume').focus(); }
+      else { var t = $('qtext') || $('done-h'); if (t) t.focus({ preventScroll: true }); }
+    }
+
+    function renderQ() {
+      var q = st.qs[st.i], n = st.qs.length;
+      st.picked = null; st.checked = false;
+      L.prog.style.width = Math.round(st.i / n * 100) + '%';
+      L.count.textContent = (st.i + 1) + ' of ' + n;
+      L.foot.className = 'l-foot'; L.fb.innerHTML = '';
+      L.btn.textContent = 'Check'; L.btn.disabled = true;
+      var head = st.p.querySelector('.ptitle').textContent;
+      if (st.kind === 'review') head = 'Review: the questions you missed';
+      if (st.kind === 'bonus') head = 'No misses today, so here are two challenge questions';
+      var h = '<div class="l-wrap"><p class="l-head">' + esc(head) + '</p>' +
+        '<details class="passage" open><summary>Passage and data</summary><div class="pbody">' + DATA.passages[q.p] + '</div></details>' +
+        '<span class="qtype">' + esc(q.type) + '</span><h2 class="qtext" id="qtext" tabindex="-1">' + esc(q.q) + '</h2>' +
+        '<div class="choices" role="radiogroup" aria-labelledby="qtext">';
+      q.c.forEach(function (c) {
+        h += '<button type="button" class="choice" role="radio" aria-checked="false" data-l="' + c.l + '"><span class="ltr">' + c.l + '</span><span>' + esc(c.t) + '</span></button>';
+      });
+      h += '</div></div>';
+      L.main.innerHTML = h; L.main.scrollTop = 0;
+      Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (b) { b.addEventListener('click', function () { pick(b); }); });
+      $('qtext').focus({ preventScroll: true });
+    }
+
+    function pick(b) {
+      if (st.checked) return;
+      Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (c) { c.setAttribute('aria-checked', String(c === b)); });
+      st.picked = b.getAttribute('data-l'); L.btn.disabled = false;
+    }
+
+    function check() {
+      var q = st.qs[st.i], ok = st.picked === q.a;
+      st.checked = true;
+      Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (c) {
+        c.disabled = true; var l = c.getAttribute('data-l');
+        if (l === q.a) c.classList.add('right'); else if (l === st.picked) c.classList.add('wrong');
+      });
+      if (ok) st.right++; else if (st.kind === 'main') missedAll.push(q);
+      st.results.push({ q: q, picked: st.picked, ok: ok });
+      L.foot.className = 'l-foot ' + (ok ? 'ok' : 'bad');
+      L.fb.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#' + (ok ? 'dw-confident' : 'dw-stressed') + '" width="100" height="100"/></svg>' +
+        '<div><b>' + (ok ? 'Correct!' : 'Not quite. The answer is ' + q.a + '.') + '</b><span>' + esc(q.exp) + '</span></div>';
+      L.btn.textContent = st.i === st.qs.length - 1 ? 'Finish' : 'Continue';
+      L.prog.style.width = Math.round((st.i + 1) / st.qs.length * 100) + '%';
+      L.btn.focus();
+    }
+
+    function next() { if (st.i < st.qs.length - 1) { st.i++; renderQ(); } else finish(); }
+
+    function finish() {
+      st.done = true; clearInterval(st.timer);
+      var n = st.qs.length, by = {};
+      st.results.forEach(function (r) { var t = r.q.type; by[t] = by[t] || [0, 0]; by[t][1]++; if (r.ok) by[t][0]++; });
+      var chips = Object.keys(by).map(function (t) { var m = by[t][0] < by[t][1]; return '<span class="' + (m ? 'miss' : '') + '">' + esc(t) + ' ' + by[t][0] + '/' + by[t][1] + '</span>'; }).join('');
+      var msg = st.right === n ? 'A perfect set! Nice work.' : (st.kind === 'main' ? 'Missed questions go to your review session at the end of today.' : 'Keep going, every miss is a chance to learn.');
+      function txt(q, l) { var c = q.c.filter(function (x) { return x.l === l; })[0]; return c ? l + '. ' + c.t : 'No answer'; }
+      var rev = '<details class="rev"><summary>Review my answers</summary>' + st.results.map(function (r) {
+        return '<div class="ri ' + (r.ok ? 'ok' : 'bad') + '"><b>' + (r.ok ? 'Correct' : 'Missed') + ' &middot; ' + esc(r.q.type) + '</b><p>' + esc(r.q.q) + '</p>' +
+          '<p>Your answer: ' + esc(txt(r.q, r.picked)) + '</p>' + (r.ok ? '' : '<p>Correct answer: ' + esc(txt(r.q, r.q.a)) + '</p>') + '<p class="exp">' + esc(r.q.exp) + '</p></div>';
+      }).join('') + '</details>';
+      L.prog.style.width = '100%'; L.count.textContent = 'Done'; L.pbtn.hidden = true;
+      L.foot.className = 'l-foot'; L.fb.innerHTML = ''; L.btn.textContent = 'Continue'; L.btn.disabled = false;
+      L.main.innerHTML = '<div class="l-wrap l-done"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-confident" width="100" height="100"/></svg>' +
+        '<h2 id="done-h" tabindex="-1">Session complete!</h2><div class="big">' + st.right + ' of ' + n + ' correct</div>' +
+        '<p class="tline">Time spent: ' + fmt(st.sec) + '. This is added to today\'s goal.</p>' +
+        '<div class="types" aria-label="Results by question type">' + chips + '</div><p>' + msg + '</p>' + rev + '</div>';
+      $('done-h').focus({ preventScroll: true });
+    }
+
+    L.btn.addEventListener('click', function () {
+      if (st.done) { var p = st.p; if (st.kind === 'review') missedAll = []; bank(); closeLesson(); complete(p); return; }
+      if (!st.checked) { if (st.picked) check(); } else next();
+    });
+    L.x.addEventListener('click', quit);
+    L.pbtn.addEventListener('click', function () { setPause(true); });
+    $('l-resume').addEventListener('click', function () { setPause(false); });
+    $('l-endp').addEventListener('click', quit);
+    $('l-demo').addEventListener('click', function () { if (!st.done) { st.sec += 300; updTime(); } });
+    document.addEventListener('keydown', function (e) {
+      if (lesson.hidden) return;
+      if (e.key === 'Escape') { if (st.paused) setPause(false); else quit(); return; }
+      if (st.done || st.checked || st.paused) return;
+      var k = parseInt(e.key, 10);
+      if (k >= 1 && k <= 4) { var cs = L.main.querySelectorAll('.choice'); if (cs[k - 1]) pick(cs[k - 1]); }
+    });
+
+    var first = document.querySelector('.node.current');
+    first.addEventListener('click', function () { openLesson(first.closest('.pnode')); });
+    render();
+  })();
+</script>
+
+<script>
+(function () { try {
+  var ex = Math.round(+(localStorage.getItem('sp_extra_sec') || 0) / 60); if (!ex) return;
+  var tot = 105 + ex, h = Math.floor(tot / 60), m = tot % 60;
+  document.getElementById('wk-text').textContent = (h ? h + 'h ' : '') + m + 'm of 6 hrs';
+  var x = document.querySelector('#wk-bar .x'); x.style.width = Math.min(ex / 360 * 100, 71) + '%';
+  document.getElementById('wk-note').textContent = 'Includes ' + ex + ' min of extra practice. Nice!';
+} catch (e) {} })();
+</script>
+</body>
+</html>
