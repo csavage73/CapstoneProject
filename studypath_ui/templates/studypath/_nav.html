@@ -1,0 +1,18 @@
+{# Sidebar (desktop) / bottom bar (mobile). Pass `current` = dashboard|plan|practice|history|chat|profile #}
+<aside class="side">
+  <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">
+    <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+    </svg>
+    StudyPath
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="{% url 'studypath:dashboard' %}"{% if current == 'dashboard' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-home"/></svg><span>Dashboard</span></a>
+    <a href="{% url 'studypath:plan' %}"{% if current == 'plan' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
+    <a href="{% url 'studypath:practice' %}"{% if current == 'practice' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
+    <a href="{% url 'studypath:history' %}"{% if current == 'history' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
+    <a href="{% url 'studypath:chat' %}"{% if current == 'chat' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
+    <a href="{% url 'studypath:profile' %}" class="hide-m"{% if current == 'profile' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+  </nav>
+</aside>

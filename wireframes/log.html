@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Log your day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #FFFFFF;
+    --line: #E1E9E7;
+    --ink: #243532;
+    --ink-soft: #66797A;
+    --green: #3DBE6C;
+    --green-edge: #2B9C55;
+    --green-tint: #E3F6EA;
+    --blue: #2E9BE8;
+    --blue-edge: #1E7CC2;
+    --blue-tint: #E0F0FC;
+    --orange: #FF8F3A;
+    --orange-tint: #FFEAD6;
+    --lock: #E6ECEA;
+    --on-solid: #FFFFFF;
+    --stage: #EAF5F2;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B; --card: #142527; --line: #264244;
+      --ink: #E6F1EF; --ink-soft: #9DB6B2;
+      --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+      --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+      --orange: #FFA05C; --orange-tint: #3A2A1B;
+      --lock: #1F3335; --on-solid: #0E1A1B; --stage: #162C2E;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B; --card: #142527; --line: #264244;
+    --ink: #E6F1EF; --ink-soft: #9DB6B2;
+    --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+    --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+    --orange: #FFA05C; --orange-tint: #3A2A1B;
+    --lock: #1F3335; --on-solid: #0E1A1B; --stage: #162C2E;
+  }
+
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px; font-weight: 700; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ol, ul, fieldset, legend { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  fieldset { border: 0; min-width: 0; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ico { width: 24px; height: 24px; flex-shrink: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) 320px;
+    gap: 36px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px;
+    align-items: start;
+  }
+
+  /* Nav */
+  .side { position: sticky; top: 0; padding: 28px 0; display: flex; flex-direction: column; gap: 26px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); padding-left: 8px; }
+  .nav { display: flex; flex-direction: column; gap: 6px; }
+  .nav a { display: flex; align-items: center; gap: 16px; padding: 11px 16px; border: 2px solid transparent; border-radius: 14px; font-weight: 800; font-size: 15.5px; color: var(--ink-soft); }
+  .nav a:hover { background: var(--green-tint); }
+  .nav a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+
+  /* Center */
+  .center { padding: 28px 0 90px; min-width: 0; max-width: 640px; }
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 800; font-size: 14.5px; }
+  .back svg { width: 18px; height: 18px; }
+  h1 { margin-top: 16px; font-size: 32px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+  .sub { margin-top: 6px; color: var(--ink-soft); }
+
+  .field { margin-top: 34px; }
+  .field legend, .field .lab { font-size: 18px; font-weight: 900; letter-spacing: -0.01em; display: block; margin-bottom: 4px; }
+  .hint { color: var(--ink-soft); font-size: 14.5px; margin-bottom: 14px; max-width: 54ch; }
+  .opt-tag { color: var(--ink-soft); font-weight: 700; font-size: 14px; margin-left: 6px; }
+
+  /* Option cards (chunky radio) */
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .opt { position: relative; }
+  .opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .opt label {
+    display: flex; align-items: center; gap: 14px;
+    padding: 13px 16px;
+    border: 2px solid var(--line); border-bottom-width: 5px;
+    border-radius: 16px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .opt input:hover + label { background: var(--green-tint); }
+  .opt input:checked + label { border-color: var(--blue); background: var(--blue-tint); }
+  .opt input:focus-visible + label { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink-soft); flex-shrink: 0; display: grid; place-items: center; }
+  .opt input:checked + label .radio { border-color: var(--blue); }
+  .opt input:checked + label .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+  .opt .t { flex: 1; min-width: 0; }
+  .opt .t b { display: block; font-size: 16px; font-weight: 800; }
+  .opt .t span { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--ink-soft); margin-top: 1px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.en { background: var(--green); } .dot.ma { background: var(--blue); } .dot.re { background: var(--orange); } .dot.sc { background: var(--purple); }
+  :root { --purple: #8E6BE8; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --purple: #A58BF0; } }
+  :root[data-theme="dark"] { --purple: #A58BF0; }
+  .opt .m { font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .seg .opt label { justify-content: center; padding: 12px 8px; font-weight: 800; font-size: 15px; text-align: center; }
+
+  /* Stepper */
+  .stepper { display: flex; align-items: center; gap: 14px; }
+  .step-btn {
+    width: 52px; height: 52px; border-radius: 16px;
+    border: 2px solid var(--line); border-bottom-width: 5px;
+    background: var(--card); color: var(--ink);
+    font: inherit; font-size: 26px; font-weight: 900; line-height: 1;
+    cursor: pointer;
+  }
+  .step-btn:active { transform: translateY(2px); border-bottom-width: 3px; }
+  .step-btn:disabled { opacity: .4; cursor: default; }
+  .minutes { text-align: center; min-width: 110px; }
+  .minutes output { display: block; font-size: 40px; font-weight: 900; line-height: 1; color: var(--ink); }
+  .minutes span { font-size: 14px; color: var(--ink-soft); }
+  .diff { margin-top: 12px; font-size: 14.5px; font-weight: 800; color: var(--green); }
+  .diff.off { color: var(--orange); }
+
+  .score { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .num {
+    width: 92px; padding: 12px 14px;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 14px;
+    background: var(--card); color: var(--ink);
+    font: inherit; font-size: 20px; font-weight: 800; text-align: center;
+  }
+  .num:focus { border-color: var(--blue); }
+
+  /* Mood grid */
+  .moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .mood { position: relative; }
+  .mood input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .mood label {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 12px 4px 11px;
+    border: 2px solid var(--line); border-bottom-width: 5px;
+    border-radius: 18px;
+    font-weight: 800; font-size: 14px; color: var(--ink-soft);
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .mood label svg { width: 58px; height: 58px; display: block; }
+  .mood input:hover + label { background: var(--green-tint); }
+  .mood input:checked + label { border-color: var(--blue); background: var(--blue-tint); color: var(--blue); transform: translateY(-2px); }
+  .mood input:focus-visible + label { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+  textarea.notes {
+    width: 100%; min-height: 110px; resize: vertical;
+    padding: 14px 16px;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px;
+    background: var(--card); color: var(--ink);
+    font: inherit; font-weight: 700; font-size: 15.5px; line-height: 1.5;
+  }
+  textarea.notes::placeholder { color: var(--ink-soft); opacity: .8; }
+  textarea.notes:focus { border-color: var(--blue); }
+
+  .actions { margin-top: 38px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .save {
+    background: var(--green); color: var(--on-solid);
+    border: 0; border-bottom: 5px solid var(--green-edge); border-radius: 16px;
+    padding: 14px 34px; font: inherit; font-weight: 900; font-size: 17px;
+    cursor: pointer;
+  }
+  .save:active { transform: translateY(3px); border-bottom-width: 2px; }
+  .skip { color: var(--ink-soft); font-weight: 800; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--line); }
+
+
+  /* Optional-mood switch */
+  .mood-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; cursor: pointer; font: inherit; font-weight: 800; font-size: 14.5px; color: var(--ink-soft); }
+  .switch .tr { position: relative; width: 52px; height: 30px; border-radius: 15px; background: var(--line); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); transition: background .15s ease; flex-shrink: 0; }
+  .switch .kn { position: absolute; left: 4px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); transition: transform .15s ease; }
+  .switch[aria-checked="true"] .tr { background: var(--green); box-shadow: inset 0 -3px 0 var(--green-edge); }
+  .switch[aria-checked="true"] .kn { transform: translateX(22px); }
+  .mood-off { margin-top: 4px; padding: 14px 16px; border: 2px dashed var(--line); border-radius: 16px; color: var(--ink-soft); font-size: 14.5px; max-width: 54ch; }
+
+  /* Right column */
+  .widgets { padding: 28px 0 90px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card h2 { font-size: 17px; font-weight: 800; }
+  .dewey { display: flex; align-items: center; gap: 12px; }
+  .dewey .face { width: 96px; height: 96px; flex-shrink: 0; }
+  .bubble { position: relative; border: 2px solid var(--line); border-radius: 16px; padding: 11px 14px; font-size: 14.5px; line-height: 1.4; }
+  .bubble::before {
+    content: ""; position: absolute; left: -8px; top: 50%;
+    width: 12px; height: 12px; background: var(--card);
+    border-left: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .recent-row { display: flex; gap: 10px; margin-top: 14px; }
+  .rd { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .rd .circ { width: 46px; height: 46px; border-radius: 50%; background: var(--blue-tint); display: grid; place-items: center; }
+  .rd .circ svg { width: 84%; height: 84%; display: block; }
+  .rd.today .circ { background: transparent; border: 2.5px dashed var(--ink-soft); }
+  .rd.today .circ.filled { border: 0; background: var(--blue-tint); }
+  .rd.today { color: var(--ink); }
+  .recent-note { margin-top: 12px; font-size: 13.5px; color: var(--ink-soft); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--bg);
+    padding: 12px 20px; border-radius: 14px; font-weight: 800; font-size: 15px;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 1020px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; max-width: 640px; }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 2px solid var(--line); flex-direction: row; gap: 0; }
+    .side .logo { display: none; }
+    .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
+    .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 11.5px; flex: 1; align-items: center; }
+    .nav a.hide-m { display: none; }
+    .center { padding-top: 20px; padding-bottom: 8px; }
+    .widgets { position: static; order: -1; padding: 16px 0 0; }
+    .moods { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mood label svg { width: 46px; height: 46px; }
+    .mood label { font-size: 12.5px; padding: 10px 2px 9px; }
+    .actions { flex-direction: column; align-items: stretch; text-align: center; }
+    .save { width: 100%; }
+    .layout > .widgets { padding-bottom: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mood label, .toast, .opt label, .switch .tr, .switch .kn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+    <!-- Dewey base: antennae, head, cheeks, glasses (no eyes or mouth) -->
+    <symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Default greeting -->
+    <symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Confident -->
+    <symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol>
+
+    <!-- Focused -->
+    <symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Calm -->
+    <symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Okay -->
+    <symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Tired -->
+    <symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol>
+
+    <!-- Stressed -->
+    <symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol>
+
+    <!-- Frustrated -->
+    <symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Discouraged -->
+    <symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+
+  <aside class="side">
+    <a class="logo" href="dashboard.html" aria-label="StudyPath home">
+      <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+      </svg>
+      StudyPath
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="dashboard.html"><svg class="ico"><use href="#i-home"/></svg><span>Dashboard</span></a>
+      <a href="plan.html"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
+      <a href="practice.html"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
+      <a href="history.html"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
+      <a href="#"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
+      <a href="profile.html" class="hide-m"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+    </nav>
+  </aside>
+
+  <main class="center">
+
+    <a href="dashboard.html" class="back"><svg><use href="#i-back"/></svg> Back to dashboard</a>
+    <h1>Log your session</h1>
+    <p class="sub">Thursday. Takes about a minute, and everything after the time is optional.</p>
+
+    <form id="log-form" onsubmit="return false;">
+
+      <fieldset class="field">
+        <legend>Which session was it?</legend>
+        <div class="stack">
+          <div class="opt">
+            <input type="radio" name="session" id="s1" value="sc1" data-planned="40" checked>
+            <label for="s1"><span class="radio"></span><span class="t"><b>Table reading set</b><span><i class="dot sc"></i> Science</span></span><span class="m">40 min planned</span></label>
+          </div>
+          <div class="opt">
+            <input type="radio" name="session" id="s2" value="sc2" data-planned="35">
+            <label for="s2"><span class="radio"></span><span class="t"><b>Conflicting viewpoints passage</b><span><i class="dot sc"></i> Science</span></span><span class="m">35 min planned</span></label>
+          </div>
+          <div class="opt">
+            <input type="radio" name="session" id="s3" value="off" data-planned="0">
+            <label for="s3"><span class="radio"></span><span class="t"><b>Something that wasn't on my plan</b><span>Counts toward your streak too</span></span></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>How did it go?</legend>
+        <div class="seg">
+          <div class="opt"><input type="radio" name="status" id="st1" value="done" checked><label for="st1">Finished</label></div>
+          <div class="opt"><input type="radio" name="status" id="st2" value="part"><label for="st2">Partly finished</label></div>
+          <div class="opt"><input type="radio" name="status" id="st3" value="skip"><label for="st3">Skipped</label></div>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <span class="lab" id="min-lab">How long did you study?</span>
+        <p class="hint">Use your real time, even if it's different from the plan. Your plan adjusts to what you actually do.</p>
+        <div class="stepper" role="group" aria-labelledby="min-lab">
+          <button type="button" class="step-btn" id="minus" aria-label="5 minutes less">&minus;</button>
+          <div class="minutes"><output id="mins" aria-live="polite">40</output><span>minutes</span></div>
+          <button type="button" class="step-btn" id="plus" aria-label="5 minutes more">+</button>
+        </div>
+        <p class="diff" id="diff">Right on plan</p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Practice score <span class="opt-tag">Optional</span></legend>
+        <p class="hint">Did you answer practice questions? Add how many you got right and it goes into your score trend.</p>
+        <div class="score">
+          <input class="num" type="number" inputmode="numeric" min="0" placeholder="7" aria-label="Questions correct">
+          <span>correct out of</span>
+          <input class="num" type="number" inputmode="numeric" min="1" placeholder="11" aria-label="Total questions">
+        </div>
+      </fieldset>
+
+      <div class="field" id="mood-field" role="group" aria-labelledby="mood-lab">
+        <div class="mood-head">
+          <span class="lab" id="mood-lab">How are you feeling? <span class="opt-tag">Optional</span></span>
+          <button type="button" class="switch" id="mood-switch" role="switch" aria-checked="true"><span>Track my mood</span><span class="tr"><i class="kn"></i></span></button>
+        </div>
+        <div id="mood-body">
+          <p class="hint">Mood never changes your plan. It just helps you spot patterns over time, like which days feel hardest.</p>
+          <div class="moods" role="radiogroup" aria-label="Mood">
+          <div class="mood"><input type="radio" name="mood" id="m1" value="confident"><label for="m1"><svg aria-hidden="true"><use href="#dw-confident"/></svg>Confident</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m2" value="focused"><label for="m2"><svg aria-hidden="true"><use href="#dw-focused"/></svg>Focused</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m3" value="calm"><label for="m3"><svg aria-hidden="true"><use href="#dw-calm"/></svg>Calm</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m4" value="okay"><label for="m4"><svg aria-hidden="true"><use href="#dw-okay"/></svg>Okay</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m5" value="tired"><label for="m5"><svg aria-hidden="true"><use href="#dw-tired"/></svg>Tired</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m6" value="stressed"><label for="m6"><svg aria-hidden="true"><use href="#dw-stressed"/></svg>Stressed</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m7" value="frustrated"><label for="m7"><svg aria-hidden="true"><use href="#dw-frustrated"/></svg>Frustrated</label></div>
+          <div class="mood"><input type="radio" name="mood" id="m8" value="discouraged"><label for="m8"><svg aria-hidden="true"><use href="#dw-discouraged"/></svg>Discouraged</label></div>
+        </div>
+        </div>
+        <p class="mood-off" id="mood-off" hidden>Mood tracking is off, so this section stays out of your way. Turn it back on whenever you like. Anything you logged before is kept.</p>
+      </div>
+
+      <div class="field">
+        <label class="lab" for="notes">Notes <span class="opt-tag">Optional</span></label>
+        <p class="hint">Anything worth remembering for next time.</p>
+        <textarea class="notes" id="notes" placeholder="Example: the tables took me too long. Try reading the axis labels first."></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="save" id="save">Save log</button>
+        <a href="dashboard.html" class="skip">Not now</a>
+      </div>
+
+    </form>
+  </main>
+
+  <aside class="widgets" aria-label="Dewey and recent moods">
+
+    <section class="card dewey" aria-label="Message from Dewey">
+      <svg class="face" viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="dewey-face" href="#dw-happy"/></svg>
+      <div class="bubble" id="dewey-msg" aria-live="polite">How did it go? You can skip anything you don't feel like filling in.</div>
+    </section>
+
+    <section class="card" id="recent-card" aria-labelledby="recent-h">
+      <h2 id="recent-h">Your last few days</h2>
+      <div class="recent-row">
+        <div class="rd"><div class="circ"><svg viewBox="0 0 100 100" role="img" aria-label="Monday: confident"><use href="#dw-confident"/></svg></div>Mon</div>
+        <div class="rd"><div class="circ"><svg viewBox="0 0 100 100" role="img" aria-label="Tuesday: focused"><use href="#dw-focused"/></svg></div>Tue</div>
+        <div class="rd"><div class="circ"><svg viewBox="0 0 100 100" role="img" aria-label="Wednesday: tired"><use href="#dw-tired"/></svg></div>Wed</div>
+        <div class="rd today"><div class="circ" id="today-circ"><svg viewBox="0 0 100 100" aria-hidden="true" id="today-svg" hidden><use id="today-face" href="#dw-okay"/></svg></div>Today</div>
+      </div>
+      <p class="recent-note">Moods you log show up here and on your History page.</p>
+    </section>
+
+  </aside>
+
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  (function () {
+    'use strict';
+    var MESSAGES = {
+      confident: "Love that confidence. Keep that energy for Saturday's timed test.",
+      focused: "In the zone. That's the best kind of session.",
+      calm: "Steady and calm wins this. Nice work.",
+      okay: "Okay is fine. Showing up is what counts.",
+      tired: "Tired sessions still count. Be kind to yourself tonight.",
+      stressed: "Deep breath. Every session you log adds up.",
+      frustrated: "Hard questions are the ones that teach you the most.",
+      discouraged: "One tough session doesn't undo your progress. It's still moving up."
+    };
+
+    var minsEl = document.getElementById('mins');
+    var diffEl = document.getElementById('diff');
+    var plus = document.getElementById('plus');
+    var minus = document.getElementById('minus');
+    var face = document.getElementById('dewey-face');
+    var msg = document.getElementById('dewey-msg');
+    var todayFace = document.getElementById('today-face');
+    var todaySvg = document.getElementById('today-svg');
+    var todayCirc = document.getElementById('today-circ');
+    var toast = document.getElementById('toast');
+    var toastTimer;
+
+    var minutes = 40;
+    var planned = 40;
+
+    function setMinutes(n) {
+      minutes = Math.max(0, Math.min(240, n));
+      minsEl.textContent = minutes;
+      var d = minutes - planned;
+      if (planned === 0) {
+        diffEl.textContent = 'Not on your plan, so it counts as extra';
+        diffEl.className = 'diff';
+      } else if (d === 0) {
+        diffEl.textContent = 'Right on plan';
+        diffEl.className = 'diff';
+      } else if (d > 0) {
+        diffEl.textContent = d + ' min more than planned';
+        diffEl.className = 'diff';
+      } else {
+        diffEl.textContent = Math.abs(d) + ' min less than planned';
+        diffEl.className = 'diff off';
+      }
+    }
+
+    plus.addEventListener('click', function () { setMinutes(minutes + 5); });
+    minus.addEventListener('click', function () { setMinutes(minutes - 5); });
+
+    document.querySelectorAll('input[name="session"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        planned = +r.getAttribute('data-planned');
+        setMinutes(planned || 30);
+      });
+    });
+
+    document.querySelectorAll('input[name="status"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        var skipped = r.value === 'skip';
+        plus.disabled = skipped;
+        minus.disabled = skipped;
+        if (skipped) { setMinutes(0); }
+        else if (minutes === 0) { setMinutes(planned || 30); }
+      });
+    });
+
+    document.querySelectorAll('input[name="mood"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        face.setAttribute('href', '#dw-' + r.value);
+        msg.textContent = MESSAGES[r.value];
+        todayFace.setAttribute('href', '#dw-' + r.value);
+        todaySvg.hidden = false;
+        todayCirc.classList.add('filled');
+      });
+    });
+
+    document.getElementById('save').addEventListener('click', function () {
+      face.setAttribute('href', '#dw-confident');
+      msg.textContent = "Logged! " + minutes + " minutes added and your streak is safe.";
+      toast.textContent = 'Session saved';
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
+      if (location.protocol === 'file:') setTimeout(function () { location.href = 'history.html'; }, 1500);
+    });
+
+
+    /* Track-mood switch */
+    var sw = document.getElementById('mood-switch');
+    var moodBody = document.getElementById('mood-body');
+    var moodOff = document.getElementById('mood-off');
+    var recentCard = document.getElementById('recent-card');
+    function setTracking(on, persist) {
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      moodBody.hidden = !on;
+      moodOff.hidden = on;
+      recentCard.hidden = !on;
+      if (!on) {
+        document.querySelectorAll('input[name="mood"]').forEach(function (r) { r.checked = false; });
+        face.setAttribute('href', '#dw-happy');
+        msg.textContent = "How did it go? You can skip anything you don't feel like filling in.";
+        todaySvg.hidden = true;
+        todayCirc.classList.remove('filled');
+      }
+      if (persist) { try { localStorage.setItem('sp-track-mood', on ? '1' : '0'); } catch (e) {} }
+    }
+    sw.addEventListener('click', function () { setTracking(sw.getAttribute('aria-checked') !== 'true', true); });
+    try { if (localStorage.getItem('sp-track-mood') === '0') setTracking(false, false); } catch (e) {}
+
+    setMinutes(30);
+  })();
+</script>
+
+</body>
+</html>

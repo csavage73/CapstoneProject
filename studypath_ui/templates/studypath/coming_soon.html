@@ -1,0 +1,19 @@
+{% extends "studypath/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include "studypath/_nav.html" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+    </div>
+    <section class="banner">
+      <div>
+        <h1>{{ page_title }}</h1>
+        <p>This page has not been built yet.</p>
+      </div>
+      <a href="{% url 'studypath:dashboard' %}" class="btn-ghost">Back to dashboard</a>
+    </section>
+  </main>
+</div>
+{% endblock %}

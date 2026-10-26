@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: History</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #FFFFFF;
+    --line: #E1E9E7;
+    --ink: #243532;
+    --ink-soft: #66797A;
+    --green: #3DBE6C;
+    --green-edge: #2B9C55;
+    --green-tint: #E3F6EA;
+    --blue: #2E9BE8;
+    --blue-edge: #1E7CC2;
+    --blue-tint: #E0F0FC;
+    --orange: #E97D24;
+    --orange-tint: #FFEAD6;
+    --on-solid: #FFFFFF;
+    --stage: #EAF5F2;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B; --card: #142527; --line: #264244;
+      --ink: #E6F1EF; --ink-soft: #9DB6B2;
+      --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+      --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+      --orange: #FFA05C; --orange-tint: #3A2A1B;
+      --on-solid: #0E1A1B; --stage: #162C2E;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B; --card: #142527; --line: #264244;
+    --ink: #E6F1EF; --ink-soft: #9DB6B2;
+    --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+    --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+    --orange: #FFA05C; --orange-tint: #3A2A1B;
+    --on-solid: #0E1A1B; --stage: #162C2E;
+  }
+
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px; font-weight: 700; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ico { width: 24px; height: 24px; flex-shrink: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Mood tints (shared by faces everywhere) */
+  .m-confident  { background: rgba(255,196,69,.32); }
+  .m-focused    { background: rgba(46,155,232,.22); }
+  .m-calm       { background: rgba(61,190,108,.26); }
+  .m-okay       { background: rgba(130,150,148,.26); }
+  .m-tired      { background: rgba(150,130,230,.26); }
+  .m-stressed   { background: rgba(255,143,58,.30); }
+  .m-frustrated { background: rgba(255,107,91,.28); }
+  .m-discouraged{ background: rgba(90,120,190,.30); }
+  .fc { border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+  .fc svg { width: 88%; height: 88%; display: block; }
+  .fc.none { border: 2px dashed var(--line); background: transparent; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) 310px;
+    gap: 36px;
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0 24px;
+    align-items: start;
+  }
+
+  /* Nav */
+  .side { position: sticky; top: 0; padding: 28px 0; display: flex; flex-direction: column; gap: 26px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); padding-left: 8px; }
+  .nav { display: flex; flex-direction: column; gap: 6px; }
+  .nav a { display: flex; align-items: center; gap: 16px; padding: 11px 16px; border: 2px solid transparent; border-radius: 14px; font-weight: 800; font-size: 15.5px; color: var(--ink-soft); }
+  .nav a:hover { background: var(--green-tint); }
+  .nav a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+
+  /* Center */
+  .center { padding: 28px 0 90px; min-width: 0; }
+  h1 { font-size: 32px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+  .sub { margin-top: 6px; color: var(--ink-soft); }
+
+  .controls { margin-top: 26px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 8px; }
+  .tab {
+    padding: 9px 20px; cursor: pointer;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 14px;
+    background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink-soft);
+  }
+  .tab[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-tint); color: var(--blue); }
+
+  .rangebar { margin-top: 22px; display: flex; align-items: center; gap: 12px; }
+  .rangebar h2 { font-size: 22px; font-weight: 900; letter-spacing: -0.01em; flex: 1; }
+  .sq {
+    width: 42px; height: 42px; display: grid; place-items: center; cursor: pointer;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 13px; background: var(--card);
+  }
+  .sq:disabled { opacity: .35; cursor: default; }
+  .sq svg { width: 20px; height: 20px; }
+  .sq.next svg { transform: rotate(180deg); }
+  .todaybtn { padding: 8px 16px; cursor: pointer; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 13px; background: var(--card); font-weight: 800; font-size: 14.5px; }
+
+  /* Month grid */
+  .scroller { overflow-x: auto; margin: 0 -6px; padding: 0 6px 8px; }
+  .month { margin-top: 18px; min-width: 560px; }
+  .wdays, .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .wdays div { text-align: center; font-size: 13px; font-weight: 800; color: var(--ink-soft); padding-bottom: 6px; }
+  .mgrid { margin-top: 2px; }
+  .cell {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 4px 7px; min-height: 96px; cursor: pointer;
+    border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; background: var(--card);
+  }
+  .cell .dn { align-self: flex-start; padding-left: 4px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .cell .fc { width: 44px; height: 44px; }
+  .cell .mn { font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+  .cell.today .dn { color: var(--blue); }
+  .cell.sel { border-color: var(--blue); background: var(--blue-tint); }
+  .cell.future { opacity: .45; }
+  .cell.blank { visibility: hidden; pointer-events: none; }
+  .cell.rest .fc { visibility: hidden; }
+
+  /* Week */
+  .week { margin-top: 18px; display: grid; grid-template-columns: repeat(7, minmax(62px, 1fr)); gap: 8px; min-width: 500px; }
+  .wcol {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 12px 4px 12px; cursor: pointer;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; background: var(--card);
+  }
+  .wcol.sel { border-color: var(--blue); background: var(--blue-tint); }
+  .wcol.future { opacity: .45; }
+  .wcol .dh { font-size: 13.5px; font-weight: 800; color: var(--ink-soft); text-align: center; line-height: 1.2; }
+  .wcol.today .dh { color: var(--blue); }
+  .wcol .fc { width: 48px; height: 48px; }
+  .wcol .ml { font-size: 12px; font-weight: 800; min-height: 32px; text-align: center; }
+  .bars { height: 84px; display: flex; align-items: flex-end; }
+  .bar { width: 22px; border-radius: 9px 9px 4px 4px; background: var(--green); min-height: 4px; }
+  .bar.none { background: var(--line); }
+  .wcol .mins { font-size: 13px; color: var(--ink-soft); }
+  .secdots { display: flex; gap: 4px; min-height: 9px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.EN { background: var(--green); } .dot.MA { background: var(--blue); } .dot.RE { background: var(--orange); } .dot.SC { background: var(--purple); } .dot.AL { background: #FFC445; }
+  :root { --purple: #8E6BE8; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --purple: #A58BF0; } }
+  :root[data-theme="dark"] { --purple: #A58BF0; }
+
+  /* Day detail */
+  .detail { margin-top: 24px; background: var(--card); border: 2px solid var(--line); border-radius: 22px; padding: 22px; }
+  .d-head { display: flex; align-items: center; gap: 18px; }
+  .d-head .fc { width: 84px; height: 84px; }
+  .d-date { font-size: 22px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.2; }
+  .tag { display: inline-block; margin-left: 8px; font-size: 12.5px; font-weight: 800; color: var(--blue); background: var(--blue-tint); padding: 2px 10px; border-radius: 999px; vertical-align: middle; }
+  .d-mood { margin-top: 3px; font-size: 16px; color: var(--ink-soft); }
+  .d-mood b { color: var(--ink); font-weight: 900; }
+  .d-link { margin-top: 6px; display: inline-block; font-size: 14.5px; font-weight: 800; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  .d-total { margin-top: 18px; font-size: 15px; color: var(--ink-soft); }
+  .d-total b { color: var(--ink); font-weight: 900; font-size: 17px; }
+  .slist { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 2px solid var(--line); border-radius: 14px; }
+  .srow .st { flex: 1; min-width: 0; }
+  .srow .st b { display: block; font-size: 15.5px; font-weight: 800; }
+  .srow .st span { font-size: 13px; color: var(--ink-soft); }
+  .srow .sm { font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+  .pill { font-size: 12.5px; font-weight: 800; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+  .pill.done { background: var(--green-tint); color: var(--green-edge); }
+  .pill.part { background: var(--blue-tint); color: var(--blue-edge); }
+  .pill.skip { background: var(--orange-tint); color: var(--orange); }
+  :root[data-theme="dark"] .pill.done { color: var(--green); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.done { color: var(--green); } :root:not([data-theme="light"]) .pill.part { color: var(--blue); } }
+  :root[data-theme="dark"] .pill.part { color: var(--blue); }
+  .practice { margin-top: 12px; padding: 11px 14px; border-radius: 14px; background: var(--stage); font-size: 15px; }
+  .practice b { font-weight: 900; }
+  .note { margin-top: 14px; padding: 12px 16px; border-left: 4px solid var(--blue); background: var(--stage); border-radius: 4px 14px 14px 4px; font-size: 15px; line-height: 1.5; }
+  .note small { display: block; color: var(--ink-soft); font-size: 12.5px; font-weight: 800; margin-bottom: 2px; }
+  .empty { margin-top: 18px; color: var(--ink-soft); font-size: 15.5px; max-width: 48ch; }
+
+
+  /* Show-moods switch */
+  .switch { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; cursor: pointer; font-weight: 800; font-size: 14.5px; color: var(--ink-soft); }
+  .switch .tr { position: relative; width: 52px; height: 30px; border-radius: 15px; background: var(--line); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); transition: background .15s ease; flex-shrink: 0; }
+  .switch .kn { position: absolute; left: 4px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.15); transition: transform .15s ease; }
+  .switch[aria-checked="true"] .tr { background: var(--green); box-shadow: inset 0 -3px 0 var(--green-edge); }
+  .switch[aria-checked="true"] .kn { transform: translateX(22px); }
+  .fc.done { background: rgba(61,190,108,.26); }
+  .fc.done svg { width: 52%; height: 52%; color: var(--green-edge); }
+  :root[data-theme="dark"] .fc.done svg { color: var(--green); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fc.done svg { color: var(--green); } }
+  .statrow { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 0; border-top: 2px solid var(--line); }
+  .statrow:first-child { border-top: 0; padding-top: 0; }
+  .statrow .k { color: var(--ink-soft); font-size: 14.5px; }
+  .statrow .v { font-weight: 900; font-size: 18px; }
+
+  /* Right column */
+  .widgets { padding: 28px 0 90px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card h2 { font-size: 17px; font-weight: 800; }
+  .mrows { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .mrow { display: flex; align-items: center; gap: 10px; }
+  .mrow .fc { width: 34px; height: 34px; }
+  .mrow .nm { width: 92px; font-size: 14px; font-weight: 800; }
+  .mrow .track { flex: 1; height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .mrow .track i { display: block; height: 100%; border-radius: 6px; background: var(--blue); }
+  .mrow .ct { width: 20px; text-align: right; font-size: 14px; font-weight: 800; color: var(--ink-soft); }
+  .none-note { margin-top: 12px; font-size: 14px; color: var(--ink-soft); }
+  .dewey { display: flex; align-items: center; gap: 12px; }
+  .dewey .face { width: 78px; height: 78px; flex-shrink: 0; }
+  .bubble { position: relative; border: 2px solid var(--line); border-radius: 16px; padding: 11px 14px; font-size: 14.5px; line-height: 1.4; }
+  .bubble::before {
+    content: ""; position: absolute; left: -8px; top: 50%;
+    width: 12px; height: 12px; background: var(--card);
+    border-left: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  @media (max-width: 1020px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; max-width: 700px; }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 2px solid var(--line); flex-direction: row; gap: 0; }
+    .side .logo { display: none; }
+    .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
+    .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 11.5px; flex: 1; align-items: center; }
+    .nav a.hide-m { display: none; }
+    .center { padding-top: 20px; padding-bottom: 8px; }
+    .widgets { position: static; padding: 16px 0 110px; }
+    h1 { font-size: 28px; }
+    .month { min-width: 0; }
+    .wdays, .mgrid { gap: 4px; }
+    .cell { min-height: 74px; padding: 4px 2px 5px; border-radius: 10px; }
+    .cell .fc { width: 32px; height: 32px; }
+    .cell .mn { display: none; }
+    .cell .dn { font-size: 11.5px; padding-left: 2px; }
+    .d-head .fc { width: 68px; height: 68px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+    <!-- Dewey base: antennae, head, cheeks, glasses (no eyes or mouth) -->
+    <symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Default greeting -->
+    <symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Confident -->
+    <symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol>
+
+    <!-- Focused -->
+    <symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Calm -->
+    <symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Okay -->
+    <symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Tired -->
+    <symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol>
+
+    <!-- Stressed -->
+    <symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol>
+
+    <!-- Frustrated -->
+    <symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Discouraged -->
+    <symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></defs></svg>
+
+<div class="layout">
+
+  <aside class="side">
+    <a class="logo" href="dashboard.html" aria-label="StudyPath home">
+      <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+      </svg>
+      StudyPath
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="dashboard.html"><svg class="ico"><use href="#i-home"/></svg><span>Dashboard</span></a>
+      <a href="plan.html"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
+      <a href="practice.html"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
+      <a href="history.html" aria-current="page"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
+      <a href="#"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
+      <a href="profile.html" class="hide-m"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+    </nav>
+  </aside>
+
+  <main class="center">
+    <h1>History</h1>
+    <p class="sub" id="page-sub">Your sessions and how they felt, day by day.</p>
+
+    <div class="controls">
+      <div class="tabs" role="group" aria-label="View">
+        <button class="tab" type="button" data-view="day" aria-pressed="false">Day</button>
+        <button class="tab" type="button" data-view="week" aria-pressed="false">Week</button>
+        <button class="tab" type="button" data-view="month" aria-pressed="true">Month</button>
+      </div>
+      <button type="button" class="switch" id="mood-switch" role="switch" aria-checked="true"><span>Show moods</span><span class="tr"><i class="kn"></i></span></button>
+    </div>
+
+    <div class="rangebar">
+      <button class="sq prev" type="button" id="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h2 id="range-title" aria-live="polite">October 2026</h2>
+      <button class="todaybtn" type="button" id="today-btn">Today</button>
+      <button class="sq next" type="button" id="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+    </div>
+
+    <div class="scroller" id="grid-wrap"></div>
+
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </main>
+
+  <aside class="widgets" aria-label="Mood summary">
+    <section class="card" aria-labelledby="sum-h">
+      <h2 id="sum-h">Moods this month</h2>
+      <div class="mrows" id="mood-rows"></div>
+    </section>
+    <section class="card dewey" aria-label="Dewey noticed">
+      <svg class="face" viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use href="#dw-happy"/></svg>
+      <div class="bubble" id="insight"></div>
+    </section>
+  </aside>
+
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    var TODAY = '2026-10-14';
+    var MOODS = ['confident', 'focused', 'calm', 'okay', 'tired', 'stressed', 'frustrated', 'discouraged'];
+    var LABEL = { confident: 'Confident', focused: 'Focused', calm: 'Calm', okay: 'Okay', tired: 'Tired', stressed: 'Stressed', frustrated: 'Frustrated', discouraged: 'Discouraged' };
+    var HARD = { tired: 1, stressed: 1, frustrated: 1, discouraged: 1 };
+    var SEC = { EN: 'English', MA: 'Math', RE: 'Reading', SC: 'Science', AL: 'All sections' };
+    var STATUS = { done: 'Finished', part: 'Partly finished', skip: 'Skipped' };
+    var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var DAYS_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var MIN_DATE = '2026-10-01', MAX_DATE = '2026-10-31';
+
+    /* date, mood, sessions [section, title, minutes, status], practice [correct, total], note */
+    var RAW = [
+      ['2026-10-10','calm',[['AL','Free diagnostic test, all sections',175,'done']],[112,171],'Took the diagnostic. Math was the hardest part.'],
+      ['2026-10-12','confident',[['MA','Geometry set',40,'done'],['MA','Coordinate geometry set',35,'done'],['MA','Review missed questions',30,'done']],null,'Geometry finally clicked.'],
+      ['2026-10-14',null,[['SC','Table reading set',40,'done']],[8,11],'']
+    ];
+    var DATA = {};
+    RAW.forEach(function (r) {
+      var mins = r[2].reduce(function (a, s) { return a + s[2]; }, 0);
+      DATA[r[0]] = { mood: r[1], sessions: r[2].map(function (s) { return { sec: s[0], title: s[1], mins: s[2], status: s[3] }; }), practice: r[3], note: r[4], mins: mins };
+    });
+
+    /* date helpers (local time, no timezone surprises) */
+    function parse(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+    function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    function weekStart(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
+    function clampIso(s) { return s < MIN_DATE ? MIN_DATE : (s > MAX_DATE ? MAX_DATE : s); }
+
+    var state = { view: 'month', sel: '2026-10-14', showMood: true };
+    try { if (localStorage.getItem('sp-show-mood') === '0') state.showMood = false; } catch (e) {}
+
+    var gridWrap = document.getElementById('grid-wrap');
+    var detail = document.getElementById('detail');
+    var title = document.getElementById('range-title');
+    var prevBtn = document.getElementById('prev');
+    var nextBtn = document.getElementById('next');
+
+    function el(tag, cls, text) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    function faceSvg(mood, label) {
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      if (label) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); } else { svg.setAttribute('aria-hidden', 'true'); }
+      var use = document.createElementNS(ns, 'use');
+      use.setAttribute('href', '#dw-' + mood);
+      svg.appendChild(use);
+      return svg;
+    }
+    function faceCircle(mood) {
+      var c = el('div', 'fc ' + (mood ? 'm-' + mood : 'none'));
+      if (mood) c.appendChild(faceSvg(mood));
+      return c;
+    }
+    function checkCircle() {
+      var c = el('div', 'fc done');
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      var use = document.createElementNS(ns, 'use');
+      use.setAttribute('href', '#i-check');
+      svg.appendChild(use);
+      c.appendChild(svg);
+      return c;
+    }
+    function fmtMins(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + 'h ' + r + 'm' : r + 'm'; }
+    function dayLabel(isoStr) {
+      var d = parse(isoStr);
+      return DAYS_SHORT[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
+    }
+    function ariaFor(isoStr) {
+      var e = DATA[isoStr];
+      var s = dayLabel(isoStr);
+      if (isoStr > TODAY) return s + ': upcoming';
+      if (!e) return s + ': nothing logged';
+      return s + ': ' + (state.showMood ? (e.mood ? LABEL[e.mood].toLowerCase() : 'no mood logged') + ', ' : '') + e.mins + ' minutes';
+    }
+
+    /* ---------- grids ---------- */
+    function renderMonth() {
+      var sel = parse(state.sel);
+      var y = sel.getFullYear(), m = sel.getMonth();
+      var wrap = el('div', 'month');
+      var head = el('div', 'wdays');
+      ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function (d) { head.appendChild(el('div', null, d)); });
+      wrap.appendChild(head);
+      var grid = el('div', 'mgrid');
+      var first = new Date(y, m, 1);
+      var offset = (first.getDay() + 6) % 7;
+      var count = new Date(y, m + 1, 0).getDate();
+      for (var b = 0; b < offset; b++) grid.appendChild(el('div', 'cell blank'));
+      for (var d = 1; d <= count; d++) {
+        var id = iso(new Date(y, m, d));
+        var e = DATA[id];
+        var btn = el('button', 'cell');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', ariaFor(id));
+        btn.setAttribute('aria-pressed', id === state.sel ? 'true' : 'false');
+        if (id === state.sel) btn.classList.add('sel');
+        if (id === TODAY) btn.classList.add('today');
+        if (id > TODAY) btn.classList.add('future');
+        btn.appendChild(el('span', 'dn', String(d)));
+        if (!state.showMood) {
+          if (e) { btn.appendChild(checkCircle()); }
+          else { var sp0 = faceCircle(null); sp0.style.visibility = 'hidden'; btn.appendChild(sp0); }
+        } else if (e && e.mood) {
+          btn.appendChild(faceCircle(e.mood));
+        } else if (e && id === TODAY) {
+          btn.appendChild(faceCircle(null));
+        } else {
+          var spacer = faceCircle(null); spacer.style.visibility = 'hidden'; btn.appendChild(spacer);
+        }
+        btn.appendChild(el('span', 'mn', e ? e.mins + 'm' : (id <= TODAY ? '' : '')));
+        (function (idc) { btn.addEventListener('click', function () { select(idc); }); })(id);
+        grid.appendChild(btn);
+      }
+      wrap.appendChild(grid);
+      gridWrap.replaceChildren(wrap);
+    }
+
+    function renderWeek() {
+      var start = weekStart(parse(state.sel));
+      var wk = el('div', 'week');
+      for (var i = 0; i < 7; i++) {
+        var d = addDays(start, i);
+        var id = iso(d);
+        var e = DATA[id];
+        var col = el('button', 'wcol');
+        col.type = 'button';
+        col.setAttribute('aria-label', ariaFor(id));
+        col.setAttribute('aria-pressed', id === state.sel ? 'true' : 'false');
+        if (id === state.sel) col.classList.add('sel');
+        if (id === TODAY) col.classList.add('today');
+        if (id > TODAY) col.classList.add('future');
+        col.appendChild(el('div', 'dh', DAYS_SHORT[d.getDay()] + ' ' + d.getDate()));
+        if (state.showMood) {
+          col.appendChild(faceCircle(e && e.mood ? e.mood : null));
+          col.appendChild(el('div', 'ml', e && e.mood ? LABEL[e.mood] : (e && id === TODAY ? 'No mood yet' : '')));
+        } else {
+          col.appendChild(e ? checkCircle() : faceCircle(null));
+        }
+        var bars = el('div', 'bars');
+        var h = e ? Math.max(6, Math.round(e.mins / 80 * 80)) : 6;
+        var bar = el('div', e ? 'bar' : 'bar none');
+        bar.style.height = h + 'px';
+        bars.appendChild(bar);
+        col.appendChild(bars);
+        col.appendChild(el('div', 'mins', e ? e.mins + ' min' : '0 min'));
+        var dots = el('div', 'secdots');
+        if (e) e.sessions.forEach(function (s) { dots.appendChild(el('i', 'dot ' + s.sec)); });
+        col.appendChild(dots);
+        (function (idc) { col.addEventListener('click', function () { select(idc); }); })(id);
+        wk.appendChild(col);
+      }
+      gridWrap.replaceChildren(wk);
+    }
+
+    /* ---------- detail ---------- */
+    function renderDetail() {
+      var id = state.sel;
+      var e = DATA[id];
+      var d = parse(id);
+      var box = detail;
+      box.replaceChildren();
+
+      var head = el('div', 'd-head');
+      head.appendChild(state.showMood ? faceCircle(e && e.mood ? e.mood : null) : (e ? checkCircle() : faceCircle(null)));
+      var info = el('div');
+      var dateLine = el('div', 'd-date', DAYS_LONG[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate());
+      if (id === TODAY) dateLine.appendChild(el('span', 'tag', 'Today'));
+      info.appendChild(dateLine);
+      var mood = el('div', 'd-mood');
+      if (!state.showMood) { mood.textContent = id > TODAY ? 'Coming up' : (e ? 'Study day' : (id < '2026-10-10' ? 'Before you started' : 'Rest day')); }
+      else if (id > TODAY) { mood.textContent = 'Coming up'; }
+      else if (e && e.mood) { mood.appendChild(document.createTextNode('Feeling ')); mood.appendChild(el('b', null, LABEL[e.mood].toLowerCase())); }
+      else if (e) { mood.textContent = 'No mood logged yet'; }
+      else if (id < '2026-10-10') { mood.textContent = 'Before you started'; }
+      else { mood.textContent = 'Rest day'; }
+      info.appendChild(mood);
+      if (state.showMood && e && !e.mood && id === TODAY) (function(){ var l = el('a', 'd-link', 'Log how you are feeling'); l.setAttribute('href', 'log.html'); info.appendChild(l); })();
+      head.appendChild(info);
+      box.appendChild(head);
+
+      if (id > TODAY) {
+        box.appendChild(el('p', 'empty', 'This day has not happened yet. Your study plan will fill it in as the week goes on.'));
+        return;
+      }
+      if (!e) {
+        var msg = id < '2026-10-10'
+          ? 'This was before you set up your study plan, so there is nothing to show yet.'
+          : 'Nothing was logged for this day. Rest days are part of a good plan, and one quiet day does not undo your progress.';
+        box.appendChild(el('p', 'empty', msg));
+        return;
+      }
+
+      var total = el('p', 'd-total');
+      total.appendChild(el('b', null, e.mins + ' minutes'));
+      total.appendChild(document.createTextNode(' across ' + e.sessions.length + (e.sessions.length === 1 ? ' session' : ' sessions')));
+      box.appendChild(total);
+
+      var list = el('div', 'slist');
+      e.sessions.forEach(function (s) {
+        var row = el('div', 'srow');
+        row.appendChild(el('i', 'dot ' + s.sec));
+        var st = el('div', 'st');
+        st.appendChild(el('b', null, s.title));
+        st.appendChild(el('span', null, SEC[s.sec]));
+        row.appendChild(st);
+        row.appendChild(el('span', 'sm', s.mins + ' min'));
+        row.appendChild(el('span', 'pill ' + s.status, STATUS[s.status]));
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+
+      if (e.practice) {
+        var p = el('div', 'practice');
+        var pct = Math.round(e.practice[0] / e.practice[1] * 100);
+        p.appendChild(document.createTextNode('Practice: '));
+        p.appendChild(el('b', null, e.practice[0] + ' of ' + e.practice[1] + ' correct'));
+        p.appendChild(document.createTextNode(' (' + pct + '%)'));
+        box.appendChild(p);
+      }
+      if (e.note) {
+        var n = el('div', 'note');
+        n.appendChild(el('small', null, 'Your note'));
+        n.appendChild(document.createTextNode(e.note));
+        box.appendChild(n);
+      }
+    }
+
+    /* ---------- summary ---------- */
+    function rangeDates() {
+      var sel = parse(state.sel);
+      if (state.view === 'month') {
+        var n = new Date(sel.getFullYear(), sel.getMonth() + 1, 0).getDate();
+        var out = [];
+        for (var i = 1; i <= n; i++) out.push(iso(new Date(sel.getFullYear(), sel.getMonth(), i)));
+        return { ids: out, label: 'month' };
+      }
+      var s = weekStart(sel), arr = [];
+      for (var k = 0; k < 7; k++) arr.push(iso(addDays(s, k)));
+      return { ids: arr, label: 'week' };
+    }
+
+    function renderSummary() {
+      var r = rangeDates();
+      var rowsEl = document.getElementById('mood-rows');
+      if (!state.showMood) {
+        document.getElementById('sum-h').textContent = 'Study time this ' + r.label;
+        var days = 0, totalMins = 0, sessCount = 0;
+        r.ids.forEach(function (id) {
+          var e = DATA[id];
+          if (!e || id > TODAY) return;
+          days++; totalMins += e.mins; sessCount += e.sessions.length;
+        });
+        rowsEl.replaceChildren();
+        [['Days studied', String(days)], ['Total time', fmtMins(totalMins)], ['Sessions', String(sessCount)]].forEach(function (x) {
+          var row = el('div', 'statrow');
+          row.appendChild(el('span', 'k', x[0]));
+          row.appendChild(el('span', 'v', x[1]));
+          rowsEl.appendChild(row);
+        });
+        document.getElementById('insight').textContent = 'You studied on ' + days + (days === 1 ? ' day' : ' days') + ' this ' + r.label + '. Showing up is what counts.';
+        return;
+      }
+      document.getElementById('sum-h').textContent = 'Moods this ' + r.label;
+      var counts = {}, total = 0, goodMins = 0, goodN = 0, hardMins = 0, hardN = 0;
+      r.ids.forEach(function (id) {
+        var e = DATA[id];
+        if (!e || !e.mood || id > TODAY) return;
+        counts[e.mood] = (counts[e.mood] || 0) + 1;
+        total++;
+        if (HARD[e.mood]) { hardMins += e.mins; hardN++; } else { goodMins += e.mins; goodN++; }
+      });
+      var rows = document.getElementById('mood-rows');
+      rows.replaceChildren();
+      var list = MOODS.filter(function (m) { return counts[m]; }).sort(function (a, b) { return counts[b] - counts[a]; });
+      var max = list.length ? counts[list[0]] : 1;
+      if (!list.length) {
+        rows.appendChild(el('p', 'none-note', 'No moods logged in this ' + r.label + ' yet.'));
+      }
+      list.forEach(function (m) {
+        var row = el('div', 'mrow');
+        row.appendChild(faceCircle(m));
+        row.appendChild(el('span', 'nm', LABEL[m]));
+        var track = el('span', 'track');
+        var fill = document.createElement('i');
+        fill.style.width = Math.round(counts[m] / max * 100) + '%';
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el('span', 'ct', String(counts[m])));
+        rows.appendChild(row);
+      });
+
+      var text;
+      if (!list.length) {
+        text = 'Log how you feel after a session and I will point out patterns here.';
+      } else if (hardN) {
+        text = 'On days you felt tired, stressed, frustrated, or discouraged, you still studied ' + Math.round(hardMins / hardN) + ' minutes on average. Those sessions count.';
+      } else {
+        text = 'No tough days logged this ' + r.label + '. Nice stretch.';
+      }
+      if (list.length && hardN && goodN) {
+        text += ' On days you felt better, the average was ' + Math.round(goodMins / goodN) + ' minutes.';
+      }
+      document.getElementById('insight').textContent = text;
+    }
+
+    /* ---------- navigation ---------- */
+    function rangeTitle() {
+      var d = parse(state.sel);
+      if (state.view === 'month') return MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+      if (state.view === 'week') {
+        var s = weekStart(d), e = addDays(s, 6);
+        var a = MONTHS[s.getMonth()].slice(0, 3) + ' ' + s.getDate();
+        var b = (s.getMonth() === e.getMonth() ? '' : MONTHS[e.getMonth()].slice(0, 3) + ' ') + e.getDate();
+        return a + ' to ' + b;
+      }
+      return DAYS_LONG[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
+    }
+
+    function shift(dir) {
+      var d = parse(state.sel), next;
+      if (state.view === 'month') {
+        var targetMonth = new Date(d.getFullYear(), d.getMonth() + dir, 1);
+        var last = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+        next = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), Math.min(d.getDate(), last));
+      } else if (state.view === 'week') {
+        next = addDays(d, 7 * dir);
+      } else {
+        next = addDays(d, dir);
+      }
+      var s = iso(next);
+      if (s < MIN_DATE || s > MAX_DATE) return;
+      state.sel = s;
+      render();
+    }
+
+    function select(id) { state.sel = id; render(); }
+
+    function render() {
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.setAttribute('aria-pressed', t.getAttribute('data-view') === state.view ? 'true' : 'false');
+      });
+      document.getElementById('mood-switch').setAttribute('aria-checked', state.showMood ? 'true' : 'false');
+      document.getElementById('page-sub').textContent = state.showMood ? 'Your sessions and how they felt, day by day.' : 'Your sessions, day by day.';
+      title.textContent = rangeTitle();
+      gridWrap.hidden = state.view === 'day';
+      if (state.view === 'month') renderMonth();
+      else if (state.view === 'week') renderWeek();
+      renderDetail();
+      renderSummary();
+
+      /* disable arrows at the ends of the sample data */
+      var d = parse(state.sel), p, n;
+      if (state.view === 'month') { p = iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)); n = iso(new Date(d.getFullYear(), d.getMonth() + 1, 1)); }
+      else if (state.view === 'week') { p = iso(addDays(d, -7)); n = iso(addDays(d, 7)); }
+      else { p = iso(addDays(d, -1)); n = iso(addDays(d, 1)); }
+      prevBtn.disabled = state.view === 'month' ? p < MIN_DATE.slice(0, 8) + '01' : p < MIN_DATE;
+      nextBtn.disabled = state.view === 'month' ? n > MAX_DATE : n > MAX_DATE;
+      prevBtn.setAttribute('aria-label', 'Previous ' + state.view);
+      nextBtn.setAttribute('aria-label', 'Next ' + state.view);
+    }
+
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.addEventListener('click', function () { state.view = t.getAttribute('data-view'); render(); });
+    });
+    document.getElementById('mood-switch').addEventListener('click', function () {
+      state.showMood = !state.showMood;
+      try { localStorage.setItem('sp-show-mood', state.showMood ? '1' : '0'); } catch (e) {}
+      render();
+    });
+    prevBtn.addEventListener('click', function () { shift(-1); });
+    nextBtn.addEventListener('click', function () { shift(1); });
+    document.getElementById('today-btn').addEventListener('click', function () { state.sel = TODAY; render(); });
+
+    render();
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,186 @@
+{% extends "studypath/base.html" %}
+{% load static %}
+{% block title %}Dashboard{% endblock %}
+
+{% block body %}
+<div class="layout">
+
+  {% include "studypath/_nav.html" with current="dashboard" %}
+
+  <main class="center">
+
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+        </svg>
+        StudyPath
+      </a>
+      <div class="chips">
+        <span class="chip s"><svg><use href="#i-flame"/></svg><span id="chip-streak-n"></span></span>
+        <span class="chip c"><svg><use href="#i-cal"/></svg><span id="chip-days-n"></span></span>
+      </div>
+    </div>
+
+    <section class="banner" aria-labelledby="banner-h">
+      <div>
+        <h1 id="banner-h"></h1>
+        <p id="week-count"></p>
+      </div>
+      <div class="banner-actions">
+        <button type="button" class="btn-ghost" id="act-info-btn" aria-haspopup="dialog">ACT Info</button>
+        <a href="{% url 'studypath:plan' %}" class="btn-ghost">See full plan</a>
+      </div>
+    </section>
+
+    <a class="logbar" href="{% url 'studypath:log' %}" aria-label="Log how today went">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <div><b>Log your day</b><span>Tell Dewey how today's studying went. It takes a minute.</span></div>
+      <i class="go">Log today</i>
+    </a>
+
+    <ol class="path" id="path" aria-label="Today's study path"></ol>
+  </main>
+
+  <aside class="widgets" aria-label="Your progress">
+
+    <section class="card mascot" aria-label="Message from Dewey">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="mface" href="#dw-happy" width="100" height="100"/></svg>
+      <div class="bubble" id="mascot-msg" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="streak-h">
+      <div class="streak-top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flame"/></svg>
+        <div>
+          <h2 id="streak-h" class="sr">Study streak</h2>
+          <div class="streak-num" id="streak-num"></div>
+          <div class="streak-sub">Rest days don't break it.</div>
+        </div>
+      </div>
+      <div class="week-row" id="week-row" role="img"></div>
+    </section>
+
+    <section class="card" aria-labelledby="goal-h">
+      <div class="goal-head">
+        <h2 id="goal-h">Today's goal</h2>
+        <span id="goal-text"></span>
+      </div>
+      <div class="bar" role="progressbar" aria-labelledby="goal-h" aria-valuemin="0" id="goal-bar"><i style="width: 0%;"></i></div>
+      <p class="goal-note" id="goal-note"></p>
+    </section>
+
+    <section class="card" aria-labelledby="wk-h">
+      <div class="goal-head"><h2 id="wk-h">This week</h2><span id="wk-text"></span></div>
+      <div class="seg" role="img" aria-label="Study time this week"><i class="p" id="wk-planned" style="width:0%"></i><i class="x" id="wk-extra" style="width:0%"></i></div>
+      <p class="goal-note" id="wk-note"></p>
+      <a class="btn-out" href="{% url 'studypath:practice' %}" style="margin-top:12px">Practice drills</a>
+    </section>
+
+    <section class="card count" aria-label="Exam countdown">
+      <div class="tile"><svg class="ico"><use href="#i-cal"/></svg></div>
+      <div>
+        <div class="big" id="cd-big"></div>
+        <div class="small" id="cd-small"></div>
+      </div>
+    </section>
+
+    <section class="card count" aria-label="Next timed practice test">
+      <div class="tile" style="background: var(--orange-tint); color: var(--orange);"><svg class="ico"><use href="#i-clock"/></svg></div>
+      <div>
+        <div class="big" id="nt-big" style="color: var(--orange); font-size: 20px;"></div>
+        <div class="small" id="nt-small"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="score-h">
+      <h2 id="score-h" class="sr">Score progress</h2>
+      <div class="score-top">
+        <div class="score-num" id="score-num"></div>
+        <div class="score-sub" id="score-sub"></div>
+      </div>
+      <div class="range" id="score-range" role="img">
+        <i class="band" id="score-band"></i>
+        <b class="mark" id="score-mark"></b>
+      </div>
+      <div class="range-lbl"><span id="score-min"></span><span id="score-target"></span><span id="score-max"></span></div>
+      <p class="goal-note" id="score-note"></p>
+    </section>
+
+  </aside>
+
+</div>
+
+{# Full-screen practice session. Hidden until a "Start" circle is clicked. #}
+<div class="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Practice session" hidden>
+  <div class="l-top">
+    <button type="button" class="l-x" id="l-x" aria-label="Close lesson and save my time">&times;</button>
+    <div class="l-prog" aria-hidden="true"><i id="l-prog"></i></div>
+    <span class="l-count" id="l-count"></span>
+    <span class="l-time" role="timer" aria-label="Time spent"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span id="l-time">0:00</span></span>
+    <button type="button" class="l-pausebtn" id="l-pausebtn">Pause</button>
+    <button type="button" class="l-demo" id="l-demo" title="Demo only: skip ahead 5 minutes">+5 min (demo)</button>
+  </div>
+  <div class="l-main" id="l-main"></div>
+  <div class="l-foot" id="l-foot"><div class="in"><div class="fb" id="l-fb" aria-live="polite"></div><button type="button" class="l-btn" id="l-btn" disabled>Check</button></div></div>
+  <div class="l-pause" id="l-pause" role="group" aria-label="Paused" hidden>
+    <div class="pbox">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <h2>Paused</h2>
+      <p>Your timer is stopped. Take a breath. <span id="l-ptime"></span></p>
+      <button type="button" class="l-btn" id="l-resume">Resume</button>
+      <button type="button" class="l-btn2" id="l-endp">End session for now</button>
+    </div>
+  </div>
+</div>
+
+
+{# ACT Info pop-up. Plain text, same for every student, so it lives in the template (no backend needed). #}
+<dialog class="info-dlg" id="act-info" aria-labelledby="act-info-h">
+  <div class="info-head">
+    <h2 id="act-info-h">ACT Info</h2>
+    <button type="button" class="info-x" id="act-info-x" aria-label="Close ACT Info">&times;</button>
+  </div>
+  <div class="info-body">
+
+    <h3>The sections</h3>
+    <p>The ACT has up to four multiple-choice sections. English, Math and Reading are required. Science is optional.</p>
+    <table class="info-table">
+      <thead><tr><th>Section</th><th>Questions</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td><i class="dot en"></i> English</td><td>50</td><td>35 min</td></tr>
+        <tr><td><i class="dot ma"></i> Math</td><td>45</td><td>50 min</td></tr>
+        <tr><td><i class="dot re"></i> Reading</td><td>36</td><td>40 min</td></tr>
+        <tr><td><i class="dot sc"></i> Science (optional)</td><td>40</td><td>40 min</td></tr>
+      </tbody>
+    </table>
+    <p class="info-note">There is also an optional Writing section, which is scored separately.</p>
+
+    <h3>The test</h3>
+    <p>English, Math and Reading take 125 minutes in total. Adding Science makes it 165 minutes. Breaks are extra. On a real test day each section is timed on its own, so you cannot move time from one section to another. StudyPath's weekly timed practice test works the same way.</p>
+
+    <h3>The scoring</h3>
+    <ul>
+      <li>Each section gets its own score from 1 to 36.</li>
+      <li>Your composite score is based on English, Math and Reading only.</li>
+      <li>Science and Writing are scored separately. They do not change your composite.</li>
+      <li>If you take Science, it also counts toward a separate STEM score, along with Math.</li>
+    </ul>
+
+    <h3>How StudyPath uses this</h3>
+    <p>Your plan gives each section time based on how you did on your diagnostic and on later practice. Your estimated score is unofficial and only meant to show your progress.</p>
+
+    <p class="info-note">Test day rules and registration are on <a href="https://www.act.org" target="_blank" rel="noopener">act.org</a>. Numbers above follow ACT's current format.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+{% endblock %}
+
+{% block scripts %}
+{# The two JSON blobs below are the ONLY data the page needs. See DATA_CONTRACT.md. #}
+{{ dashboard|json_script:"sp-dashboard" }}
+{{ config|json_script:"sp-config" }}
+<script src="{% static 'studypath/js/dashboard.js' %}"></script>
+{% endblock %}

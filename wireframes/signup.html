@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Create account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF; --card: #FFFFFF; --line: #E1E9E7;
+    --ink: #243532; --ink-soft: #66797A;
+    --green: #3DBE6C; --green-edge: #2B9C55; --green-tint: #E3F6EA;
+    --blue: #2E9BE8; --blue-edge: #1E7CC2; --blue-tint: #E0F0FC;
+    --orange: #FF8F3A; --orange-tint: #FFEAD6;
+    --red: #E5484D; --red-tint: #FDE8E8;
+    --on-solid: #FFFFFF; --stage: #EAF5F2;
+    --book1: #2E9BE8; --book2: #FF8F3A; --book3: #3DBE6C;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B; --card: #142527; --line: #264244;
+      --ink: #E6F1EF; --ink-soft: #9DB6B2;
+      --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+      --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+      --orange: #FFA05C; --orange-tint: #3A2A1B;
+      --red: #FF7A7F; --red-tint: #3A1E20;
+      --on-solid: #0E1A1B; --stage: #162C2E;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B; --card: #142527; --line: #264244;
+    --ink: #E6F1EF; --ink-soft: #9DB6B2;
+    --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+    --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+    --orange: #FFA05C; --orange-tint: #3A2A1B;
+    --red: #FF7A7F; --red-tint: #3A1E20;
+    --on-solid: #0E1A1B; --stage: #162C2E;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px; font-weight: 700; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+
+  .page { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
+
+  /* ---------- Stage (left) ---------- */
+  .stage {
+    background: var(--stage); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 32px; gap: 8px; position: relative; overflow: hidden;
+  }
+  .logo { position: absolute; top: 28px; left: 32px; display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); }
+  .logo svg { width: 34px; height: 34px; }
+  .bubble {
+    position: relative; background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px;
+    border-radius: 20px; padding: 14px 20px; font-weight: 800; font-size: 18px; text-align: center; max-width: 280px; min-height: 58px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -13px; width: 20px; height: 20px; background: var(--card);
+    border-right: 2px solid var(--line); border-bottom: 5px solid var(--line); transform: translateX(-50%) rotate(45deg); border-bottom-right-radius: 6px;
+  }
+  .hero { width: min(300px, 62vw); aspect-ratio: 1; margin-top: 18px; position: relative; }
+  .hero svg.dewey { position: absolute; left: 50%; top: 0; width: 66%; height: auto; transform: translateX(-50%); animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+  .hero svg.books { position: absolute; left: 0; bottom: 0; width: 100%; }
+  .hero.hop svg.dewey { animation: hop .7s ease-out 2; }
+  .hero.shake svg.dewey { animation: shake .45s ease-in-out 1; }
+  @keyframes bob { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-6px); } }
+  @keyframes hop { 0%,100% { transform: translateX(-50%) translateY(0); } 40% { transform: translateX(-50%) translateY(-26px); } }
+  @keyframes shake { 0%,100% { transform: translateX(-50%); } 20% { transform: translateX(calc(-50% - 9px)); } 40% { transform: translateX(calc(-50% + 9px)); } 60% { transform: translateX(calc(-50% - 6px)); } 80% { transform: translateX(calc(-50% + 6px)); } }
+  .tagline { margin-top: 22px; font-size: 26px; font-weight: 900; letter-spacing: -0.01em; text-align: center; max-width: 18ch; line-height: 1.2; }
+  .tagline-sub { color: var(--ink-soft); text-align: center; max-width: 34ch; }
+
+  /* ---------- Form (right) ---------- */
+  .formside { display: flex; align-items: center; justify-content: center; padding: 40px 32px; }
+  .formwrap { width: 100%; max-width: 400px; }
+  .formwrap h1 { font-size: 32px; font-weight: 900; letter-spacing: -0.02em; }
+  .formwrap .sub { color: var(--ink-soft); margin: 6px 0 26px; }
+
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-weight: 800; font-size: 14.5px; margin-bottom: 6px; }
+  .inputrow { position: relative; }
+  .field input {
+    width: 100%; font: inherit; font-weight: 700; color: var(--ink); background: var(--card);
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 13px 16px; min-height: 54px;
+  }
+  .field input::placeholder { color: var(--ink-soft); opacity: .7; font-weight: 600; }
+  .field input:focus { outline: none; border-color: var(--blue); background: var(--blue-tint); }
+  .field input[aria-invalid="true"] { border-color: var(--red); background: var(--red-tint); }
+  .field input.pw { padding-right: 78px; }
+  .toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-58%); font: inherit; font-weight: 900; font-size: 13px;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--blue); background: none; border: 0; padding: 10px; cursor: pointer; border-radius: 10px;
+  }
+  .err { display: none; margin-top: 6px; color: var(--red); font-weight: 800; font-size: 14px; }
+  .field.has-err .err { display: block; }
+  .banner { display: none; background: var(--red-tint); border: 2px solid var(--red); color: var(--ink); border-radius: 16px; padding: 12px 16px; margin-bottom: 18px; font-weight: 800; }
+  .banner.show { display: block; }
+
+  .row { display: flex; justify-content: flex-end; margin: -6px 0 22px; }
+  .link { color: var(--blue); font-weight: 800; font-size: 14.5px; }
+  .link:hover { text-decoration: underline; }
+
+  .btn {
+    width: 100%; font: inherit; font-weight: 900; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+    border: 0; border-radius: 16px; padding: 15px 20px; min-height: 54px;
+    background: var(--green); color: var(--on-solid); box-shadow: 0 5px 0 var(--green-edge);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--green-edge); }
+  .btn[disabled] { opacity: .7; cursor: default; }
+
+  .divider { display: flex; align-items: center; gap: 14px; margin: 24px 0; color: var(--ink-soft); font-weight: 800; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+  .btn-alt {
+    display: block; text-align: center; width: 100%; font-weight: 900; font-size: 16px; letter-spacing: .06em; text-transform: uppercase;
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 14px 20px; min-height: 54px; color: var(--blue); background: var(--card);
+  }
+  .btn-alt:hover { background: var(--blue-tint); }
+  .demo { margin-top: 24px; background: var(--orange-tint); border-radius: 14px; padding: 12px 16px; font-size: 14px; color: var(--ink); }
+  .demo b { font-weight: 900; }
+  .demo code { font: inherit; font-weight: 900; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 140%); opacity: 0; visibility: hidden;
+    background: var(--green); color: var(--on-solid); font-weight: 900; padding: 14px 22px; border-radius: 16px; box-shadow: 0 5px 0 var(--green-edge);
+    transition: transform .3s cubic-bezier(.3,1.4,.5,1), opacity .2s, visibility .3s; z-index: 10;
+  }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  .hint { color: var(--ink-soft); font-size: 13.5px; margin-top: 6px; font-weight: 700; }
+  .opt { color: var(--ink-soft); font-weight: 700; margin-left: 4px; }
+  .fill { display: block; margin-top: 10px; font: inherit; font-weight: 900; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 12px; padding: 8px 14px; cursor: pointer; }
+  .fill:hover { background: var(--blue-tint); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 860px) {
+    .page { grid-template-columns: 1fr; }
+    .stage { padding: 76px 16px 28px; }
+    .logo { left: 16px; top: 20px; }
+    .hero { width: min(200px, 52vw); margin-top: 12px; }
+    .tagline { font-size: 22px; margin-top: 14px; }
+    .tagline-sub { display: none; }
+    .formside { padding: 28px 16px 40px; }
+    .formwrap h1 { font-size: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero svg.dewey, .hero.hop svg.dewey, .hero.shake svg.dewey { animation: none; }
+    .toast, .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+    <!-- Dewey base: antennae, head, cheeks, glasses (no eyes or mouth) -->
+    <symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Default greeting -->
+    <symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Confident -->
+    <symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol>
+
+    <!-- Focused -->
+    <symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Calm -->
+    <symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Okay -->
+    <symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Tired -->
+    <symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol>
+
+    <!-- Stressed -->
+    <symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol>
+
+    <!-- Frustrated -->
+    <symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Discouraged -->
+    <symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <section class="stage" aria-label="StudyPath welcome">
+    <a class="logo" href="login.html" aria-label="StudyPath home">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="M9 19c2 6 14 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="11" r="3" fill="#fff"/></svg>
+      StudyPath
+    </a>
+    <div class="bubble" id="bubble" aria-live="polite">Hi! I'm Dewey!</div>
+    <div class="hero" id="hero">
+      <svg class="dewey" viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="hero-face" href="#dw-happy" width="100" height="100"/></svg>
+      <svg class="books" viewBox="0 0 300 120" aria-hidden="true">
+        <rect x="40" y="70" width="220" height="42" rx="10" fill="var(--book1)"/>
+        <rect x="40" y="100" width="220" height="12" rx="6" fill="#000" opacity=".12"/>
+        <rect x="58" y="80" width="170" height="6" rx="3" fill="#fff" opacity=".55"/>
+        <rect x="70" y="32" width="190" height="40" rx="10" fill="var(--book2)"/>
+        <rect x="88" y="44" width="120" height="6" rx="3" fill="#fff" opacity=".55"/>
+        <rect x="80" y="2" width="160" height="34" rx="10" fill="var(--book3)"/>
+        <rect x="98" y="13" width="90" height="6" rx="3" fill="#fff" opacity=".55"/>
+      </svg>
+    </div>
+    <p class="tagline">Let's build your study plan.</p>
+    <p class="tagline-sub">Personalized plans for the ACT, LSAT, MCAT and SAT.</p>
+  </section>
+
+  <section class="formside">
+    <div class="formwrap">
+      <h1>Create your account</h1>
+      <p class="sub">It takes less than a minute. Then pick your exam and get a plan.</p>
+
+      <form id="form" novalidate>
+        <div class="field" id="f-email">
+          <label for="email">Email</label>
+          <div class="inputrow"><input id="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="e-email"></div>
+          <p class="err" id="e-email"></p>
+        </div>
+
+        <div class="field" id="f-name">
+          <label for="name">Display name <span class="opt">(optional)</span></label>
+          <div class="inputrow"><input id="name" type="text" autocomplete="nickname" placeholder="What should Dewey call you?" aria-describedby="e-name"></div>
+          <p class="err" id="e-name"></p>
+        </div>
+
+        <div class="field" id="f-pw">
+          <label for="pw">Password</label>
+          <div class="inputrow">
+            <input class="pw" id="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters" aria-describedby="e-pw">
+            <button class="toggle" id="toggle" type="button" aria-controls="pw confirm" aria-pressed="false">Show</button>
+          </div>
+          <p class="err" id="e-pw"></p>
+        </div>
+
+        <div class="field" id="f-confirm">
+          <label for="confirm">Confirm password</label>
+          <div class="inputrow"><input id="confirm" type="password" autocomplete="new-password" placeholder="Type it once more" aria-describedby="e-confirm"></div>
+          <p class="err" id="e-confirm"></p>
+        </div>
+
+        <button class="btn" id="submit" type="submit">Create account</button>
+      </form>
+
+      <div class="divider">or</div>
+      <a class="btn-alt" href="login.html">I already have an account</a>
+      <div class="demo"><b>Demo only.</b> Nothing is saved. Try: <code>bison@marshall.edu</code>, name <code>Tester</code>, password <code>studypath123</code>. Creating the account leads to the onboarding questions.
+        <button class="fill" id="fill" type="button">Fill it in for me</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status">Account created! Next up: a few quick questions.</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var face = $('hero-face'), hero = $('hero'), bubble = $('bubble');
+  var email = $('email'), nameI = $('name'), pw = $('pw'), confirm = $('confirm'), toggle = $('toggle');
+  var form = $('form'), toast = $('toast'), submit = $('submit'), timer;
+
+  function mood(f, t, anim, keep) {
+    if (keep) hero.dataset.err = '1'; else delete hero.dataset.err;
+    face.setAttribute('href', '#' + f);
+    bubble.textContent = t;
+    hero.classList.remove('hop', 'shake');
+    if (anim) { void hero.offsetWidth; hero.classList.add(anim); }
+  }
+  function setErr(id, msg) {
+    var f = $('f-' + id), inp = $(id), e = $('e-' + id);
+    if (msg) { f.classList.add('has-err'); inp.setAttribute('aria-invalid', 'true'); e.textContent = msg; }
+    else { f.classList.remove('has-err'); inp.removeAttribute('aria-invalid'); e.textContent = ''; }
+  }
+  var says = {
+    email: ['dw-focused', "What's your email?"],
+    name: ['dw-happy', 'Nice to meet you!'],
+    pw: ['dw-calm', "I won't peek!"],
+    confirm: ['dw-focused', 'Just making sure!']
+  };
+  [email, nameI, pw, confirm].forEach(function (el) {
+    el.addEventListener('focus', function () { var s = says[el.id]; mood(s[0], s[1]); });
+    el.addEventListener('blur', function () {
+      setTimeout(function () {
+        var a = document.activeElement;
+        if ([email, nameI, pw, confirm].indexOf(a) === -1 && !hero.dataset.done && !hero.dataset.err) mood('dw-happy', "Hi! I'm Dewey!");
+      }, 50);
+    });
+    el.addEventListener('input', function () { setErr(el.id); delete hero.dataset.err; });
+  });
+  confirm.addEventListener('blur', function () {
+    if (confirm.value && pw.value && confirm.value !== pw.value) {
+      setErr('confirm', "Those passwords don't match yet.");
+      mood('dw-stressed', "Hmm, those don't match.", 'shake', true);
+    }
+  });
+
+  $('fill').addEventListener('click', function () {
+    email.value = 'bison@marshall.edu'; nameI.value = 'Tester'; pw.value = 'studypath123'; confirm.value = 'studypath123';
+    [email, nameI, pw, confirm].forEach(function (el) { setErr(el.id); });
+    mood('dw-happy', 'All set! Hit create!');
+  });
+
+  toggle.addEventListener('click', function () {
+    var show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password'; confirm.type = pw.type;
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(show));
+    if (show) mood('dw-okay', "Okay, I'm looking!"); else mood('dw-calm', "I won't peek!");
+    pw.focus();
+  });
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var bad = false, ev1 = email.value.trim();
+    if (!ev1) { setErr('email', 'Enter your email.'); bad = true; }
+    else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ev1)) { setErr('email', "That doesn't look like an email."); bad = true; }
+    else setErr('email');
+    if (!pw.value) { setErr('pw', 'Choose a password.'); bad = true; }
+    else if (pw.value.length < 8) { setErr('pw', 'Use at least 8 characters.'); bad = true; }
+    else setErr('pw');
+    if (!confirm.value) { setErr('confirm', 'Type your password again.'); bad = true; }
+    else if (confirm.value !== pw.value) { setErr('confirm', "Those passwords don't match yet."); bad = true; }
+    else setErr('confirm');
+    if (bad) {
+      mood('dw-stressed', 'Oops, check the highlighted spots!', 'shake', true);
+      (document.querySelector('[aria-invalid="true"]') || email).focus();
+      mood('dw-stressed', 'Oops, check the highlighted spots!', 'shake', true);
+      return;
+    }
+    hero.dataset.done = '1';
+    var n = nameI.value.trim();
+    mood('dw-confident', n ? 'Yay! Welcome, ' + n + '!' : "Yay! Let's study!", 'hop');
+    submit.disabled = true; submit.textContent = 'Creating…';
+    toast.classList.add('show');
+    setTimeout(function () { if (location.protocol === 'file:') location.href = 'onboarding.html'; }, 1800);
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.classList.remove('show'); submit.disabled = false; submit.textContent = 'Create account'; delete hero.dataset.done; mood('dw-happy', "Hi! I'm Dewey!"); }, 3200);
+  });
+})();
+</script>
+</body>
+</html>
