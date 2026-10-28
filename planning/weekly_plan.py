@@ -1,0 +1,315 @@
+"""
+StudyPath — weekly study plan algorithm.
+
+Takes a student's latest scores (their baseline exam, later any practice test) and their study
+profile, and lays out the next 7 days as study sessions.
+
+THE RULES
+1. Need. A section's need is its weight on the exam times how much the student still misses.
+   Accuracy is smoothed as (correct + 1) / (total + 2), so 1 of 1 right does not count as
+   mastered and 0 of 1 does not count as hopeless. No scores yet counts as 50%.
+2. Share. Every section keeps at least MIN_SHARE of the week so strong sections don't slip.
+   The rest of the week is split in proportion to need.
+3. Blocks. The weekly goal is cut into BLOCK_MINUTES blocks. Each section gets its share of
+   them, rounded so the total comes out exact, and at least one block when there are enough.
+4. Topics. Inside a section, its blocks go to topics the same way, by how much of each topic
+   is missed, so the weakest topics get the most time.
+5. Days. Study days are the weekdays the student marked free, before the exam date. The
+   practice test day is left for the weekly timed test. Each day gets blocks in proportion to
+   its free time and never more than it has.
+6. Spread. Blocks are placed so each section shows up on as many different days as possible
+   instead of bunching up. Within a day the weakest section comes first, and blocks of the
+   same topic join into one longer session.
+
+The rules are plain functions over numbers (plan_week and its helpers) so they can be tested
+and tuned without a database. build_week_plan() is the part that reads and saves models.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from progress.models import PracticeScore
+
+from .models import StudyPlan, StudyProfile, StudyTask
+
+BLOCK_MINUTES = 30
+MIN_SHARE = 0.10
+PLAN_DAYS = 7
+# Used when a profile has no free times saved: Monday to Saturday.
+DEFAULT_STUDY_WEEKDAYS = range(6)
+
+
+# --------------------------------------------------------------------------- inputs / outputs
+
+@dataclass
+class TopicInput:
+    key: object          # whatever identifies the topic for the caller (a Topic id here)
+    correct: int = 0
+    total: int = 0
+
+
+@dataclass
+class SectionInput:
+    key: object
+    weight: float        # share of the exam, any scale (the ACT's four sections are 25 each)
+    correct: int = 0
+    total: int = 0
+    topics: tuple = ()   # TopicInput
+
+
+@dataclass
+class Session:
+    day: date
+    section: object      # SectionInput.key
+    topic: object        # TopicInput.key or None
+    minutes: int
+    order: int           # 0 = first session of the day
+
+
+# --------------------------------------------------------------------------- the rules
+
+def accuracy(correct, total):
+    """Rule 1's smoothed accuracy."""
+    return (correct + 1) / (total + 2)
+
+
+def section_shares(sections):
+    """Rules 1 and 2. Returns {section key: share of the week}, adding up to 1."""
+    if not sections:
+        return {}
+    need = {s.key: s.weight * (1 - accuracy(s.correct, s.total)) for s in sections}
+    floor = min(MIN_SHARE, 1 / len(sections))
+    rest = 1 - floor * len(sections)
+    total_need = sum(need.values())
+    if total_need == 0:  # every section weighted 0: split evenly
+        return {s.key: 1 / len(sections) for s in sections}
+    return {key: floor + rest * n / total_need for key, n in need.items()}
+
+
+def apportion(weights, count, minimum=0):
+    """Split `count` whole units in proportion to `weights` ({key: weight}), largest remainder
+    first, giving each key at least `minimum` when there are enough units to go round."""
+    keys = list(weights)
+    if not keys or count <= 0:
+        return {k: 0 for k in keys}
+    if count < minimum * len(keys):
+        minimum = 0
+    if sum(weights.values()) <= 0:
+        weights = {k: 1 for k in keys}
+    # Keys whose fair share is under the minimum get exactly the minimum; the others split
+    # what is left. Repeat, since taking units out can push another key under.
+    result, free = {}, list(keys)
+    while True:
+        left = count - sum(result.values())
+        total = sum(weights[k] for k in free)
+        under = [k for k in free if left * weights[k] / total < minimum]
+        if not under:
+            break
+        for k in under:
+            result[k] = minimum
+            free.remove(k)
+    exact = {k: left * weights[k] / total for k in free}
+    for k in free:
+        result[k] = int(exact[k])
+    short = count - sum(result.values())
+    for k in sorted(free, key=lambda k: (-(exact[k] - int(exact[k])), keys.index(k)))[:short]:
+        result[k] += 1
+    return {k: result[k] for k in keys}
+
+
+def topic_sequence(section, blocks):
+    """Rule 4. The topic for each of a section's blocks, weakest topic first and interleaved
+    (e.g. A, B, A, C). None when the section has no topics."""
+    if not section.topics:
+        return [None] * blocks
+    need = {t.key: 1 - accuracy(t.correct, t.total) for t in section.topics}
+    counts = apportion(need, blocks)
+    order = sorted(need, key=lambda k: -need[k])
+    sequence = []
+    while len(sequence) < blocks:
+        for key in order:
+            if counts[key]:
+                sequence.append(key)
+                counts[key] -= 1
+    return sequence
+
+
+def study_days(start, availability, practice_test_weekday=None, exam_date=None):
+    """Rule 5. [(date, free minutes)] for the PLAN_DAYS days from `start`.
+    `availability` is {weekday: minutes}, Monday = 0."""
+    days = []
+    for offset in range(PLAN_DAYS):
+        day = start + timedelta(days=offset)
+        if exam_date and day >= exam_date:
+            break
+        minutes = availability.get(day.weekday(), 0)
+        if minutes >= BLOCK_MINUTES:
+            days.append((day, minutes))
+    others = [d for d in days if d[0].weekday() != practice_test_weekday]
+    return others or days  # if the test day is the only free day, study on it anyway
+
+
+def day_blocks(days, blocks):
+    """Rule 5. {date: blocks}, given one at a time to the day that is least full for its free
+    time, so busy days get less and no day goes over what it has free."""
+    room = {day: minutes // BLOCK_MINUTES for day, minutes in days}
+    given = {day: 0 for day in room}
+    for _ in range(min(blocks, sum(room.values()))):
+        day = min((d for d in room if given[d] < room[d]), key=lambda d: (given[d] / room[d], d))
+        given[day] += 1
+    return given
+
+
+def plan_week(sections, weekly_minutes, days):
+    """All six rules. `days` comes from study_days(). Returns a list of Session."""
+    shares = section_shares(sections)
+    per_day = day_blocks(days, max(1, weekly_minutes // BLOCK_MINUTES))
+    total = sum(per_day.values())
+    per_section = apportion(shares, total, minimum=1)
+
+    # Rule 6: deal each section's blocks onto the days, preferring days that don't have that
+    # section yet and then the days with the most room left. Biggest sections go first.
+    by_key = {s.key: s for s in sections}
+    room = dict(per_day)
+    placed = {day: [] for day in per_day}
+    for key in sorted(per_section, key=lambda k: -per_section[k]):
+        for topic in topic_sequence(by_key[key], per_section[key]):
+            day = min(
+                (d for d in room if room[d]),
+                key=lambda d: (key in [b[0] for b in placed[d]], -room[d], d),
+            )
+            placed[day].append((key, topic))
+            room[day] -= 1
+
+    topic_need = {
+        (s.key, t.key): 1 - accuracy(t.correct, t.total) for s in sections for t in s.topics
+    }
+    sessions = []
+    for day in sorted(placed):
+        blocks = sorted(placed[day], key=lambda b: (-shares[b[0]], -topic_need.get(b, 0)))
+        merged = []
+        for key, topic in blocks:
+            if merged and merged[-1][:2] == (key, topic):
+                merged[-1][2] += BLOCK_MINUTES
+            else:
+                merged.append([key, topic, BLOCK_MINUTES])
+        sessions += [Session(day, key, topic, minutes, n) for n, (key, topic, minutes) in enumerate(merged)]
+    return sessions
+
+
+# --------------------------------------------------------------------------- database
+
+def latest_scores(user, exam):
+    """Section and topic scores from the student's most recent scored test on this exam."""
+    latest = (
+        PracticeScore.objects.filter(user=user, exam_section__exam=exam, test_attempt__isnull=False)
+        .order_by("-recorded_at", "-id").values_list("test_attempt_id", flat=True).first()
+    )
+    if latest is None:
+        return []
+    return list(PracticeScore.objects.filter(user=user, test_attempt_id=latest, exam_section__isnull=False))
+
+
+def _inputs(profile):
+    scores = latest_scores(profile.user, profile.exam)
+    section_rows = {s.exam_section_id: s for s in scores if s.topic_id is None}
+    topic_rows = {s.topic_id: s for s in scores if s.topic_id is not None}
+    sections = []
+    for section in profile.exam.sections.order_by("display_order").prefetch_related("topics"):
+        row = section_rows.get(section.id)
+        topics = tuple(
+            TopicInput(t.id, int(topic_rows[t.id].score), int(topic_rows[t.id].max_score))
+            for t in section.topics.all() if t.id in topic_rows
+        )
+        sections.append(SectionInput(
+            key=section.id, weight=float(section.weight_percentage),
+            correct=int(row.score) if row else 0, total=int(row.max_score) if row else 0,
+            topics=topics,
+        ))
+    return sections
+
+
+def _availability(profile):
+    saved = {int(k): int(v) for k, v in (profile.weekly_availability or {}).items()}
+    if any(saved.values()):
+        return saved
+    weekly = int(profile.weekly_study_hours * 60)
+    return {d: weekly for d in DEFAULT_STUDY_WEEKDAYS}
+
+
+def build_week_plan(user, start=None):
+    """Build and save the student's plan for the 7 days from `start` (default today),
+    replacing their current plan. Returns the new StudyPlan, or None without a profile."""
+    profile = StudyProfile.objects.filter(user=user, is_active=True).select_related("exam", "user").first()
+    if profile is None:
+        return None
+    start = start or timezone.localdate()
+    days = study_days(start, _availability(profile), profile.practice_test_weekday, profile.exam_date)
+    sessions = plan_week(_inputs(profile), int(profile.weekly_study_hours * 60), days)
+    end = start + timedelta(days=PLAN_DAYS - 1)
+    if profile.exam_date <= end:
+        end = max(start, profile.exam_date - timedelta(days=1))
+
+    with transaction.atomic():
+        StudyPlan.objects.filter(user=user, status=StudyPlan.Status.ACTIVE).update(status=StudyPlan.Status.ARCHIVED)
+        plan = StudyPlan.objects.create(study_profile=profile, user=user, start_date=start, end_date=end)
+        StudyTask.objects.bulk_create(
+            StudyTask(
+                study_plan=plan, exam_section_id=s.section, topic_id=s.topic,
+                scheduled_date=s.day, planned_duration_minutes=s.minutes, sequence_order=s.order,
+            )
+            for s in sessions
+        )
+    return plan
+
+
+def active_plan(user):
+    return StudyPlan.objects.filter(user=user, status=StudyPlan.Status.ACTIVE).first()
+
+
+# --------------------------------------------------------------------------- onboarding
+
+def save_profile(user, data):
+    """Save onboarding answers as the student's active StudyProfile.
+    Returns (profile, None) or (None, error message)."""
+    from catalog.models import Exam
+
+    exam = Exam.objects.filter(code=data.get("exam")).first()
+    if exam is None:
+        return None, "That exam isn't available yet."
+    try:
+        hours = Decimal(str(data.get("weekly_hours")))
+        exam_date = date.fromisoformat(str(data.get("exam_date")))
+        target = int(data.get("target_score"))
+        availability = {
+            str(int(day)): int(minutes)
+            for day, minutes in (data.get("availability") or {}).items()
+            if int(minutes) > 0
+        }
+        test_day = data.get("practice_test_weekday")
+        test_day = None if test_day is None else int(test_day)
+    except (TypeError, ValueError, ArithmeticError):
+        return None, "Some answers are missing or not valid."
+    if not (0 < hours <= 40):
+        return None, "Weekly study time must be between 0 and 40 hours."
+    if exam_date <= timezone.localdate():
+        return None, "The exam date must be in the future."
+    if exam.min_score is not None and not (exam.min_score <= target <= exam.max_score):
+        return None, f"{exam.code} scores run from {exam.min_score} to {exam.max_score}."
+    if any(not (0 <= int(d) <= 6 and 0 <= m <= 24 * 60) for d, m in availability.items()):
+        return None, "Free times are not valid."
+    if test_day is not None and not 0 <= test_day <= 6:
+        return None, "Practice test day is not valid."
+
+    with transaction.atomic():
+        StudyProfile.objects.filter(user=user, is_active=True).update(is_active=False)
+        profile = StudyProfile.objects.create(
+            user=user, exam=exam, target_score=target, exam_date=exam_date,
+            weekly_study_hours=hours, weekly_availability=availability,
+            practice_test_weekday=test_day,
+        )
+    return profile, None

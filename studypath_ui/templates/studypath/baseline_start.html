@@ -1,0 +1,67 @@
+{% extends "studypath/base.html" %}
+{% block title %}Baseline exam{% endblock %}
+{% block body %}
+<main class="bx">
+  <span class="logo">
+    <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+    </svg>
+    StudyPath
+  </span>
+
+  <div class="mascot bx-hero">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg>
+    <div>
+      <h1>Let's find your starting point</h1>
+      <p>Before we build your plan, take a baseline {{ exam.code|default:"practice" }} exam. Your results show which sections need the most time.</p>
+    </div>
+  </div>
+
+  {% if attempt %}
+    <section class="card bx-resume">
+      <h2>Your baseline exam is in progress</h2>
+      <p>{{ answered }} of {{ attempt.question_count }} answered, about {{ minutes_left }} min left. The timer kept running while you were away.</p>
+      <a class="l-btn" href="{% url 'studypath:baseline_exam' attempt.id %}">Resume exam</a>
+    </section>
+
+  {% elif options %}
+    <form method="post">
+      {% csrf_token %}
+      <fieldset class="bx-opts">
+        <legend>How long do you want your baseline exam to be?</legend>
+        {% for o in options %}
+          <label class="bx-opt">
+            <input type="radio" name="length" value="{{ o.length }}"{% if forloop.first %} checked{% endif %}>
+            <span class="bx-card">
+              <span class="bx-title">{{ o.label }}</span>
+              <span class="bx-meta">{{ o.questions }} questions &middot; {{ o.minutes }} min</span>
+              <span class="bx-desc">
+                {% if o.length == "standard" %}The most accurate starting point. Timed like the real {{ exam.code }}.
+                {% else %}About a third of the questions at the same pace. Quicker, but a rougher estimate.{% endif %}
+              </span>
+              <span class="bx-secs">
+                {% for s in o.sections %}<span>{{ s.name }}: {{ s.questions }} in {{ s.minutes }} min</span>{% endfor %}
+              </span>
+            </span>
+          </label>
+        {% endfor %}
+      </fieldset>
+      {% with standard=options.0 %}{% if standard.questions < standard.full_questions %}
+        <p class="bx-note">The question bank is still growing. The full {{ exam.code }} has {{ standard.full_questions }} questions, so for now the standard exam uses all {{ standard.questions }} we have.</p>
+      {% endif %}{% endwith %}
+      <p class="bx-note">The timer starts when you press Start and keeps running if you leave the page. You can skip questions and come back to them before you finish.</p>
+      <button class="l-btn bx-go" type="submit">Start exam</button>
+    </form>
+
+  {% else %}
+    <section class="card bx-resume">
+      <h2>The baseline exam isn't ready yet</h2>
+      <p>There are no exam questions loaded. Please check back soon.</p>
+      {% if user.is_staff %}<p class="bx-note">Admin: run <code>python manage.py seed_act</code> to load the starter ACT questions.</p>{% endif %}
+    </section>
+  {% endif %}
+
+  <p class="bx-out"><a href="{% url 'logout' %}">Log out</a></p>
+</main>
+{% endblock %}

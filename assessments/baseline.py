@@ -1,0 +1,255 @@
+"""
+StudyPath — baseline (diagnostic) exam. Every new student takes one before anything else so
+the plan knows where they start. They pick a standard-length or a shortened exam.
+
+The views in studypath_ui only call the functions here.
+"""
+
+import random
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from catalog.models import AnswerChoice, Exam, Question
+from planning.weekly_plan import build_week_plan
+from progress.models import PracticeScore
+
+from .models import QuestionResponse, TestAttempt
+
+# Full-length section sizes as (questions, minutes), from the ACT format.
+FULL_LENGTH = {
+    "ACT": {"English": (50, 35), "Math": (45, 50), "Reading": (36, 40), "Science": (40, 40)},
+}
+# The shortened exam asks about a third of the questions at the same pace per question.
+SHORT_SHARE = 1 / 3
+# Answers that reach the server this soon after the timer runs out still count.
+GRACE_SECONDS = 30
+
+DIAGNOSTIC = TestAttempt.AttemptType.DIAGNOSTIC
+
+
+def baseline_exam():
+    """The exam new students are tested on: the first configured exam that has questions."""
+    return (
+        Exam.objects.filter(code__in=FULL_LENGTH, sections__questions__is_active=True)
+        .distinct().order_by("id").first()
+    )
+
+
+def plan(exam, length):
+    """What an exam of this length contains: one entry per section, plus totals.
+
+    The standard exam uses the full-length counts, or every question in the bank when the bank
+    is smaller than that. The shortened exam is about a third of the standard one.
+    """
+    sizes = FULL_LENGTH[exam.code]
+    sections = []
+    for section in exam.sections.order_by("display_order"):
+        if section.name not in sizes:
+            continue
+        full_count, minutes = sizes[section.name]
+        available = section.questions.filter(is_active=True).count()
+        count = min(full_count, available)
+        if length == TestAttempt.Length.SHORT:
+            count = max(1, round(count * SHORT_SHARE)) if count else 0
+        if count:
+            seconds = round(count * minutes * 60 / full_count)
+            sections.append({
+                "section": section, "name": section.name, "questions": count,
+                "seconds": seconds, "minutes": -(-seconds // 60),
+            })
+    total_seconds = sum(s["seconds"] for s in sections)
+    return {
+        "length": length,
+        "label": TestAttempt.Length(length).label,
+        "sections": sections,
+        "questions": sum(s["questions"] for s in sections),
+        "seconds": total_seconds,
+        "minutes": -(-total_seconds // 60),
+        "full_questions": sum(sizes[s["name"]][0] for s in sections),
+    }
+
+
+def has_baseline(user):
+    return TestAttempt.objects.filter(
+        user=user, attempt_type=DIAGNOSTIC, completed_at__isnull=False
+    ).exists()
+
+
+def latest_completed(user):
+    return TestAttempt.objects.filter(
+        user=user, attempt_type=DIAGNOSTIC, completed_at__isnull=False
+    ).order_by("-completed_at").first()
+
+
+def in_progress(user):
+    """The student's unfinished baseline, or None. One whose time ran out is graded first."""
+    attempt = TestAttempt.objects.filter(
+        user=user, attempt_type=DIAGNOSTIC, completed_at__isnull=True
+    ).first()
+    if attempt and is_expired(attempt):
+        finish(attempt)
+        return None
+    return attempt
+
+
+def start(user, exam, length):
+    """Create the attempt and pick its questions at random, section by section."""
+    exam_plan = plan(exam, length)
+    with transaction.atomic():
+        attempt = TestAttempt.objects.create(
+            user=user,
+            exam=exam,
+            attempt_type=DIAGNOSTIC,
+            length=length,
+            question_count=exam_plan["questions"],
+            time_limit_seconds=exam_plan["seconds"],
+        )
+        responses = []
+        for part in exam_plan["sections"]:
+            ids = list(
+                Question.objects.filter(exam_section=part["section"], is_active=True)
+                .values_list("id", flat=True)
+            )
+            responses += [
+                QuestionResponse(test_attempt=attempt, question_id=qid)
+                for qid in random.sample(ids, part["questions"])
+            ]
+        # Created in exam order, so ordering by id gives the order the student sees.
+        QuestionResponse.objects.bulk_create(responses)
+    return attempt
+
+
+def seconds_left(attempt):
+    deadline = attempt.started_at + timedelta(seconds=attempt.time_limit_seconds)
+    return max(0, int((deadline - timezone.now()).total_seconds()))
+
+
+def is_expired(attempt):
+    deadline = attempt.started_at + timedelta(seconds=attempt.time_limit_seconds + GRACE_SECONDS)
+    return timezone.now() > deadline
+
+
+def questions_for(attempt):
+    """The attempt's questions in order, WITHOUT the answers, plus what the student picked."""
+    responses = (
+        attempt.responses.select_related("question__exam_section")
+        .prefetch_related("question__choices").order_by("id")
+    )
+    return [
+        {
+            "id": r.question_id,
+            "section": r.question.exam_section.name,
+            "text": r.question.prompt_text,
+            "choices": [{"id": c.id, "text": c.choice_text} for c in r.question.choices.all()],
+            "selected": r.selected_answer_choice_id,
+        }
+        for r in responses
+    ]
+
+
+def save_answer(attempt, question_id, choice_id):
+    """Store one answer (choice_id None clears it). False if the question isn't in this attempt
+    or the choice doesn't belong to it."""
+    response = attempt.responses.filter(question_id=question_id).first()
+    if response is None:
+        return False
+    choice = None
+    if choice_id is not None:
+        choice = AnswerChoice.objects.filter(id=choice_id, question_id=question_id).first()
+        if choice is None:
+            return False
+    response.selected_answer_choice = choice
+    response.is_correct = bool(choice and choice.is_correct)
+    response.answered_at = timezone.now() if choice else None
+    response.save(update_fields=["selected_answer_choice", "is_correct", "answered_at"])
+    return True
+
+
+def finish(attempt):
+    """Grade the attempt, save its scores and build the student's study plan for the week.
+    Unanswered questions count as wrong.
+
+    Saves PracticeScore rows as correct out of total (so .percentage is the percent correct):
+    one for the whole exam, one per section, and one per topic.
+    """
+    with transaction.atomic():
+        # Locked so the timer's auto-submit and a Finish click can't both save scores.
+        locked = TestAttempt.objects.select_for_update().get(pk=attempt.pk)
+        if not locked.is_complete:
+            result = results(locked)
+            locked.score = result["composite"]
+            locked.completed_at = timezone.now()
+            locked.save(update_fields=["score", "completed_at"])
+            _save_scores(locked, result)
+            build_week_plan(locked.user)  # does nothing until the student has a study profile
+    attempt.score, attempt.completed_at = locked.score, locked.completed_at
+
+
+def _save_scores(attempt, result):
+    def row(correct, total, section=None, topic=None):
+        return PracticeScore(
+            user=attempt.user, test_attempt=attempt, exam_section=section, topic=topic,
+            source=PracticeScore.Source.SITE_TEST, score=correct, max_score=total,
+            taken_on=timezone.localdate(attempt.completed_at),
+        )
+
+    rows = [row(result["correct"], result["total"])]
+    for s in result["sections"]:
+        rows.append(row(s["correct"], s["total"], section=s["section"]))
+        rows += [row(t["correct"], t["total"], section=s["section"], topic=t["topic"]) for t in s["topics"]]
+    PracticeScore.objects.bulk_create(rows)
+
+
+def _scale(correct, total, low, high):
+    return int(low + (high - low) * correct / total + 0.5)
+
+
+def _tally(row, is_correct):
+    row["total"] += 1
+    row["correct"] += is_correct
+
+
+def _percent(row):
+    return round(100 * row["correct"] / row["total"])
+
+
+def results(attempt):
+    """Correct counts and estimated scaled scores per section, percent correct per topic
+    within each section, plus the composite.
+
+    The scaled scores are a straight-line estimate on the exam's score range, not an official
+    conversion table, so they are only a starting point for the plan.
+    """
+    exam = attempt.exam
+    low = exam.min_score if exam.min_score is not None else 0
+    high = exam.max_score if exam.max_score is not None else 100
+    by_section = {}
+    for r in attempt.responses.select_related("question__exam_section", "question__topic"):
+        section, topic = r.question.exam_section, r.question.topic
+        row = by_section.setdefault(section.id, {
+            "section": section, "order": section.display_order, "name": section.name,
+            "correct": 0, "total": 0, "topics": {},
+        })
+        _tally(row, r.is_correct)
+        if topic is not None:
+            _tally(row["topics"].setdefault(topic.id, {"topic": topic, "name": topic.name, "correct": 0, "total": 0}), r.is_correct)
+    sections = sorted(by_section.values(), key=lambda s: s["order"])
+    for s in sections:
+        s["scaled"] = _scale(s["correct"], s["total"], low, high)
+        s["percent"] = _percent(s)
+        s["topics"] = sorted(s["topics"].values(), key=lambda t: t["name"])
+        for t in s["topics"]:
+            t["percent"] = _percent(t)
+    composite = int(sum(s["scaled"] for s in sections) / len(sections) + 0.5) if sections else low
+    weakest = min(sections, key=lambda s: s["correct"] / s["total"]) if sections else None
+    return {
+        "sections": sections,
+        "composite": composite,
+        "low": low,
+        "high": high,
+        "weakest": weakest,
+        "correct": sum(s["correct"] for s in sections),
+        "total": sum(s["total"] for s in sections),
+    }

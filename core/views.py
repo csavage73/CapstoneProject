@@ -8,7 +8,9 @@ User = get_user_model()
 
 
 def home(request):
-    return render(request, 'core/home.html')
+    if request.user.is_authenticated:
+        return redirect('studypath:dashboard')
+    return redirect('login')
 
 
 def signup_view(request):
@@ -32,7 +34,7 @@ def signup_view(request):
             display_name=display_name,
         )
         login(request, user)
-        return redirect('home')
+        return redirect('studypath:onboarding')
 
     return render(request, 'core/signup.html')
 
@@ -46,7 +48,7 @@ def login_view(request):
 
         if user is not None:
             login(request, user)
-            return redirect('home')
+            return redirect('studypath:dashboard')
         else:
             messages.error(request, "Invalid email or password.")
             return render(request, 'core/login.html')

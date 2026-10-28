@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #FFFFFF;
+    --line: #E1E9E7;
+    --ink: #243532;
+    --ink-soft: #66797A;
+
+    --green: #3DBE6C;
+    --green-edge: #2B9C55;
+    --green-tint: #E3F6EA;
+    --blue: #2E9BE8;
+    --blue-edge: #1E7CC2;
+    --blue-tint: #E0F0FC;
+    --gold: #FFC445;
+    --gold-edge: #E09E1A;
+    --orange: #FF8F3A;
+    --orange-tint: #FFEAD6;
+    --lock: #E6ECEA;
+    --lock-edge: #CCD6D3;
+    --lock-ink: #A0AEAB;
+    --on-solid: #FFFFFF;
+    --belly: #D6F4E1;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B;
+      --card: #142527;
+      --line: #264244;
+      --ink: #E6F1EF;
+      --ink-soft: #9DB6B2;
+      --green: #4CCB7A;
+      --green-edge: #2F9F58;
+      --green-tint: #17342A;
+      --blue: #4AAEF2;
+      --blue-edge: #2A86C6;
+      --blue-tint: #15303F;
+      --gold: #FFCB5C;
+      --gold-edge: #D9A02A;
+      --orange: #FFA05C;
+      --orange-tint: #3A2A1B;
+      --lock: #1F3335;
+      --lock-edge: #162A2C;
+      --lock-ink: #607C78;
+      --on-solid: #0E1A1B;
+      --belly: #BFE9CE;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B;
+    --card: #142527;
+    --line: #264244;
+    --ink: #E6F1EF;
+    --ink-soft: #9DB6B2;
+    --green: #4CCB7A;
+    --green-edge: #2F9F58;
+    --green-tint: #17342A;
+    --blue: #4AAEF2;
+    --blue-edge: #2A86C6;
+    --blue-tint: #15303F;
+    --gold: #FFCB5C;
+    --gold-edge: #D9A02A;
+    --orange: #FFA05C;
+    --orange-tint: #3A2A1B;
+    --lock: #1F3335;
+    --lock-edge: #162A2C;
+    --lock-ink: #607C78;
+    --on-solid: #0E1A1B;
+    --belly: #BFE9CE;
+  }
+
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ico { width: 24px; height: 24px; flex-shrink: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) 340px;
+    gap: 36px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px;
+    align-items: start;
+  }
+
+  /* Left nav */
+  .side { position: sticky; top: 0; padding: 28px 0; display: flex; flex-direction: column; gap: 26px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); padding-left: 8px; }
+  .nav { display: flex; flex-direction: column; gap: 6px; }
+  .nav a {
+    display: flex; align-items: center; gap: 16px;
+    padding: 11px 16px;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    font-weight: 800; font-size: 15.5px;
+    color: var(--ink-soft);
+  }
+  .nav a:hover { background: var(--green-tint); }
+  .nav a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+
+  /* Mobile-only top bar */
+  .topbar { display: none; }
+
+  /* Center */
+  .center { padding: 28px 0 80px; min-width: 0; }
+  .banner {
+    background: var(--green);
+    color: var(--on-solid);
+    border-radius: 18px;
+    border-bottom: 5px solid var(--green-edge);
+    padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .banner h1 { font-size: 19px; font-weight: 900; line-height: 1.2; }
+  .banner p { font-size: 14px; font-weight: 700; margin-top: 3px; opacity: .92; }
+  .banner .btn-ghost {
+    flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,.55);
+    border-bottom-width: 4px;
+    border-radius: 14px;
+    padding: 9px 16px;
+    font-weight: 800; font-size: 14.5px;
+    color: inherit;
+  }
+  :root[data-theme="dark"] .banner .btn-ghost { border-color: rgba(14,26,27,.45); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .banner .btn-ghost { border-color: rgba(14,26,27,.45); } }
+
+  .path { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 26px 0 10px; }
+  .day-div {
+    width: 100%;
+    display: flex; align-items: center; gap: 14px;
+    color: var(--ink-soft); font-weight: 800; font-size: 14.5px;
+    margin: 6px 0;
+  }
+  .day-div::before, .day-div::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 1px; }
+  .day-div.today { color: var(--blue); }
+  .day-div.today::before, .day-div.today::after { background: var(--blue-tint); }
+
+  .pnode {
+    display: flex; flex-direction: column; align-items: center;
+    width: 100%;
+    transform: translateX(var(--x, 0px));
+  }
+  .node {
+    width: 74px; height: 74px;
+    border: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    color: var(--on-solid);
+    background: var(--green);
+    box-shadow: 0 6px 0 var(--green-edge);
+    cursor: default;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .node .ico { width: 34px; height: 34px; }
+  .node.current { width: 84px; height: 84px; background: var(--blue); box-shadow: 0 7px 0 var(--blue-edge); cursor: pointer; }
+  .node.current:active { transform: translateY(4px); box-shadow: 0 3px 0 var(--blue-edge); }
+  .node.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.chest { background: var(--gold); box-shadow: 0 6px 0 var(--gold-edge); color: var(--on-solid); }
+  .node.chest.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.missed { background: var(--orange-tint); color: var(--orange); box-shadow: none; border: 3px dashed var(--orange); }
+
+  .start {
+    position: relative;
+    margin-bottom: 14px;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 7px 16px;
+    font-weight: 900; font-size: 15px;
+    color: var(--blue);
+    animation: bob 1.8s ease-in-out infinite;
+  }
+  .start::after {
+    content: ""; position: absolute; left: 50%; bottom: -8px;
+    width: 12px; height: 12px; background: var(--card);
+    border-right: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+  .plabel { margin-top: 16px; text-align: center; max-width: 240px; }
+  .ptitle { font-size: 16px; font-weight: 800; line-height: 1.25; }
+  .psub { margin-top: 3px; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot.lr { background: var(--green); }
+  .dot.rc { background: var(--blue); }
+  .pnode.is-locked .ptitle { color: var(--lock-ink); }
+  .pnode.is-missed .psub { color: var(--orange); }
+
+  /* Right widgets */
+  .widgets { padding: 28px 0 80px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card h2 { font-size: 17px; font-weight: 800; }
+
+  .mascot { display: flex; align-items: center; gap: 12px; }
+  .mascot svg { width: 86px; height: 86px; flex-shrink: 0; }
+  .bubble {
+    position: relative;
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    padding: 11px 14px;
+    font-size: 14.5px; font-weight: 700; line-height: 1.4;
+  }
+  .bubble::before {
+    content: ""; position: absolute; left: -8px; top: 50%;
+    width: 12px; height: 12px; background: var(--card);
+    border-left: 2px solid var(--line); border-bottom: 2px solid var(--line);
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  .streak-top { display: flex; align-items: center; gap: 12px; }
+  .streak-top svg { width: 40px; height: 40px; flex-shrink: 0; }
+  .streak-num { font-size: 26px; font-weight: 900; color: var(--orange); line-height: 1.1; }
+  .streak-sub { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+  .week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 16px; }
+  .wd { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .wd i {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--lock);
+  }
+  .wd.done i { background: var(--orange); color: var(--on-solid); }
+  .wd.today i { background: var(--orange-tint); box-shadow: inset 0 0 0 3px var(--orange); }
+  .wd.today { color: var(--ink); }
+  .wd .ico { width: 16px; height: 16px; }
+
+  .goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .goal-head span { font-size: 14px; color: var(--ink-soft); font-weight: 700; }
+  .bar { position: relative; height: 16px; border-radius: 8px; background: var(--lock); margin-top: 12px; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--green); transition: width .4s ease; }
+  .bar i::after { content: ""; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
+  .bar.blue i { background: var(--blue); }
+  .goal-note { margin-top: 10px; font-size: 13.5px; color: var(--ink-soft); }
+
+  .count { display: flex; align-items: center; gap: 14px; }
+  .count .tile { width: 52px; height: 52px; border-radius: 14px; background: var(--blue-tint); color: var(--blue); display: grid; place-items: center; flex-shrink: 0; }
+  .count .tile .ico { width: 28px; height: 28px; }
+  .count .big { font-size: 26px; font-weight: 900; color: var(--blue); line-height: 1.1; }
+  .count .small { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+
+  .score-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .score-num { font-size: 34px; font-weight: 900; color: var(--green); line-height: 1; }
+  .score-sub { font-size: 13.5px; color: var(--ink-soft); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--bg);
+    padding: 12px 20px; border-radius: 14px;
+    font-weight: 800; font-size: 15px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Narrow screens */
+  @media (max-width: 1020px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; max-width: 600px; }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 2px solid var(--line); flex-direction: row; gap: 0; }
+    .side .logo { display: none; }
+    .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
+    .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 11.5px; flex: 1; align-items: center; }
+    .nav a.hide-m { display: none; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg); padding: 12px 0; border-bottom: 2px solid var(--line);
+      margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+    }
+    .topbar .logo { font-size: 22px; padding: 0; }
+    .chips { display: flex; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14.5px; padding: 6px 12px; border-radius: 12px; }
+    .chip.s { color: var(--orange); background: var(--orange-tint); }
+    .chip.c { color: var(--blue); background: var(--blue-tint); }
+    .chip.pf { color: var(--ink-soft); background: var(--lock); }
+    .chip svg { width: 18px; height: 18px; }
+    .center { padding-top: 18px; padding-bottom: 8px; }
+    .widgets { padding-top: 10px; padding-bottom: 110px; }
+    .banner .btn-ghost { display: none; }
+    .pnode { transform: translateX(calc(var(--x, 0px) * 0.7)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .start { animation: none; }
+    .node, .bar i, .toast { transition: none; }
+  }
+
+  /* ACT additions */
+  .path { overflow-x: clip; }
+  :root { --purple: #8E6BE8; --purple-tint: #EEE8FC; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --purple: #A58BF0; --purple-tint: #2A2347; } }
+  :root[data-theme="dark"] { --purple: #A58BF0; --purple-tint: #2A2347; }
+  .dot.en { background: var(--green); } .dot.ma { background: var(--blue); } .dot.re { background: var(--orange); } .dot.sc { background: var(--purple); }
+  .mascot svg { width: 92px; height: 92px; }
+  .range { position: relative; height: 16px; border-radius: 8px; background: var(--lock); margin-top: 14px; }
+  .range .band { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--green); opacity: .9; }
+  .range .mark { position: absolute; top: -5px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--blue); border: 4px solid var(--card); box-shadow: 0 2px 0 var(--blue-edge); }
+  .range-lbl { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+  .range-lbl span:nth-child(2) { color: var(--green); }
+
+  /* ---------- Lesson (question) screen ---------- */
+  :root { --red: #E5484D; --red-tint: #FDE8E8; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --red: #FF7A7F; --red-tint: #3A1E20; } }
+  :root[data-theme="dark"] { --red: #FF7A7F; --red-tint: #3A1E20; }
+  .lesson { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
+  .lesson[hidden] { display: none; }
+  .l-top { display: flex; align-items: center; gap: 14px; padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 8px; width: 100%; max-width: 860px; margin: 0 auto; }
+  .l-x { border: 0; background: none; font: inherit; font-weight: 900; font-size: 28px; color: var(--ink-soft); cursor: pointer; line-height: 1; padding: 4px 10px; border-radius: 12px; }
+  .l-x:hover { background: var(--lock); }
+  .l-prog { flex: 1; height: 16px; background: var(--lock); border-radius: 99px; overflow: hidden; }
+  .l-prog i { display: block; height: 100%; width: 0; background: var(--green); border-radius: 99px; transition: width .35s ease; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+  .l-count { font-weight: 900; font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+  .l-main { flex: 1; overflow-y: auto; padding: 8px 20px 28px; -webkit-overflow-scrolling: touch; }
+  .l-wrap { max-width: 860px; margin: 0 auto; }
+  .l-head { color: var(--ink-soft); font-weight: 800; font-size: 14.5px; margin-bottom: 12px; }
+  .passage { border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; background: var(--card); margin-bottom: 20px; }
+  .passage summary { cursor: pointer; font-weight: 900; padding: 14px 18px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .passage summary::-webkit-details-marker { display: none; }
+  .passage summary::after { content: "Hide"; color: var(--blue); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; }
+  .passage:not([open]) summary::after { content: "Show"; }
+  .pbody { padding: 0 18px 12px; font-size: 15.5px; }
+  .pbody p { margin: 0 0 10px; }
+  .pbody .ptitle2 { font-weight: 900; color: var(--blue); }
+  .pbody .cap, .pbody .who { font-weight: 900; margin: 8px 0 4px; }
+  .pbody table { border-collapse: collapse; margin: 4px 0 14px; font-size: 14.5px; }
+  .pbody th, .pbody td { border: 2px solid var(--line); padding: 6px 12px; text-align: left; }
+  .pbody th { background: var(--blue-tint); font-weight: 900; }
+  .qtype { display: inline-block; font-weight: 900; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; background: var(--blue-tint); color: var(--blue); padding: 3px 10px; border-radius: 8px; margin-bottom: 10px; }
+  .qtext { font-size: 21px; font-weight: 900; line-height: 1.3; margin: 0 0 16px; }
+  .choices { display: grid; gap: 12px; }
+  .choice {
+    display: flex; gap: 14px; align-items: center; text-align: left; font: inherit; font-weight: 800; font-size: 17px; color: var(--ink);
+    padding: 13px 16px; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; background: var(--card); cursor: pointer; width: 100%;
+  }
+  .choice .ltr { width: 34px; height: 34px; flex: none; border: 2px solid var(--line); border-radius: 10px; display: grid; place-items: center; font-weight: 900; color: var(--ink-soft); font-size: 15px; }
+  .choice:hover:not(:disabled) { background: var(--blue-tint); }
+  .choice:active:not(:disabled) { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px; }
+  .choice[aria-checked="true"] { border-color: var(--blue); background: var(--blue-tint); }
+  .choice[aria-checked="true"] .ltr { border-color: var(--blue); color: var(--blue); }
+  .choice.right { border-color: var(--green); background: var(--green-tint); }
+  .choice.right .ltr { border-color: var(--green); color: var(--green); }
+  .choice.wrong { border-color: var(--red); background: var(--red-tint); }
+  .choice.wrong .ltr { border-color: var(--red); color: var(--red); }
+  .choice:disabled { cursor: default; }
+  .l-foot { border-top: 2px solid var(--line); padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .l-foot.ok { background: var(--green-tint); border-top-color: var(--green); }
+  .l-foot.bad { background: var(--red-tint); border-top-color: var(--red); }
+  .l-foot .in { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 16px; justify-content: flex-end; }
+  .fb { flex: 1; display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .fb svg { width: 56px; height: 56px; flex: none; }
+  .fb b { display: block; font-size: 19px; font-weight: 900; }
+  .fb span { font-size: 14.5px; font-weight: 700; }
+  .l-btn {
+    font: inherit; font-weight: 900; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 0; border-radius: 16px; padding: 14px 34px; min-height: 52px;
+    background: var(--green); color: var(--on-solid); box-shadow: 0 5px 0 var(--green-edge); flex: none;
+  }
+  .l-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--green-edge); }
+  .l-btn[disabled] { background: var(--lock); color: var(--lock-ink); box-shadow: 0 5px 0 var(--lock-edge); cursor: not-allowed; }
+  .l-foot.bad .l-btn { background: var(--red); box-shadow: 0 5px 0 #B93438; }
+  .l-btn:focus-visible, .choice:focus-visible, .l-x:focus-visible, .passage summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-done { text-align: center; padding: 28px 0; }
+  .l-done svg { width: 150px; height: 150px; animation: bob 1.8s ease-in-out infinite; }
+  .l-done h2 { font-size: 30px; font-weight: 900; margin: 8px 0 4px; }
+  .l-done .big { font-size: 22px; color: var(--green); font-weight: 900; }
+  .l-done .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0 6px; }
+  .l-done .types span { background: var(--lock); border-radius: 12px; padding: 6px 14px; font-weight: 800; font-size: 14.5px; }
+  .l-done .types span.miss { background: var(--orange-tint); color: var(--ink); }
+  .l-done p { color: var(--ink-soft); max-width: 44ch; margin: 8px auto 0; }
+  @media (max-width: 640px) {
+    .l-main { padding: 6px 16px 20px; } .l-top { padding-left: 12px; padding-right: 12px; }
+    .qtext { font-size: 19px; } .choice { font-size: 16px; }
+    .l-foot { padding-left: 16px; padding-right: 16px; }
+    .l-foot .in { flex-wrap: wrap; } .l-btn { width: 100%; } .fb { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .l-done svg { animation: none; } .l-prog i { transition: none; } }
+
+  .l-top { position: relative; z-index: 6; }
+  .l-time { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .l-time .ico { width: 18px; height: 18px; }
+  .l-pausebtn, .l-demo { font: inherit; font-weight: 900; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 12px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+  .l-pausebtn:hover { background: var(--blue-tint); }
+  .l-demo { color: var(--ink-soft); font-size: 11.5px; letter-spacing: .02em; text-transform: none; }
+  .l-pausebtn:focus-visible, .l-demo:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-pause { position: absolute; inset: 0; z-index: 8; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  .l-pause[hidden] { display: none; }
+  .l-pause .pbox { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .l-pause svg { width: 120px; height: 120px; }
+  .l-pause h2 { font-size: 28px; font-weight: 900; margin: 0; }
+  .l-pause p { color: var(--ink-soft); margin: 0 0 8px; }
+  .l-pause .l-btn { width: 100%; }
+  .l-btn2 { font: inherit; font-weight: 900; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; width: 100%; cursor: pointer; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 13px 20px; min-height: 52px; }
+  .l-btn2:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .l-done .tline { color: var(--ink); font-weight: 800; margin-top: 10px; }
+  .rev { text-align: left; margin: 22px auto 0; max-width: 640px; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; background: var(--card); }
+  .rev summary { cursor: pointer; font-weight: 900; padding: 14px 18px; color: var(--blue); }
+  .rev summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+  .ri { padding: 12px 18px 14px; border-top: 2px solid var(--line); }
+  .ri b { font-weight: 900; font-size: 13.5px; letter-spacing: .05em; text-transform: uppercase; }
+  .ri.ok b { color: var(--green); } .ri.bad b { color: var(--red); }
+  .ri p { margin: 6px 0 0; color: var(--ink); max-width: none; font-size: 15px; }
+  .ri .exp { color: var(--ink-soft); }
+  @media (max-width: 640px) { .l-count, .l-demo { display: none; } .l-top { gap: 10px; } }
+
+  /* ---------- Shared sub-page additions ---------- */
+  .backlink { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: 800; font-size: 14.5px; margin-bottom: 8px; }
+  .backlink .ico { width: 18px; height: 18px; }
+  .pg-h { font-size: 28px; font-weight: 900; line-height: 1.15; }
+  .pg-sub { color: var(--ink-soft); font-size: 15px; margin: 6px 0 18px; max-width: 60ch; }
+  .center .card { margin-top: 16px; }
+  .center .card:first-of-type { margin-top: 0; }
+  .btn-out { display: block; text-align: center; font-weight: 900; font-size: 14.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 12px 16px; }
+  .btn-out:hover { background: var(--blue-tint); }
+  .rules { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; font-size: 14.5px; }
+  .rules li { padding-left: 18px; position: relative; }
+  .rules li::before { content: ""; position: absolute; left: 0; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .trk { height: 12px; border-radius: 6px; background: var(--lock); overflow: hidden; margin-top: 8px; }
+  .trk i { display: block; height: 100%; border-radius: 6px; }
+  .bars2 { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .b2 .t { display: flex; justify-content: space-between; font-size: 14px; font-weight: 800; }
+  .b2 .t span:last-child { color: var(--ink-soft); }
+
+  /* Plan */
+  .ptiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .ptile { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .ptile .k { font-size: 12.5px; color: var(--ink-soft); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+  .ptile .v { font-size: 19px; font-weight: 900; margin-top: 2px; line-height: 1.2; }
+  .ptile .s { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .weeks { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 8px; -webkit-overflow-scrolling: touch; }
+  .wbtn { flex: 0 0 auto; font: inherit; font-weight: 900; font-size: 14.5px; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 14px; cursor: pointer; text-align: center; line-height: 1.2; }
+  .wbtn small { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+  .wbtn[aria-pressed="true"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+  .wbtn[aria-pressed="true"] small { color: var(--blue); }
+  .wkcard { margin-top: 8px !important; }
+  .wkhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .pill { font-size: 12.5px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; }
+  .pill.now { background: var(--green-tint); color: var(--green); }
+  .pill.up { background: var(--lock); color: var(--ink-soft); }
+  .adj { margin-top: 10px; background: var(--orange-tint); color: var(--ink); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .sched { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .srow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; }
+  .srow.today { border-color: var(--blue); background: var(--blue-tint); }
+  .srow.test { border-style: dashed; }
+  .srow .dd b { display: block; font-size: 16px; font-weight: 900; line-height: 1.1; }
+  .srow .dd span { font-size: 12.5px; color: var(--ink-soft); }
+  .srow .what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+  .srow .lab { font-weight: 800; }
+  .srow .tm { width: 100%; font-size: 13px; color: var(--ink-soft); }
+  .srow .st { font-size: 12.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }
+  .srow .st.done { color: var(--green); } .srow .st.today { color: var(--blue); }
+
+  /* Practice */
+  .meter .seg { display: flex; height: 18px; border-radius: 9px; background: var(--lock); overflow: hidden; margin-top: 12px; }
+  .meter .seg i { display: block; height: 100%; transition: width .4s ease; }
+  .meter .seg .p { background: var(--green); } .meter .seg .x { background: var(--orange); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13.5px; color: var(--ink-soft); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+  .legend .lp { background: var(--green); } .legend .lx { background: var(--orange); }
+  .legend b { color: var(--ink); }
+  .rec { display: flex; align-items: center; gap: 14px; background: var(--green-tint); border-color: var(--green); }
+  .rec svg { width: 76px; height: 76px; flex-shrink: 0; }
+  .rec .recbody { flex: 1; min-width: 0; } .rec p { font-size: 14.5px; margin-top: 4px; }
+  .startbtn { font: inherit; font-weight: 900; font-size: 14.5px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; color: var(--on-solid); background: var(--green); border: 0; border-bottom: 5px solid var(--green-edge); border-radius: 14px; padding: 11px 20px; min-height: 46px; }
+  .startbtn:active { transform: translateY(3px); border-bottom-width: 2px; }
+  .startbtn.sm { padding: 8px 16px; min-height: 40px; background: var(--blue); border-bottom-color: var(--blue-edge); }
+  .secgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .secgrid .card { margin-top: 0; }
+  .sechead { display: flex; align-items: center; gap: 8px; }
+  .sechead h2 { flex: 1; }
+  .sechead .acc { font-size: 12.5px; color: var(--ink-soft); }
+  .soon { margin-top: 12px; color: var(--ink-soft); font-size: 14px; }
+  .drills { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .drills li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding-top: 10px; border-top: 2px solid var(--line); }
+  .dn b { display: block; font-size: 15px; } .dn span { font-size: 12.5px; color: var(--ink-soft); font-weight: 700; }
+  .lesson .ri b, .lesson .big { }
+
+  @media (max-width: 1020px) {
+    .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nav a.hide-m { display: none; }
+  }
+  @media (max-width: 640px) { .rec { flex-wrap: wrap; } .rec .startbtn { width: 100%; } .pg-h { font-size: 24px; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 1.5c1 4.2 6.5 6.2 6.5 12.5a6.5 6.5 0 0 1-13 0c0-3.2 2.1-5.2 3.2-7.4.9 1.7 1.7 2.2 2.4 2.3-.1-2.2-.5-4.4.9-7.4z" fill="#FF8F3A"/><path d="M12 22a3.4 3.4 0 0 1-3.4-3.4c0-2.1 2.1-3.3 3.4-5.6 1.3 2.3 3.4 3.5 3.4 5.6A3.4 3.4 0 0 1 12 22z" fill="#FFC445"/></symbol>
+  
+<symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol><symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol><symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol><symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol><symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol><symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+
+  <aside class="side">
+    <a class="logo" href="{% url "studypath:dashboard" %}" aria-label="StudyPath home">
+      <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+      </svg>
+      StudyPath
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="{% url "studypath:dashboard" %}"><svg class="ico"><use href="#i-home"/></svg><span>Dashboard</span></a>
+      <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
+      <a href="{% url "studypath:practice" %}" aria-current="page"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
+      <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
+      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
+      <a href="{% url "studypath:profile" %}" class="hide-m"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+    </nav>
+  </aside>
+
+  <main class="center">
+
+    <div class="topbar">
+      <a class="logo" href="{% url "studypath:dashboard" %}" aria-label="StudyPath home">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+        </svg>
+        StudyPath
+      </a>
+      <div class="chips">
+        <span class="chip s"><svg><use href="#i-flame"/></svg>1</span>
+        <span class="chip c"><svg><use href="#i-cal"/></svg>52 days</span>
+        <a class="chip pf" href="{% url "studypath:profile" %}" aria-label="Profile and settings"><svg><use href="#i-user"/></svg></a>
+      </div>
+    </div>
+
+    <h1 class="pg-h">Practice</h1>
+    <p class="pg-sub">Extra drills on any section or question type. The time you spend counts as extra study time toward your week.</p>
+
+    <section class="card meter" aria-labelledby="mt-h">
+      <div class="goal-head"><h2 id="mt-h">This week's study time</h2><span id="mt-text">1h 45m of 6 hrs</span></div>
+      <div class="seg" role="img" id="mt-bar" aria-label="Study time this week"><i class="p" style="width:29%"></i><i class="x" style="width:0%"></i></div>
+      <div class="legend"><span><i class="lp"></i> Planned sessions <b id="mt-plan">1h 45m</b></span><span><i class="lx"></i> Extra practice <b id="mt-extra">0 min</b></span></div>
+    </section>
+
+    <section class="card rec" aria-labelledby="rec-h">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg>
+      <div class="recbody">
+        <h2 id="rec-h">Recommended for you</h2>
+        <p><b>Math: Geometry.</b> This is one of your weakest areas on the diagnostic.</p>
+      </div>
+      <button type="button" class="startbtn" data-drill="m-geo">Start drill</button>
+    </section>
+
+    <div class="secgrid" id="secgrid"></div>
+  </main>
+
+  <aside class="widgets" aria-label="About practice">
+    <section class="card mascot" aria-label="Message from Dewey">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use href="#dw-happy" width="100" height="100"/></svg>
+      <div class="bubble">Drills are optional. Every minute you spend counts as extra study time, and your results help me tune your plan.</div>
+    </section>
+    <section class="card">
+      <h2>How drills work</h2>
+      <ul class="rules">
+        <li>Pick a section and a question type.</li>
+        <li>A timer runs, and you can pause any time.</li>
+        <li>Review your answers at the end, with explanations.</li>
+        <li>Your time is added to this week as extra practice.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Want a full test?</h2>
+      <p class="goal-note" style="margin-bottom:12px">Weekly timed practice tests are on your plan. More full-length tests come with Pro.</p>
+      <a class="btn-out" href="{% url "studypath:plan" %}">See my plan</a>
+    </section>
+  </aside>
+
+</div>
+
+<div class="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Practice drill" hidden>
+  <div class="l-top">
+    <button type="button" class="l-x" id="l-x" aria-label="Close drill and save my time">&times;</button>
+    <div class="l-prog" aria-hidden="true"><i id="l-prog"></i></div>
+    <span class="l-count" id="l-count">1 of 5</span>
+    <span class="l-time" role="timer" aria-label="Time spent"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span id="l-time">0:00</span></span>
+    <button type="button" class="l-pausebtn" id="l-pausebtn">Pause</button>
+    <button type="button" class="l-demo" id="l-demo" title="Demo only: skip ahead 5 minutes">+5 min (demo)</button>
+  </div>
+  <div class="l-main" id="l-main"></div>
+  <div class="l-foot" id="l-foot"><div class="in"><div class="fb" id="l-fb" aria-live="polite"></div><button type="button" class="l-btn" id="l-btn" disabled>Check</button></div></div>
+  <div class="l-pause" id="l-pause" role="group" aria-label="Paused" hidden>
+    <div class="pbox">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <h2>Paused</h2>
+      <p>Your timer is stopped. Take a breath. <span id="l-ptime"></span></p>
+      <button type="button" class="l-btn" id="l-resume">Resume</button>
+      <button type="button" class="l-btn2" id="l-endp">End drill for now</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var DATA = {"passages": {"s1": "<p class=\"ptitle2\">Passage I: DATA REPRESENTATION · Properties of Metals<\/p><p>Metals differ in many physical properties. Table 1 lists the density, melting point (MP), and relative electrical conductivity of 7 metals. Density was measured at 20°C, and MP was measured at 1 atmosphere (atm) of pressure. Conductivity is given relative to copper, which is assigned a value of 100.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Metal<\/th><th>Density (g/cm³)<\/th><th>MP (°C)<\/th><th>Relative conductivity<\/th><\/tr><\/thead><tbody><tr><td>Silver<\/td><td>10.5<\/td><td>962<\/td><td>106<\/td><\/tr><tr><td>Copper<\/td><td>8.96<\/td><td>1085<\/td><td>100<\/td><\/tr><tr><td>Gold<\/td><td>19.3<\/td><td>1064<\/td><td>70<\/td><\/tr><tr><td>Aluminum<\/td><td>2.7<\/td><td>660<\/td><td>63<\/td><\/tr><tr><td>Zinc<\/td><td>7.14<\/td><td>420<\/td><td>29<\/td><\/tr><tr><td>Iron<\/td><td>7.87<\/td><td>1538<\/td><td>17<\/td><\/tr><tr><td>Lead<\/td><td>11.3<\/td><td>327<\/td><td>8<\/td><\/tr><\/tbody><\/table><p class=\"cap\">Table 2 lists the specific heat of each metal, which is the amount of heat needed to raise the temperature of 1 g of the metal by 1°C.<\/p><p class=\"cap\">Table 2<\/p><table><thead><tr><th>Metal<\/th><th>Specific heat (J/g·°C)<\/th><\/tr><\/thead><tbody><tr><td>Silver<\/td><td>0.235<\/td><\/tr><tr><td>Copper<\/td><td>0.385<\/td><\/tr><tr><td>Gold<\/td><td>0.129<\/td><\/tr><tr><td>Aluminum<\/td><td>0.897<\/td><\/tr><tr><td>Zinc<\/td><td>0.388<\/td><\/tr><tr><td>Iron<\/td><td>0.449<\/td><\/tr><tr><td>Lead<\/td><td>0.129<\/td><\/tr><\/tbody><\/table>", "s2": "<p class=\"ptitle2\">Passage II: CONFLICTING VIEWPOINTS · How Songbirds Find Their Way<\/p><p>Many songbirds migrate at night over long distances. Three scientists discuss which cues the birds use to keep their direction.<\/p><p class=\"who\">Scientist 1<\/p><p>The Earth’s magnetic field is the birds’ primary compass. Stars may serve as a minor, supplementary cue, but a bird that cannot sense the magnetic field will lose its direction even when the sky is clear.<\/p><p class=\"who\">Scientist 2<\/p><p>The stars are the birds’ primary compass. The magnetic field is a backup used only when clouds hide the stars. Disturbing a bird’s sense of the magnetic field will have little effect when the sky is clear.<\/p><p class=\"who\">Scientist 3<\/p><p>Birds combine both cues, and either one alone is enough to keep their direction. Only when both are unavailable at the same time do birds become disoriented.<\/p><p>In an experiment, researchers placed 100 songbirds in each of 4 conditions. Some birds had small magnets attached to the head to disrupt their sense of the magnetic field; others did not. Trials were run under a clear sky or under complete cloud cover. Table 1 shows the percent of birds in each condition that oriented in the correct migratory direction.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Sky<\/th><th>Magnets<\/th><th>Birds oriented correctly (%)<\/th><\/tr><\/thead><tbody><tr><td>Clear<\/td><td>No<\/td><td>90<\/td><\/tr><tr><td>Cloudy<\/td><td>No<\/td><td>80<\/td><\/tr><tr><td>Clear<\/td><td>Yes<\/td><td>85<\/td><\/tr><tr><td>Cloudy<\/td><td>Yes<\/td><td>35<\/td><\/tr><\/tbody><\/table>", "s3": "<p class=\"ptitle2\">Passage III: RESEARCH SUMMARY · Light and Lettuce Seedlings<\/p><p>A student studied how light affects the growth of lettuce seedlings. In each experiment, identical seedlings were grown for 14 days at 22°C with the same amount of water, and the average height and average leaf mass of the seedlings were measured.<\/p><p class=\"who\">Experiment 1<\/p><p>Seedlings were grown under red, blue, green, or white light for 16 hours per day. The results are shown in Table 1.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Light color<\/th><th>Average height (cm)<\/th><th>Average leaf mass (g)<\/th><\/tr><\/thead><tbody><tr><td>Red<\/td><td>8.4<\/td><td>1.9<\/td><\/tr><tr><td>Blue<\/td><td>5.1<\/td><td>2.3<\/td><\/tr><tr><td>Green<\/td><td>6<\/td><td>1.2<\/td><\/tr><tr><td>White<\/td><td>7.2<\/td><td>2.5<\/td><\/tr><\/tbody><\/table><p class=\"who\">Experiment 2<\/p><p>Seedlings were grown under white light for different numbers of hours per day. The results are shown in Table 2.<\/p><p class=\"cap\">Table 2<\/p><table><thead><tr><th>Light per day (hours)<\/th><th>Average height (cm)<\/th><th>Average leaf mass (g)<\/th><\/tr><\/thead><tbody><tr><td>8<\/td><td>4<\/td><td>1.1<\/td><\/tr><tr><td>12<\/td><td>6<\/td><td>1.8<\/td><\/tr><tr><td>16<\/td><td>7.2<\/td><td>2.5<\/td><\/tr><tr><td>20<\/td><td>7.6<\/td><td>2.6<\/td><\/tr><tr><td>24<\/td><td>7<\/td><td>2.2<\/td><\/tr><\/tbody><\/table><p class=\"who\">Experiment 3<\/p><p>Seedlings were grown for 16 hours per day under mixtures of red and blue light. The results are shown in Table 3.<\/p><p class=\"cap\">Table 3<\/p><table><thead><tr><th>Red : blue ratio<\/th><th>Average leaf mass (g)<\/th><\/tr><\/thead><tbody><tr><td>100 : 0<\/td><td>1.9<\/td><\/tr><tr><td>75 : 25<\/td><td>2.4<\/td><\/tr><tr><td>50 : 50<\/td><td>2.8<\/td><\/tr><tr><td>25 : 75<\/td><td>2.6<\/td><\/tr><tr><td>0 : 100<\/td><td>2.3<\/td><\/tr><\/tbody><\/table>", "s4": "<p class=\"ptitle2\">Passage IV: RESEARCH SUMMARY · An Enzyme Under Different Conditions<\/p><p>An enzyme speeds up a chemical reaction. A researcher measured the reaction rate of enzyme X, in micromoles of product per minute (µmol/min), under different conditions.<\/p><p class=\"who\">Experiment 1<\/p><p>The rate was measured at pH 7 with no inhibitor at 6 different temperatures. The results are shown in Figure 1.<\/p><p class=\"cap\">Figure 1<\/p><p class=\"who\">Experiment 2<\/p><p>The rate was measured at 40°C with no inhibitor at 5 different pH values. The results are shown in Table 1.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>pH<\/th><th>Rate (µmol/min)<\/th><\/tr><\/thead><tbody><tr><td>3<\/td><td>6<\/td><\/tr><tr><td>5<\/td><td>40<\/td><\/tr><tr><td>7<\/td><td>72<\/td><\/tr><tr><td>9<\/td><td>44<\/td><\/tr><tr><td>11<\/td><td>10<\/td><\/tr><\/tbody><\/table><p class=\"who\">Experiment 3<\/p><p>The rate was measured at 40°C and pH 7 with different concentrations of an inhibitor (a substance that slows the enzyme). The results are shown in Table 2.<\/p><p class=\"cap\">Table 2<\/p><table><thead><tr><th>Inhibitor concentration (mM)<\/th><th>Rate (µmol/min)<\/th><\/tr><\/thead><tbody><tr><td>0<\/td><td>72<\/td><\/tr><tr><td>1<\/td><td>55<\/td><\/tr><tr><td>2<\/td><td>41<\/td><\/tr><tr><td>4<\/td><td>25<\/td><\/tr><tr><td>8<\/td><td>13<\/td><\/tr><\/tbody><\/table>", "s5": "<p class=\"ptitle2\">Passage V: CONFLICTING VIEWPOINTS · What Controls a Pendulum?<\/p><p>A pendulum is a mass (the bob) hanging from a string that swings back and forth. The period is the time for one complete swing. Two students discuss which factors affect the period of a pendulum.<\/p><p class=\"who\">Student 1<\/p><p>The period depends only on the length of the string. A longer string gives a longer period. The mass of the bob and the size of the swing (the amplitude, for small swings) have no effect on the period.<\/p><p class=\"who\">Student 2<\/p><p>The period depends on both the length of the string and the mass of the bob. A longer string and a heavier bob each give a longer period. The amplitude of a small swing has no effect.<\/p><p>A teacher measured the period of a pendulum in 5 trials. The results are shown in Table 1.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Trial<\/th><th>String length (m)<\/th><th>Bob mass (g)<\/th><th>Amplitude (°)<\/th><th>Period (s)<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td>0.25<\/td><td>100<\/td><td>10<\/td><td>1<\/td><\/tr><tr><td>2<\/td><td>0.5<\/td><td>100<\/td><td>10<\/td><td>1.42<\/td><\/tr><tr><td>3<\/td><td>1<\/td><td>100<\/td><td>10<\/td><td>2.01<\/td><\/tr><tr><td>4<\/td><td>1<\/td><td>200<\/td><td>10<\/td><td>2.01<\/td><\/tr><tr><td>5<\/td><td>1<\/td><td>100<\/td><td>20<\/td><td>2.02<\/td><\/tr><\/tbody><\/table>", "s6": "<p class=\"ptitle2\">Passage VI: RESEARCH SUMMARY · Keeping Water Hot<\/p><p>A student studied how quickly hot water cools. In each trial, 200 mL of water at 90°C was poured into a container, and the water temperature was measured at 10-minute intervals. Unless stated otherwise, the room temperature was 20°C and the container had no lid.<\/p><p class=\"who\">Experiment 1<\/p><p>The water was poured into containers made of 4 different materials. The results are shown in Table 1.<\/p><p class=\"cap\">Table 1<\/p><table><thead><tr><th>Container material<\/th><th>0 min (°C)<\/th><th>10 min (°C)<\/th><th>20 min (°C)<\/th><th>30 min (°C)<\/th><\/tr><\/thead><tbody><tr><td>Glass<\/td><td>90<\/td><td>72<\/td><td>60<\/td><td>52<\/td><\/tr><tr><td>Ceramic<\/td><td>90<\/td><td>74<\/td><td>62<\/td><td>55<\/td><\/tr><tr><td>Steel<\/td><td>90<\/td><td>70<\/td><td>57<\/td><td>48<\/td><\/tr><tr><td>Foam<\/td><td>90<\/td><td>83<\/td><td>77<\/td><td>72<\/td><\/tr><\/tbody><\/table><p class=\"who\">Experiment 2<\/p><p>The water was poured into a glass container that was covered in one of 3 ways. The results are shown in Table 2.<\/p><p class=\"cap\">Table 2<\/p><table><thead><tr><th>Covering<\/th><th>0 min (°C)<\/th><th>10 min (°C)<\/th><th>20 min (°C)<\/th><th>30 min (°C)<\/th><\/tr><\/thead><tbody><tr><td>No lid<\/td><td>90<\/td><td>72<\/td><td>60<\/td><td>52<\/td><\/tr><tr><td>Lid<\/td><td>90<\/td><td>79<\/td><td>70<\/td><td>63<\/td><\/tr><tr><td>Lid and foam sleeve<\/td><td>90<\/td><td>85<\/td><td>80<\/td><td>76<\/td><\/tr><\/tbody><\/table><p class=\"who\">Experiment 3<\/p><p>The water was poured into a glass container with no lid, and the room temperature was set to 1 of 3 values. The results are shown in Table 3.<\/p><p class=\"cap\">Table 3<\/p><table><thead><tr><th>Room temperature (°C)<\/th><th>0 min (°C)<\/th><th>10 min (°C)<\/th><th>20 min (°C)<\/th><th>30 min (°C)<\/th><\/tr><\/thead><tbody><tr><td>10<\/td><td>90<\/td><td>68<\/td><td>54<\/td><td>44<\/td><\/tr><tr><td>20<\/td><td>90<\/td><td>72<\/td><td>60<\/td><td>52<\/td><\/tr><tr><td>30<\/td><td>90<\/td><td>77<\/td><td>67<\/td><td>61<\/td><\/tr><\/tbody><\/table>"}, "math": [{"id": "M1", "q": "A recipe uses 3 cups of flour to make 24 cookies. At this rate, how many cups of flour are needed to make 60 cookies?", "c": [{"l": "A", "t": "6"}, {"l": "B", "t": "7.5"}, {"l": "C", "t": "9"}, {"l": "D", "t": "12"}], "a": "B", "type": "Pre-algebra", "exp": "3/24 = 1/8 cup per cookie, and 60 × 1/8 = 7.5 cups.", "p": null}, {"id": "M2", "q": "The function f is defined by f(x) = 2x² − 3x + 1. What is f(4)?", "c": [{"l": "F", "t": "45"}, {"l": "G", "t": "29"}, {"l": "H", "t": "21"}, {"l": "J", "t": "17"}], "a": "H", "type": "Functions", "exp": "f(4) = 2(16) − 12 + 1 = 21.", "p": null}, {"id": "M3", "q": "The average of 5 numbers is 12. When one of the numbers is removed, the average of the remaining 4 numbers is 10. What number was removed?", "c": [{"l": "A", "t": "22"}, {"l": "B", "t": "20"}, {"l": "C", "t": "10"}, {"l": "D", "t": "2"}], "a": "B", "type": "Statistics", "exp": "The sum of the 5 numbers is 60 and the sum of the other 4 is 40, so the removed number is 60 − 40 = 20.", "p": null}, {"id": "M4", "q": "What is 18% of 250?", "c": [{"l": "F", "t": "4.5"}, {"l": "G", "t": "32"}, {"l": "H", "t": "40"}, {"l": "J", "t": "45"}], "a": "J", "type": "Percents", "exp": "0.18 × 250 = 45.", "p": null}, {"id": "M5", "q": "What value of x satisfies 3x − 7 = 2x + 5?", "c": [{"l": "A", "t": "12"}, {"l": "B", "t": "6"}, {"l": "C", "t": "2"}, {"l": "D", "t": "−12"}], "a": "A", "type": "Algebra", "exp": "Subtract 2x from both sides: x − 7 = 5, so x = 12.", "p": null}, {"id": "M6", "q": "Which of the following expressions is equivalent to (2x³)(−3x²)?", "c": [{"l": "F", "t": "−6x⁵"}, {"l": "G", "t": "−5x⁵"}, {"l": "H", "t": "−6x⁶"}, {"l": "J", "t": "−x⁵"}], "a": "F", "type": "Exponents", "exp": "Multiply the coefficients (2)(−3) = −6 and add the exponents 3 + 2 = 5.", "p": null}, {"id": "M7", "q": "What is the slope of the line in the standard (x, y) coordinate plane that passes through (−1, 4) and (3, −4)?", "c": [{"l": "A", "t": "−2"}, {"l": "B", "t": "−1/2"}, {"l": "C", "t": "1/2"}, {"l": "D", "t": "2"}], "a": "A", "type": "Coordinate geometry", "exp": "Slope = (−4 − 4)/(3 − (−1)) = −8/4 = −2.", "p": null}, {"id": "M8", "q": "A rectangle has a length of (3x + 2) inches and a width of (x − 1) inches. Which expression gives the perimeter, in inches?", "c": [{"l": "F", "t": "8x + 2"}, {"l": "G", "t": "4x + 1"}, {"l": "H", "t": "4x + 2"}, {"l": "J", "t": "8x + 1"}], "a": "F", "type": "Geometry", "exp": "Perimeter = 2[(3x + 2) + (x − 1)] = 2(4x + 1) = 8x + 2.", "p": null}, {"id": "M9", "q": "The measures of the angles of a triangle are in the ratio 2 : 3 : 4. What is the measure of the largest angle?", "c": [{"l": "A", "t": "40°"}, {"l": "B", "t": "60°"}, {"l": "C", "t": "70°"}, {"l": "D", "t": "80°"}], "a": "D", "type": "Geometry", "exp": "The parts total 9, so each part is 20°, and the largest angle is 4 × 20° = 80°.", "p": null}, {"id": "M10", "q": "A bag contains 5 red marbles, 7 blue marbles, and 8 green marbles. One marble is chosen at random. What is the probability that the marble is NOT blue?", "c": [{"l": "F", "t": "13/20"}, {"l": "G", "t": "5/13"}, {"l": "H", "t": "7/20"}, {"l": "J", "t": "8/13"}], "a": "F", "type": "Probability", "exp": "13 of the 20 marbles are not blue.", "p": null}, {"id": "M11", "q": "What is the median of the data set 7, 3, 12, 9, 5, 12?", "c": [{"l": "A", "t": "7"}, {"l": "B", "t": "8"}, {"l": "C", "t": "9"}, {"l": "D", "t": "12"}], "a": "B", "type": "Statistics", "exp": "Sorted: 3, 5, 7, 9, 12, 12. The median is the mean of 7 and 9, which is 8.", "p": null}, {"id": "M12", "q": "What is the sum of all solutions to the equation |2x − 3| = 9?", "c": [{"l": "F", "t": "9"}, {"l": "G", "t": "6"}, {"l": "H", "t": "3"}, {"l": "J", "t": "−3"}], "a": "H", "type": "Absolute value", "exp": "2x − 3 = 9 gives x = 6; 2x − 3 = −9 gives x = −3. The sum is 3.", "p": null}, {"id": "M13", "q": "In the standard (x, y) coordinate plane, what is the distance between (1, 2) and (7, 10)?", "c": [{"l": "A", "t": "6"}, {"l": "B", "t": "8"}, {"l": "C", "t": "9"}, {"l": "D", "t": "10"}], "a": "D", "type": "Coordinate geometry", "exp": "Distance = √(6² + 8²) = √100 = 10.", "p": null}, {"id": "M14", "q": "A circle has a circumference of 10π centimeters. What is the area of the circle, in square centimeters?", "c": [{"l": "F", "t": "100π"}, {"l": "G", "t": "25π"}, {"l": "H", "t": "10π"}, {"l": "J", "t": "5π"}], "a": "G", "type": "Geometry", "exp": "2πr = 10π, so r = 5, and the area is πr² = 25π.", "p": null}, {"id": "M15", "q": "Which of the following is an equation of the line in the standard (x, y) coordinate plane that has a slope of −2 and passes through (0, 5)?", "c": [{"l": "A", "t": "y = −2x + 5"}, {"l": "B", "t": "y = 2x + 5"}, {"l": "C", "t": "y = −2x − 5"}, {"l": "D", "t": "y = 5x − 2"}], "a": "A", "type": "Coordinate geometry", "exp": "The point (0, 5) is the y-intercept, so the equation is y = −2x + 5.", "p": null}, {"id": "M16", "q": "If x + y = 10 and x − y = 4, what is the value of x?", "c": [{"l": "F", "t": "3"}, {"l": "G", "t": "6"}, {"l": "H", "t": "7"}, {"l": "J", "t": "14"}], "a": "H", "type": "Systems", "exp": "Adding the equations gives 2x = 14, so x = 7.", "p": null}, {"id": "M17", "q": "The mean of 6 test scores is 84. After a seventh test, the mean of all 7 scores is 85. What was the seventh score?", "c": [{"l": "A", "t": "96"}, {"l": "B", "t": "91"}, {"l": "C", "t": "89"}, {"l": "D", "t": "85"}], "a": "B", "type": "Statistics", "exp": "The 7 scores total 85 × 7 = 595. The first 6 total 504. So the seventh is 91.", "p": null}, {"id": "M18", "q": "What is the positive solution to x² − 5x − 14 = 0?", "c": [{"l": "F", "t": "14"}, {"l": "G", "t": "7"}, {"l": "H", "t": "5"}, {"l": "J", "t": "2"}], "a": "G", "type": "Quadratics", "exp": "Factor: (x − 7)(x + 2) = 0, so x = 7 or x = −2.", "p": null}, {"id": "M19", "q": "If 2^(x + 1) = 32, what is the value of x?", "c": [{"l": "A", "t": "3"}, {"l": "B", "t": "4"}, {"l": "C", "t": "5"}, {"l": "D", "t": "16"}], "a": "B", "type": "Exponents", "exp": "32 = 2⁵, so x + 1 = 5 and x = 4.", "p": null}, {"id": "M21", "q": "An arithmetic sequence has a first term of 7 and a common difference of 4. What is the 20th term?", "c": [{"l": "A", "t": "87"}, {"l": "B", "t": "83"}, {"l": "C", "t": "80"}, {"l": "D", "t": "79"}], "a": "B", "type": "Sequences", "exp": "a₂₀ = 7 + 19(4) = 83.", "p": null}, {"id": "M22", "q": "The price of a jacket increased from $40 to $52. By what percent did the price increase?", "c": [{"l": "F", "t": "130%"}, {"l": "G", "t": "30%"}, {"l": "H", "t": "23%"}, {"l": "J", "t": "12%"}], "a": "G", "type": "Percents", "exp": "The increase is $12, and 12/40 = 0.30, or 30%.", "p": null}, {"id": "M23", "q": "What is the value of log₃ 81?", "c": [{"l": "A", "t": "27"}, {"l": "B", "t": "9"}, {"l": "C", "t": "4"}, {"l": "D", "t": "3"}], "a": "C", "type": "Logarithms", "exp": "3⁴ = 81, so log₃ 81 = 4.", "p": null}, {"id": "M24", "q": "What is the minimum value of f(x) = x² − 6x + 5?", "c": [{"l": "F", "t": "5"}, {"l": "G", "t": "3"}, {"l": "H", "t": "−4"}, {"l": "J", "t": "−9"}], "a": "H", "type": "Quadratics", "exp": "The vertex is at x = 3, and f(3) = 9 − 18 + 5 = −4.", "p": null}, {"id": "M25", "q": "Which of the following inequalities is equivalent to 2x − 5 ≥ 9?", "c": [{"l": "A", "t": "x ≤ 7"}, {"l": "B", "t": "x ≥ 2"}, {"l": "C", "t": "x ≥ 14"}, {"l": "D", "t": "x ≥ 7"}], "a": "D", "type": "Inequalities", "exp": "Add 5 to get 2x ≥ 14, then divide by 2 to get x ≥ 7.", "p": null}, {"id": "M26", "q": "In the standard (x, y) coordinate plane, what is the center of the circle with equation (x − 3)² + (y + 2)² = 25?", "c": [{"l": "F", "t": "(−3, −2)"}, {"l": "G", "t": "(−3, 2)"}, {"l": "H", "t": "(3, 2)"}, {"l": "J", "t": "(3, −2)"}], "a": "J", "type": "Coordinate geometry", "exp": "In (x − h)² + (y − k)² = r² the center is (h, k) = (3, −2).", "p": null}, {"id": "M27", "q": "Two fair six-sided dice are rolled. What is the probability that the sum of the numbers is 8?", "c": [{"l": "A", "t": "5/36"}, {"l": "B", "t": "5/12"}, {"l": "C", "t": "1/6"}, {"l": "D", "t": "1/9"}], "a": "A", "type": "Probability", "exp": "There are 5 ways to roll a sum of 8 out of 36 outcomes.", "p": null}, {"id": "M28", "q": "What is the product (3 + 2i)(1 − i), where i² = −1?", "c": [{"l": "F", "t": "3 − 2i"}, {"l": "G", "t": "5 + i"}, {"l": "H", "t": "1 − i"}, {"l": "J", "t": "5 − i"}], "a": "J", "type": "Complex numbers", "exp": "3 − 3i + 2i − 2i² = 3 − i + 2 = 5 − i.", "p": null}, {"id": "M29", "q": "For all x ≠ 3, which of the following is equivalent to (x² − 9)/(x − 3)?", "c": [{"l": "A", "t": "x − 6"}, {"l": "B", "t": "x − 3"}, {"l": "C", "t": "x² + 3"}, {"l": "D", "t": "x + 3"}], "a": "D", "type": "Rational expressions", "exp": "x² − 9 = (x − 3)(x + 3), so the factor x − 3 cancels.", "p": null}, {"id": "M30", "q": "From a club of 8 students, a committee of 3 students will be chosen. How many different committees are possible?", "c": [{"l": "F", "t": "336"}, {"l": "G", "t": "112"}, {"l": "H", "t": "56"}, {"l": "J", "t": "24"}], "a": "H", "type": "Counting", "exp": "8C3 = 8!/(3!5!) = 56.", "p": null}, {"id": "M32", "q": "If θ is an acute angle and cos θ = 3/5, what is tan θ?", "c": [{"l": "F", "t": "4/3"}, {"l": "G", "t": "3/4"}, {"l": "H", "t": "5/3"}, {"l": "J", "t": "4/5"}], "a": "F", "type": "Trigonometry", "exp": "A 3–4–5 right triangle has adjacent 3, opposite 4, so tan θ = 4/3.", "p": null}, {"id": "M33", "q": "A line of best fit for a data set is y = 2.5x + 10. According to this line, what is the predicted value of y when x = 8?", "c": [{"l": "A", "t": "35"}, {"l": "B", "t": "30"}, {"l": "C", "t": "25"}, {"l": "D", "t": "20"}], "a": "B", "type": "Statistics", "exp": "y = 2.5(8) + 10 = 30.", "p": null}, {"id": "M34", "q": "What is the measure of each interior angle of a regular hexagon?", "c": [{"l": "F", "t": "60°"}, {"l": "G", "t": "108°"}, {"l": "H", "t": "120°"}, {"l": "J", "t": "135°"}], "a": "H", "type": "Geometry", "exp": "The interior angles total (6 − 2)(180°) = 720°, so each is 720°/6 = 120°.", "p": null}, {"id": "M35", "q": "Triangle ABC has an area of 12 square inches. Triangle DEF is similar to triangle ABC, and each side of DEF is 3 times the length of the corresponding side of ABC. What is the area of triangle DEF?", "c": [{"l": "A", "t": "36 square inches"}, {"l": "B", "t": "72 square inches"}, {"l": "C", "t": "108 square inches"}, {"l": "D", "t": "324 square inches"}], "a": "C", "type": "Geometry", "exp": "Areas scale by the square of the side ratio: 12 × 3² = 108.", "p": null}, {"id": "M36", "q": "A right circular cylinder has a radius of 3 inches and a height of 10 inches. What is its volume, in cubic inches?", "c": [{"l": "F", "t": "30π"}, {"l": "G", "t": "60π"}, {"l": "H", "t": "90π"}, {"l": "J", "t": "270π"}], "a": "H", "type": "Geometry", "exp": "V = πr²h = π(9)(10) = 90π.", "p": null}, {"id": "M38", "q": "In the standard (x, y) coordinate plane, what is the midpoint of the line segment with endpoints (2, −4) and (10, 6)?", "c": [{"l": "F", "t": "(6, 1)"}, {"l": "G", "t": "(4, 5)"}, {"l": "H", "t": "(8, 2)"}, {"l": "J", "t": "(12, 2)"}], "a": "F", "type": "Coordinate geometry", "exp": "Midpoint = ((2 + 10)/2, (−4 + 6)/2) = (6, 1).", "p": null}, {"id": "M39", "q": "A population of 500 bacteria doubles every 3 hours. If this pattern continues, how many bacteria will there be after 12 hours?", "c": [{"l": "A", "t": "8,000"}, {"l": "B", "t": "6,000"}, {"l": "C", "t": "4,000"}, {"l": "D", "t": "2,000"}], "a": "A", "type": "Exponential growth", "exp": "12 hours is 4 doublings: 500 × 2⁴ = 8,000.", "p": null}, {"id": "M40", "q": "How many integers x satisfy the inequality |x − 2| < 4?", "c": [{"l": "F", "t": "8"}, {"l": "G", "t": "7"}, {"l": "H", "t": "6"}, {"l": "J", "t": "4"}], "a": "G", "type": "Absolute value", "exp": "−4 < x − 2 < 4 gives −2 < x < 6, so x = −1, 0, 1, 2, 3, 4, 5, which is 7 integers.", "p": null}, {"id": "M41", "q": "Tickets to a school play cost $12 for adults and $7 for children. A total of 40 tickets were sold for $380. How many adult tickets were sold?", "c": [{"l": "A", "t": "28"}, {"l": "B", "t": "24"}, {"l": "C", "t": "20"}, {"l": "D", "t": "16"}], "a": "C", "type": "Systems", "exp": "With a adult tickets: 12a + 7(40 − a) = 380, so 5a = 100 and a = 20.", "p": null}, {"id": "M42", "q": "What is the value of sin(π/6) + cos(π/3)?", "c": [{"l": "F", "t": "√3/2"}, {"l": "G", "t": "√3"}, {"l": "H", "t": "1/2"}, {"l": "J", "t": "1"}], "a": "J", "type": "Trigonometry", "exp": "sin(π/6) = 1/2 and cos(π/3) = 1/2, so the sum is 1.", "p": null}, {"id": "M43", "q": "A driver travels 150 miles at an average speed of 50 miles per hour, then another 150 miles at an average speed of 75 miles per hour. What is the average speed for the entire 300-mile trip?", "c": [{"l": "A", "t": "55 mph"}, {"l": "B", "t": "60 mph"}, {"l": "C", "t": "62.5 mph"}, {"l": "D", "t": "65 mph"}], "a": "B", "type": "Rates", "exp": "The trip takes 3 + 2 = 5 hours, so the average speed is 300/5 = 60 mph. (The simple mean of 50 and 75 is a common trap.)", "p": null}, {"id": "M44", "q": "The functions f and g are defined by f(x) = 2x + 1 and g(x) = x². What is f(g(3))?", "c": [{"l": "F", "t": "7"}, {"l": "G", "t": "13"}, {"l": "H", "t": "19"}, {"l": "J", "t": "49"}], "a": "H", "type": "Functions", "exp": "g(3) = 9, and f(9) = 2(9) + 1 = 19.", "p": null}, {"id": "M45", "q": "A triangle has side lengths of 7, 8, and 9 centimeters. What is the area of the triangle, in square centimeters?", "c": [{"l": "A", "t": "12√5"}, {"l": "B", "t": "24"}, {"l": "C", "t": "12√15"}, {"l": "D", "t": "28"}], "a": "A", "type": "Geometry", "exp": "Heron’s formula with s = 12: √(12 · 5 · 4 · 3) = √720 = 12√5.", "p": null}], "sci": [{"id": "S1", "q": "According to Table 1, which of the metals listed has the greatest density?", "c": [{"l": "A", "t": "Iron"}, {"l": "B", "t": "Silver"}, {"l": "C", "t": "Lead"}, {"l": "D", "t": "Gold"}], "a": "D", "type": "Table reading", "exp": "Gold’s density of 19.3 g/cm³ is the highest in Table 1.", "p": "s1"}, {"id": "S2", "q": "According to Table 1, how many of the metals listed have an MP above 1,000°C?", "c": [{"l": "F", "t": "3"}, {"l": "G", "t": "4"}, {"l": "H", "t": "5"}, {"l": "J", "t": "2"}], "a": "F", "type": "Table reading", "exp": "Copper (1,085), gold (1,064), and iron (1,538) are above 1,000°C; silver (962) is not.", "p": "s1"}, {"id": "S3", "q": "Based on Table 2, which of the following pairs of metals have the same specific heat?", "c": [{"l": "A", "t": "Gold and lead"}, {"l": "B", "t": "Aluminum and iron"}, {"l": "C", "t": "Copper and zinc"}, {"l": "D", "t": "Silver and gold"}], "a": "A", "type": "Table reading", "exp": "Both gold and lead are listed at 0.129 J/g·°C. Copper (0.385) and zinc (0.388) are close but not equal.", "p": "s1"}, {"id": "S4", "q": "According to Tables 1 and 2, the metal with the lowest MP is the metal with which of the following specific heats?", "c": [{"l": "F", "t": "0.897 J/g·°C"}, {"l": "G", "t": "0.235 J/g·°C"}, {"l": "H", "t": "0.388 J/g·°C"}, {"l": "J", "t": "0.129 J/g·°C"}], "a": "J", "type": "Multiple tables", "exp": "Lead has the lowest MP (327°C), and its specific heat is 0.129 J/g·°C.", "p": "s1"}, {"id": "S5", "q": "The heat needed to warm a sample equals the sample’s mass times its specific heat times its temperature change. Based on Table 2, how much heat is needed to raise the temperature of 20.0 g of aluminum by 5.0°C?", "c": [{"l": "A", "t": "about 180 J"}, {"l": "B", "t": "about 22 J"}, {"l": "C", "t": "about 90 J"}, {"l": "D", "t": "about 4.5 J"}], "a": "C", "type": "Calculation", "exp": "20.0 g × 0.897 J/g·°C × 5.0°C = 89.7 J, or about 90 J.", "p": "s1"}, {"id": "S6", "q": "Scientists 1 and 2 disagree about which of the following?", "c": [{"l": "F", "t": "Whether the stars or the magnetic field is the primary cue"}, {"l": "G", "t": "Whether birds can use the stars at all"}, {"l": "H", "t": "Whether clouds block the magnetic field"}, {"l": "J", "t": "Whether birds migrate at night"}], "a": "F", "type": "Comparing viewpoints", "exp": "Scientist 1 names the magnetic field as primary and Scientist 2 names the stars. Neither denies that birds can use both.", "p": "s2"}, {"id": "S7", "q": "According to Table 1, the lowest percent of birds oriented correctly was observed under which conditions?", "c": [{"l": "A", "t": "Cloudy sky with magnets"}, {"l": "B", "t": "Clear sky with magnets"}, {"l": "C", "t": "Cloudy sky without magnets"}, {"l": "D", "t": "Clear sky without magnets"}], "a": "A", "type": "Table reading", "exp": "The lowest value, 35%, is for the cloudy sky with magnets.", "p": "s2"}, {"id": "S8", "q": "Which of the scientists’ viewpoints is LEAST consistent with the result for birds under a clear sky with magnets (85%)?", "c": [{"l": "F", "t": "Scientist 3’s, because the stars should have been hidden"}, {"l": "G", "t": "Scientist 2’s, because the stars should not have mattered"}, {"l": "H", "t": "Scientist 3’s, because birds should have used both cues"}, {"l": "J", "t": "Scientist 1’s, because disrupting the primary compass should have caused a large drop"}], "a": "J", "type": "Evaluating viewpoints", "exp": "If the magnetic field were the primary compass, magnets should have sharply reduced orientation under a clear sky. The result dropped only from 90% to 85%.", "p": "s2"}, {"id": "S9", "q": "Scientist 3 would most likely explain the low percent for birds under a cloudy sky with magnets as the result of:", "c": [{"l": "A", "t": "the magnets blocking the birds’ vision"}, {"l": "B", "t": "both the stars and the magnetic field being unavailable"}, {"l": "C", "t": "the birds being unable to fly in clouds"}, {"l": "D", "t": "the clouds disrupting the magnetic field"}], "a": "B", "type": "Applying viewpoints", "exp": "Scientist 3 says birds become disoriented only when both cues are unavailable, which occurs with clouds and magnets together.", "p": "s2"}, {"id": "S10", "q": "Scientists 2 and 3 would most likely agree that birds:", "c": [{"l": "F", "t": "use the magnetic field only on clear nights"}, {"l": "G", "t": "can find their direction using the magnetic field when the stars are hidden"}, {"l": "H", "t": "cannot migrate under cloudy skies"}, {"l": "J", "t": "rely only on the stars for navigation"}], "a": "G", "type": "Comparing viewpoints", "exp": "Both say the magnetic field works when the stars are not available. The cloudy, no-magnet result (80%) supports this.", "p": "s2"}, {"id": "S11", "q": "Scientists 1 and 3 would both most likely agree that the result for the cloudy sky with magnets is explained by:", "c": [{"l": "A", "t": "the magnetic field becoming stronger"}, {"l": "B", "t": "birds’ being unable to use either cue"}, {"l": "C", "t": "the birds’ having no need to navigate"}, {"l": "D", "t": "the birds’ relying heavily on the stars"}], "a": "B", "type": "Comparing viewpoints", "exp": "For Scientist 1, magnets remove the primary cue and clouds remove the supplementary one. For Scientist 3, both cues are gone. Both predict disorientation.", "p": "s2"}, {"id": "S12", "q": "In Experiment 1, the seedlings grown under which color of light had the greatest average height?", "c": [{"l": "F", "t": "Blue"}, {"l": "G", "t": "Green"}, {"l": "H", "t": "White"}, {"l": "J", "t": "Red"}], "a": "J", "type": "Table reading", "exp": "Red light produced the greatest height, 8.4 cm.", "p": "s3"}, {"id": "S13", "q": "In Experiment 1, the seedlings grown under which color of light had the greatest average leaf mass?", "c": [{"l": "A", "t": "Green"}, {"l": "B", "t": "White"}, {"l": "C", "t": "Red"}, {"l": "D", "t": "Blue"}], "a": "B", "type": "Table reading", "exp": "White light produced the greatest leaf mass, 2.5 g.", "p": "s3"}, {"id": "S14", "q": "According to Table 2, as the amount of white light per day increased from 8 hours to 16 hours, the average leaf mass:", "c": [{"l": "F", "t": "decreased, then increased"}, {"l": "G", "t": "increased only"}, {"l": "H", "t": "increased, then decreased"}, {"l": "J", "t": "decreased only"}], "a": "G", "type": "Trend", "exp": "Leaf mass rose from 1.1 g to 1.8 g to 2.5 g across 8, 12, and 16 hours.", "p": "s3"}, {"id": "S15", "q": "In Experiment 2, the seedlings grown under white light for how many hours per day had the greatest average leaf mass?", "c": [{"l": "A", "t": "24 hours"}, {"l": "B", "t": "16 hours"}, {"l": "C", "t": "20 hours"}, {"l": "D", "t": "12 hours"}], "a": "C", "type": "Table reading", "exp": "The greatest mass, 2.6 g, was at 20 hours per day.", "p": "s3"}, {"id": "S16", "q": "In Experiment 3, the average leaf mass for the 50 : 50 mixture was greater than the average leaf mass for which of the following?", "c": [{"l": "F", "t": "White light only"}, {"l": "G", "t": "Red and blue light only"}, {"l": "H", "t": "Blue and white light only"}, {"l": "J", "t": "Red, blue, and white light in Experiment 1"}], "a": "J", "type": "Multiple tables", "exp": "The 50 : 50 mixture (2.8 g) exceeded red (1.9 g), blue (2.3 g), and white (2.5 g) in Experiment 1.", "p": "s3"}, {"id": "S17", "q": "Based on Table 3, the average leaf mass for seedlings grown under a 60 : 40 mixture of red and blue light would most likely be closest to which of the following?", "c": [{"l": "A", "t": "2.3 g"}, {"l": "B", "t": "2.0 g"}, {"l": "C", "t": "2.6 g"}, {"l": "D", "t": "3.1 g"}], "a": "C", "type": "Interpolation", "exp": "A 60 : 40 mixture lies between 75 : 25 (2.4 g) and 50 : 50 (2.8 g), so about 2.6 g is expected.", "p": "s3"}, {"id": "S18", "q": "According to Figure 1, the rate was greatest at which temperature?", "c": [{"l": "F", "t": "30°C"}, {"l": "G", "t": "50°C"}, {"l": "H", "t": "40°C"}, {"l": "J", "t": "60°C"}], "a": "H", "type": "Graph reading", "exp": "The highest point in Figure 1 is 72 µmol/min at 40°C.", "p": "s4"}, {"id": "S19", "q": "According to Figure 1, as the temperature increased from 40°C to 60°C, the rate:", "c": [{"l": "A", "t": "increased only"}, {"l": "B", "t": "stayed the same"}, {"l": "C", "t": "decreased only"}, {"l": "D", "t": "increased, then decreased"}], "a": "C", "type": "Trend", "exp": "The rate dropped from 72 to 40 to 6 µmol/min.", "p": "s4"}, {"id": "S20", "q": "Which of the following lists the pH values in Experiment 2 in order of INCREASING rate?", "c": [{"l": "F", "t": "11, 3, 9, 5, 7"}, {"l": "G", "t": "7, 9, 5, 11, 3"}, {"l": "H", "t": "3, 11, 5, 9, 7"}, {"l": "J", "t": "3, 5, 7, 9, 11"}], "a": "H", "type": "Table reading", "exp": "Rates: pH 3 = 6, pH 11 = 10, pH 5 = 40, pH 9 = 44, pH 7 = 72.", "p": "s4"}, {"id": "S21", "q": "Based on Table 2, the rate at an inhibitor concentration of 3 mM would most likely be closest to which of the following?", "c": [{"l": "A", "t": "48 µmol/min"}, {"l": "B", "t": "60 µmol/min"}, {"l": "C", "t": "33 µmol/min"}, {"l": "D", "t": "20 µmol/min"}], "a": "C", "type": "Interpolation", "exp": "3 mM lies halfway between 2 mM (41) and 4 mM (25), so about 33 µmol/min is expected.", "p": "s4"}, {"id": "S22", "q": "The rate in Experiment 3 with 0 mM of inhibitor is the same as the rate at which temperature in Experiment 1?", "c": [{"l": "F", "t": "40°C"}, {"l": "G", "t": "30°C"}, {"l": "H", "t": "20°C"}, {"l": "J", "t": "50°C"}], "a": "F", "type": "Multiple sources", "exp": "Both experiments used pH 7 and no inhibitor at 40°C, so the rate is 72 µmol/min in both.", "p": "s4"}, {"id": "S23", "q": "Based on all three experiments, which of the following sets of conditions would most likely produce the greatest rate?", "c": [{"l": "A", "t": "40°C, pH 7, 8 mM inhibitor"}, {"l": "B", "t": "40°C, pH 3, no inhibitor"}, {"l": "C", "t": "20°C, pH 7, no inhibitor"}, {"l": "D", "t": "40°C, pH 7, no inhibitor"}], "a": "D", "type": "Synthesis", "exp": "Each of the other sets changes one condition away from the best values found: lower temperature, extreme pH, or high inhibitor.", "p": "s4"}, {"id": "S24", "q": "Which two trials should be compared to test whether the mass of the bob affects the period?", "c": [{"l": "F", "t": "Trials 2 and 3"}, {"l": "G", "t": "Trials 3 and 5"}, {"l": "H", "t": "Trials 1 and 2"}, {"l": "J", "t": "Trials 3 and 4"}], "a": "J", "type": "Experimental design", "exp": "Trials 3 and 4 differ only in bob mass (100 g and 200 g).", "p": "s5"}, {"id": "S25", "q": "The results of which trials are LEAST consistent with Student 2’s viewpoint?", "c": [{"l": "A", "t": "Trials 1 and 2"}, {"l": "B", "t": "Trials 3 and 5"}, {"l": "C", "t": "Trials 1 and 3"}, {"l": "D", "t": "Trials 3 and 4"}], "a": "D", "type": "Evaluating viewpoints", "exp": "Doubling the mass did not change the period (2.01 s in both), which contradicts Student 2’s claim that heavier bobs have longer periods.", "p": "s5"}, {"id": "S26", "q": "Both students would most likely agree with which of the following statements?", "c": [{"l": "F", "t": "The period does not depend on string length."}, {"l": "G", "t": "A longer string gives a longer period."}, {"l": "H", "t": "A larger amplitude gives a much longer period."}, {"l": "J", "t": "A heavier bob gives a longer period."}], "a": "G", "type": "Comparing viewpoints", "exp": "Both say length matters. Only Student 2 says mass matters, and both say small-swing amplitude does not.", "p": "s5"}, {"id": "S27", "q": "A pendulum has a string length of 4.00 m. Based on Table 1, its period would most likely be closest to which of the following?", "c": [{"l": "A", "t": "3.0 s"}, {"l": "B", "t": "4.0 s"}, {"l": "C", "t": "2.0 s"}, {"l": "D", "t": "8.0 s"}], "a": "B", "type": "Extrapolation", "exp": "Quadrupling the length from 1.00 m to 4.00 m doubles the period, as 0.25 m to 1.00 m also doubled it (1.00 s to 2.01 s). So the period is about 4.0 s.", "p": "s5"}, {"id": "S28", "q": "According to Student 1, a pendulum with a 0.50 m string and a 200 g bob would have a period closest to which of the following?", "c": [{"l": "F", "t": "1.42 s"}, {"l": "G", "t": "2.01 s"}, {"l": "H", "t": "2.84 s"}, {"l": "J", "t": "0.71 s"}], "a": "F", "type": "Applying viewpoints", "exp": "Student 1 says mass has no effect, so the period would equal that of the 100 g bob with a 0.50 m string, 1.42 s.", "p": "s5"}, {"id": "S29", "q": "Trials 3 and 5 differ only in amplitude. Their results indicate that, over this range, increasing the amplitude:", "c": [{"l": "A", "t": "made the period exactly 2.00 s"}, {"l": "B", "t": "greatly increased the period"}, {"l": "C", "t": "had very little effect on the period"}, {"l": "D", "t": "greatly decreased the period"}], "a": "C", "type": "Table reading", "exp": "The periods were 2.01 s and 2.02 s, a negligible difference.", "p": "s5"}, {"id": "S30", "q": "In Experiment 1, which container held the coolest water after 20 minutes?", "c": [{"l": "F", "t": "Glass"}, {"l": "G", "t": "Steel"}, {"l": "H", "t": "Ceramic"}, {"l": "J", "t": "Foam"}], "a": "G", "type": "Table reading", "exp": "At 20 minutes, steel was 57°C, lower than glass (60), ceramic (62), and foam (77).", "p": "s6"}, {"id": "S31", "q": "In Experiment 1, the water in which container lost the most heat during the first 10 minutes (the greatest drop in temperature)?", "c": [{"l": "A", "t": "Steel"}, {"l": "B", "t": "Foam"}, {"l": "C", "t": "Glass"}, {"l": "D", "t": "Ceramic"}], "a": "A", "type": "Calculation", "exp": "Drops in the first 10 minutes: steel 20°C, glass 18°C, ceramic 16°C, foam 7°C.", "p": "s6"}, {"id": "S32", "q": "In Experiment 1, the containers ranked from the warmest water to the coolest water at 30 minutes are:", "c": [{"l": "F", "t": "foam, ceramic, glass, steel"}, {"l": "G", "t": "foam, glass, ceramic, steel"}, {"l": "H", "t": "steel, glass, ceramic, foam"}, {"l": "J", "t": "ceramic, foam, steel, glass"}], "a": "F", "type": "Ranking", "exp": "At 30 minutes: foam 72, ceramic 55, glass 52, steel 48.", "p": "s6"}, {"id": "S33", "q": "In Experiment 2, how much warmer was the water with a lid than the water with no lid after 30 minutes?", "c": [{"l": "A", "t": "11°C"}, {"l": "B", "t": "13°C"}, {"l": "C", "t": "7°C"}, {"l": "D", "t": "24°C"}], "a": "A", "type": "Calculation", "exp": "63°C − 52°C = 11°C.", "p": "s6"}, {"id": "S34", "q": "Which covering in Experiment 2 kept the water warmest after 30 minutes?", "c": [{"l": "F", "t": "All three were the same"}, {"l": "G", "t": "Lid"}, {"l": "H", "t": "No lid"}, {"l": "J", "t": "Lid and foam sleeve"}], "a": "J", "type": "Table reading", "exp": "The lid and foam sleeve combination reached 76°C, the highest value.", "p": "s6"}, {"id": "S35", "q": "In Experiment 3, after 20 minutes, the water in the 10°C room was how much cooler than the water in the 30°C room?", "c": [{"l": "A", "t": "7°C"}, {"l": "B", "t": "9°C"}, {"l": "C", "t": "17°C"}, {"l": "D", "t": "13°C"}], "a": "D", "type": "Calculation", "exp": "67°C − 54°C = 13°C.", "p": "s6"}, {"id": "S36", "q": "Based on Experiment 3, as the room temperature increased, the temperature of the water after 30 minutes:", "c": [{"l": "F", "t": "stayed the same"}, {"l": "G", "t": "decreased only"}, {"l": "H", "t": "increased only"}, {"l": "J", "t": "increased, then decreased"}], "a": "H", "type": "Trend", "exp": "The temperatures after 30 minutes were 44, 52, and 61°C for rooms at 10, 20, and 30°C.", "p": "s6"}, {"id": "S37", "q": "What was the independent variable (the variable the student changed) in Experiment 1?", "c": [{"l": "A", "t": "Whether the container had a lid"}, {"l": "B", "t": "The starting water temperature"}, {"l": "C", "t": "The container material"}, {"l": "D", "t": "The room temperature"}], "a": "C", "type": "Experimental design", "exp": "Only the container material changed between trials in Experiment 1.", "p": "s6"}, {"id": "S38", "q": "A plastic container cooled the water more slowly than the ceramic container but more quickly than the foam container. The temperature of the water in the plastic container after 30 minutes under the conditions of Experiment 1 would most likely be closest to which of the following?", "c": [{"l": "F", "t": "63°C"}, {"l": "G", "t": "52°C"}, {"l": "H", "t": "75°C"}, {"l": "J", "t": "48°C"}], "a": "F", "type": "Prediction", "exp": "The value must fall between ceramic (55°C) and foam (72°C), which only 63°C does.", "p": "s6"}, {"id": "S39", "q": "Based on the results of all 3 experiments, which of the following would most likely keep water hottest after 30 minutes?", "c": [{"l": "A", "t": "A steel container with no lid in a 10°C room"}, {"l": "B", "t": "A foam container with a lid in a 30°C room"}, {"l": "C", "t": "A glass container with a lid in a 20°C room"}, {"l": "D", "t": "A ceramic container with no lid in a 20°C room"}], "a": "B", "type": "Synthesis", "exp": "Foam, a lid, and a warm room each slowed cooling in the experiments, so combining all three should keep the water warmest.", "p": "s6"}, {"id": "S40", "q": "In which experiments did a trial produce a water temperature of 52°C after 30 minutes?", "c": [{"l": "F", "t": "Experiment 1 only"}, {"l": "G", "t": "Experiments 1, 2, and 3"}, {"l": "H", "t": "Experiments 2 and 3 only"}, {"l": "J", "t": "Experiments 1 and 2 only"}], "a": "G", "type": "Multiple sources", "exp": "The glass container with no lid at 20°C appears in Table 1 (glass), Table 2 (no lid), and Table 3 (20°C room); each shows 52°C at 30 minutes.", "p": "s6"}]};
+  var PLANNED_MIN = 105, GOAL_MIN = 360, KEY = 'sp_extra_sec';
+
+  /* ---- drills ---- */
+  function pickQs(src, types, n) { return DATA[src].filter(function (q) { return types.indexOf(q.type) >= 0; }).slice(0, n); }
+  var ALGEBRA = ['Functions', 'Systems', 'Quadratics', 'Inequalities', 'Exponents', 'Absolute value'];
+  var SECTIONS = [
+    { n: 'English', c: 'var(--green)', pct: 72, soon: true, drills: [] },
+    { n: 'Math', c: 'var(--blue)', pct: 51, drills: [
+      { id: 'm-geo', name: 'Geometry', meta: '4 of 9 correct on diagnostic', qs: pickQs('math', ['Geometry'], 5) },
+      { id: 'm-cg', name: 'Coordinate geometry', meta: '2 of 5 correct on diagnostic', qs: pickQs('math', ['Coordinate geometry'], 5) },
+      { id: 'm-st', name: 'Statistics', meta: '3 of 4 correct on diagnostic', qs: pickQs('math', ['Statistics'], 4) },
+      { id: 'm-al', name: 'Algebra mix', meta: 'Functions, systems, quadratics and more', qs: pickQs('math', ALGEBRA, 5) }
+    ] },
+    { n: 'Reading', c: 'var(--orange)', pct: 78, soon: true, drills: [] },
+    { n: 'Science', c: 'var(--purple)', pct: 63, drills: [
+      { id: 's-tr', name: 'Table reading', meta: '7 of 11 correct on diagnostic', qs: pickQs('sci', ['Table reading'], 5) },
+      { id: 's-cv', name: 'Comparing viewpoints', meta: '2 of 4 correct on diagnostic', qs: pickQs('sci', ['Comparing viewpoints'], 4) },
+      { id: 's-ca', name: 'Calculation', meta: '2 of 4 correct on diagnostic', qs: pickQs('sci', ['Calculation'], 4) },
+      { id: 's-tn', name: 'Trend', meta: '2 of 3 correct on diagnostic', qs: pickQs('sci', ['Trend'], 3) }
+    ] }
+  ];
+  var BYID = {};
+  var grid = $('secgrid');
+  SECTIONS.forEach(function (s) {
+    var card = document.createElement('section'); card.className = 'card sec'; card.setAttribute('aria-label', s.n + ' drills');
+    var h = '<div class="sechead"><i class="dot" style="background:' + s.c + '"></i><h2>' + s.n + '</h2><span class="acc">' + s.pct + '% on diagnostic</span></div>' +
+      '<div class="trk"><i style="width:' + s.pct + '%;background:' + s.c + '"></i></div>';
+    if (s.soon) h += '<p class="soon">Drills for ' + s.n + ' are coming soon.</p>';
+    else {
+      h += '<ul class="drills">';
+      s.drills.forEach(function (d) {
+        BYID[d.id] = d;
+        h += '<li><div class="dn"><b>' + d.name + '</b><span>' + d.qs.length + ' questions, about ' + Math.max(3, Math.round(d.qs.length * 1.5)) + ' min. ' + d.meta + '</span></div><button type="button" class="startbtn sm" data-drill="' + d.id + '">Start</button></li>';
+      });
+      h += '</ul>';
+    }
+    card.innerHTML = h; grid.appendChild(card);
+  });
+
+  /* ---- weekly meter (extra time is kept in this browser so the dashboard can show it too) ---- */
+  var mem = 0;
+  function getExtraStored() { return +(localStorage.getItem(KEY) || 0); }
+  function getExtra() { try { return getExtraStored(); } catch (e) { return mem; } }
+  function addExtra(sec) { mem += sec; try { localStorage.setItem(KEY, String(getExtraStored() + sec)); } catch (e) {} }
+  function fmtMin(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + 'h ' : '') + (r || !h ? r + 'm' : '').trim(); }
+  function renderMeter() {
+    var ex = Math.round(getExtra() / 60), tot = PLANNED_MIN + ex;
+    $('mt-text').textContent = fmtMin(tot) + ' of 6 hrs';
+    $('mt-plan').textContent = fmtMin(PLANNED_MIN); $('mt-extra').textContent = ex + ' min';
+    var bar = $('mt-bar'); bar.querySelector('.p').style.width = Math.min(100, PLANNED_MIN / GOAL_MIN * 100) + '%';
+    bar.querySelector('.x').style.width = Math.min(100 - PLANNED_MIN / GOAL_MIN * 100, ex / GOAL_MIN * 100) + '%';
+    bar.setAttribute('aria-label', 'Planned ' + fmtMin(PLANNED_MIN) + ' plus extra ' + ex + ' minutes, out of 6 hours');
+  }
+
+  /* ---- lesson engine ---- */
+  var lesson = $('lesson');
+  var L = { prog: $('l-prog'), count: $('l-count'), main: $('l-main'), foot: $('l-foot'), fb: $('l-fb'), btn: $('l-btn'), x: $('l-x'), time: $('l-time'), pbtn: $('l-pausebtn'), pause: $('l-pause') };
+  var st = null, lastFocus = null, toastTimer;
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function fmt(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function updTime() { L.time.textContent = fmt(st.sec); }
+  function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { e.classList.remove('show'); }, 2600); }
+
+  function openDrill(id) {
+    var d = BYID[id]; if (!d) return;
+    st = { d: d, qs: d.qs.slice(), i: 0, picked: null, checked: false, right: 0, results: [], sec: 0, paused: false, banked: false, done: false };
+    lastFocus = document.activeElement;
+    lesson.hidden = false; L.pause.hidden = true; L.pbtn.hidden = false;
+    document.querySelector('.layout').inert = true; document.body.style.overflow = 'hidden';
+    updTime();
+    st.timer = setInterval(function () { if (!st.paused && !st.done) { st.sec++; updTime(); } }, 1000);
+    renderQ();
+  }
+  function bank() { if (!st || st.banked) return; st.banked = true; if (st.sec > 0) addExtra(st.sec); }
+  function closeLesson() {
+    clearInterval(st.timer); L.main.inert = false; L.foot.inert = false; lesson.hidden = true;
+    document.querySelector('.layout').inert = false; document.body.style.overflow = '';
+    if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+  }
+  function quit() { var sec = st.sec; bank(); closeLesson(); renderMeter(); if (sec >= 5) toast('Added ' + fmt(sec) + ' of extra study time.'); }
+  function setPause(on) {
+    st.paused = on; L.pause.hidden = !on; L.main.inert = on; L.foot.inert = on;
+    if (on) { $('l-ptime').textContent = 'Time so far: ' + fmt(st.sec) + '.'; $('l-resume').focus(); }
+    else { var t = $('qtext') || $('done-h'); if (t) t.focus({ preventScroll: true }); }
+  }
+  function renderQ() {
+    var q = st.qs[st.i], n = st.qs.length;
+    st.picked = null; st.checked = false;
+    L.prog.style.width = Math.round(st.i / n * 100) + '%'; L.count.textContent = (st.i + 1) + ' of ' + n;
+    L.foot.className = 'l-foot'; L.fb.innerHTML = ''; L.btn.textContent = 'Check'; L.btn.disabled = true;
+    var h = '<div class="l-wrap"><p class="l-head">Drill: ' + esc(st.d.name) + '</p>' +
+      (q.p ? '<details class="passage" open><summary>Passage and data</summary><div class="pbody">' + DATA.passages[q.p] + '</div></details>' : '') +
+      '<span class="qtype">' + esc(q.type) + '</span><h2 class="qtext" id="qtext" tabindex="-1">' + esc(q.q) + '</h2><div class="choices" role="radiogroup" aria-labelledby="qtext">';
+    q.c.forEach(function (c) { h += '<button type="button" class="choice" role="radio" aria-checked="false" data-l="' + c.l + '"><span class="ltr">' + c.l + '</span><span>' + esc(c.t) + '</span></button>'; });
+    h += '</div></div>';
+    L.main.innerHTML = h; L.main.scrollTop = 0;
+    Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (b) { b.addEventListener('click', function () { pick(b); }); });
+    $('qtext').focus({ preventScroll: true });
+  }
+  function pick(b) {
+    if (st.checked) return;
+    Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (c) { c.setAttribute('aria-checked', String(c === b)); });
+    st.picked = b.getAttribute('data-l'); L.btn.disabled = false;
+  }
+  function check() {
+    var q = st.qs[st.i], ok = st.picked === q.a; st.checked = true;
+    Array.prototype.forEach.call(L.main.querySelectorAll('.choice'), function (c) {
+      c.disabled = true; var l = c.getAttribute('data-l');
+      if (l === q.a) c.classList.add('right'); else if (l === st.picked) c.classList.add('wrong');
+    });
+    if (ok) st.right++;
+    st.results.push({ q: q, picked: st.picked, ok: ok });
+    L.foot.className = 'l-foot ' + (ok ? 'ok' : 'bad');
+    L.fb.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#' + (ok ? 'dw-confident' : 'dw-stressed') + '" width="100" height="100"/></svg>' +
+      '<div><b>' + (ok ? 'Correct!' : 'Not quite. The answer is ' + q.a + '.') + '</b><span>' + esc(q.exp) + '</span></div>';
+    L.btn.textContent = st.i === st.qs.length - 1 ? 'Finish' : 'Continue';
+    L.prog.style.width = Math.round((st.i + 1) / st.qs.length * 100) + '%'; L.btn.focus();
+  }
+  function finish() {
+    st.done = true; clearInterval(st.timer);
+    var n = st.qs.length;
+    function txt(q, l) { var c = q.c.filter(function (x) { return x.l === l; })[0]; return c ? l + '. ' + c.t : 'No answer'; }
+    var rev = '<details class="rev"><summary>Review my answers</summary>' + st.results.map(function (r) {
+      return '<div class="ri ' + (r.ok ? 'ok' : 'bad') + '"><b>' + (r.ok ? 'Correct' : 'Missed') + ' &middot; ' + esc(r.q.type) + '</b><p>' + esc(r.q.q) + '</p><p>Your answer: ' + esc(txt(r.q, r.picked)) + '</p>' +
+        (r.ok ? '' : '<p>Correct answer: ' + esc(txt(r.q, r.q.a)) + '</p>') + '<p class="exp">' + esc(r.q.exp) + '</p></div>';
+    }).join('') + '</details>';
+    var msg = st.right === n ? 'A perfect drill! Nice work.' : 'Every miss is a chance to learn. Open the review below.';
+    L.prog.style.width = '100%'; L.count.textContent = 'Done'; L.pbtn.hidden = true;
+    L.foot.className = 'l-foot'; L.fb.innerHTML = ''; L.btn.textContent = 'Continue'; L.btn.disabled = false;
+    L.main.innerHTML = '<div class="l-wrap l-done"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-confident" width="100" height="100"/></svg>' +
+      '<h2 id="done-h" tabindex="-1">Drill complete!</h2><div class="big">' + st.right + ' of ' + n + ' correct</div>' +
+      '<p class="tline">Time spent: ' + fmt(st.sec) + '. Added to this week as extra practice.</p><p>' + msg + '</p>' + rev + '</div>';
+    $('done-h').focus({ preventScroll: true });
+  }
+  L.btn.addEventListener('click', function () {
+    if (st.done) { var sec = st.sec; bank(); closeLesson(); renderMeter(); toast('Added ' + fmt(sec) + ' of extra study time.'); return; }
+    if (!st.checked) { if (st.picked) check(); } else if (st.i < st.qs.length - 1) { st.i++; renderQ(); } else finish();
+  });
+  L.x.addEventListener('click', quit);
+  L.pbtn.addEventListener('click', function () { setPause(true); });
+  $('l-resume').addEventListener('click', function () { setPause(false); });
+  $('l-endp').addEventListener('click', quit);
+  $('l-demo').addEventListener('click', function () { if (!st.done) { st.sec += 300; updTime(); } });
+  document.addEventListener('keydown', function (e) {
+    if (lesson.hidden) return;
+    if (e.key === 'Escape') { if (st.paused) setPause(false); else quit(); return; }
+    if (st.done || st.checked || st.paused) return;
+    var k = parseInt(e.key, 10);
+    if (k >= 1 && k <= 4) { var cs = L.main.querySelectorAll('.choice'); if (cs[k - 1]) pick(cs[k - 1]); }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-drill]'); if (b) openDrill(b.getAttribute('data-drill'));
+  });
+  renderMeter();
+})();
+</script>
+
+</body>
+</html>

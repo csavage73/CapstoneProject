@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Onboarding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF; --card: #FFFFFF; --line: #E1E9E7;
+    --ink: #243532; --ink-soft: #66797A;
+    --green: #3DBE6C; --green-edge: #2B9C55; --green-tint: #E3F6EA;
+    --blue: #2E9BE8; --blue-edge: #1E7CC2; --blue-tint: #E0F0FC;
+    --orange: #FF8F3A; --orange-tint: #FFEAD6;
+    --red: #E5484D; --red-tint: #FDE8E8;
+    --on-solid: #FFFFFF; --stage: #EAF5F2;
+    --purple: #8E6BE8; --purple-edge: #6F4FC7; --purple-tint: #EEE8FC;
+    --book1: #2E9BE8; --book2: #FF8F3A; --book3: #3DBE6C;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1A1B; --card: #142527; --line: #264244;
+      --ink: #E6F1EF; --ink-soft: #9DB6B2;
+      --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+      --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+      --orange: #FFA05C; --orange-tint: #3A2A1B;
+      --red: #FF7A7F; --red-tint: #3A1E20;
+      --purple: #A58BF0; --purple-edge: #7E62D6; --purple-tint: #2A2347;
+      --on-solid: #0E1A1B; --stage: #162C2E;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1A1B; --card: #142527; --line: #264244;
+    --ink: #E6F1EF; --ink-soft: #9DB6B2;
+    --green: #4CCB7A; --green-edge: #2F9F58; --green-tint: #17342A;
+    --blue: #4AAEF2; --blue-edge: #2A86C6; --blue-tint: #15303F;
+    --orange: #FFA05C; --orange-tint: #3A2A1B;
+    --red: #FF7A7F; --red-tint: #3A1E20;
+    --purple: #A58BF0; --purple-edge: #7E62D6; --purple-tint: #2A2347;
+    --on-solid: #0E1A1B; --stage: #162C2E;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: 'Nunito', 'Avenir Next', 'Segoe UI', sans-serif;
+    font-size: 16px; font-weight: 700; line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 14px; }
+
+  .page { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* ---------- Onboarding ---------- */
+  .top { position: sticky; top: 0; background: var(--bg); z-index: 5; padding: 16px 24px; display: flex; align-items: center; gap: 16px; max-width: 880px; margin: 0 auto; }
+  .xbtn { color: var(--ink-soft); font-weight: 900; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; padding: 8px 4px; }
+  .progress { flex: 1; height: 16px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 25%; background: var(--green); border-radius: 99px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+  .step { color: var(--ink-soft); font-weight: 900; font-size: 13.5px; white-space: nowrap; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 8px 24px calc(120px + env(safe-area-inset-bottom, 0px)); }
+  .ask { display: flex; align-items: center; gap: 18px; margin: 8px 0 26px; }
+  .ask svg { width: 112px; height: 112px; flex: none; animation: bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .ask.hop svg { animation: hop .6s ease-out 1; }
+  @keyframes hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-20px); } }
+  .bubble {
+    position: relative; background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 20px;
+    padding: 14px 20px; font-weight: 800; font-size: 19px; max-width: 420px;
+  }
+  .bubble::before {
+    content: ""; position: absolute; left: -11px; top: 50%; width: 18px; height: 18px; background: var(--card);
+    border-left: 2px solid var(--line); border-bottom: 5px solid var(--line); transform: translateY(-50%) rotate(45deg); border-bottom-left-radius: 6px;
+  }
+  h1 { font-size: 32px; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .sub { color: var(--ink-soft); margin-bottom: 22px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .opt { position: relative; }
+  .opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 2; }
+  .card {
+    display: flex; gap: 16px; align-items: flex-start; height: 100%;
+    background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 20px; padding: 18px;
+    transition: transform .08s, border-color .1s, background .1s;
+  }
+  .opt:hover .card { background: var(--tint); }
+  .opt input:focus-visible + .card { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .opt input:checked + .card { border-color: var(--c); background: var(--tint); }
+  .opt input:active + .card { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px; }
+  .badge { flex: none; width: 56px; height: 56px; border-radius: 16px; background: var(--c); color: var(--on-solid); display: grid; place-items: center; font-weight: 900; font-size: 15px; letter-spacing: .02em; box-shadow: 0 4px 0 var(--ce); }
+  .cn { font-size: 22px; font-weight: 900; line-height: 1.15; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tag { font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; background: var(--c); color: var(--on-solid); padding: 3px 8px; border-radius: 8px; }
+  .full { color: var(--ink-soft); font-size: 14px; margin: 2px 0 8px; }
+  .facts { font-size: 14px; }
+  .facts b { font-weight: 900; }
+  .check { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--c); color: var(--on-solid); display: grid; place-items: center; transform: scale(0); transition: transform .2s cubic-bezier(.3,1.6,.5,1); z-index: 1; }
+  .opt input:checked ~ .check { transform: scale(1); }
+  .opt input:checked + .card .tag { visibility: hidden; }
+  .c-act { --c: var(--green); --ce: var(--green-edge); --tint: var(--green-tint); }
+  .c-sat { --c: var(--blue); --ce: var(--blue-edge); --tint: var(--blue-tint); }
+  .c-lsat { --c: var(--orange); --ce: #D9701F; --tint: var(--orange-tint); }
+  .c-mcat { --c: var(--purple); --ce: var(--purple-edge); --tint: var(--purple-tint); }
+  .foot { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 2px solid var(--line); padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 6; }
+  .foot .in { max-width: 880px; margin: 0 auto; display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+  .foot .hint { color: var(--ink-soft); font-weight: 800; margin-right: auto; }
+  .btn {
+    font: inherit; font-weight: 900; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 0; border-radius: 16px;
+    padding: 15px 36px; min-height: 54px; background: var(--green); color: var(--on-solid); box-shadow: 0 5px 0 var(--green-edge); transition: transform .08s, box-shadow .08s;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--green-edge); }
+  .btn[disabled] { background: var(--line); color: var(--ink-soft); box-shadow: 0 5px 0 var(--line); cursor: not-allowed; filter: none; opacity: .9; }
+  .toast { position: fixed; left: 50%; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 140%); opacity: 0; visibility: hidden;
+    background: var(--ink); color: var(--bg); font-weight: 900; padding: 12px 20px; border-radius: 14px; transition: transform .3s cubic-bezier(.3,1.4,.5,1), opacity .2s, visibility .3s; z-index: 10; text-align: center; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+  @media (max-width: 640px) {
+    .top { padding: 12px 16px; }
+    .wrap { padding: 4px 16px calc(120px + env(safe-area-inset-bottom, 0px)); }
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    .ask { gap: 12px; }
+    .ask svg { width: 84px; height: 84px; }
+    .bubble { font-size: 17px; padding: 12px 16px; }
+    h1 { font-size: 27px; }
+    .foot { padding-left: 16px; padding-right: 16px; }
+    .foot .hint { display: none; }
+    .btn { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ask svg, .ask.hop svg { animation: none; } .toast, .btn, .card, .check { transition: none; } }
+  /* ---------- Multi-step additions ---------- */
+  .panel[hidden], .view[hidden] { display: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    font: inherit; font-weight: 900; font-size: 15px; min-width: 76px; min-height: 52px; padding: 10px 16px; cursor: pointer;
+    border-radius: 16px; border: 2px solid var(--line); border-bottom-width: 5px; background: var(--card); color: var(--ink);
+    transition: transform .08s, background .1s;
+  }
+  .chip:hover:not(:disabled) { background: var(--blue-tint); }
+  .chip[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-tint); color: var(--blue); }
+  .chip:active:not(:disabled) { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px; }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+  .chip:focus-visible, .stepper button:focus-visible, .btn2:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .block { background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 20px; padding: 20px; margin-bottom: 18px; }
+  .block h2 { font-size: 18px; font-weight: 900; margin: 0 0 2px; }
+  .block .h2sub { color: var(--ink-soft); font-size: 14.5px; margin-bottom: 14px; }
+  .stepper { display: flex; align-items: center; gap: 14px; }
+  .stepper button {
+    width: 54px; height: 54px; border-radius: 16px; border: 2px solid var(--line); border-bottom-width: 5px; background: var(--card); color: var(--blue);
+    font: inherit; font-weight: 900; font-size: 28px; line-height: 1; cursor: pointer;
+  }
+  .stepper button:active { transform: translateY(3px); border-bottom-width: 2px; }
+  .stepper button:disabled { opacity: .4; cursor: not-allowed; }
+  .stepper output { min-width: 120px; text-align: center; font-size: 30px; font-weight: 900; }
+  .stepper output small { display: block; font-size: 13px; color: var(--ink-soft); font-weight: 800; }
+  .summary { background: var(--green-tint); border-radius: 16px; padding: 14px 18px; font-weight: 800; }
+  .datefield input {
+    width: 100%; max-width: 280px; font: inherit; font-weight: 800; color: var(--ink); background: var(--card);
+    border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 12px 16px; min-height: 54px; color-scheme: light dark;
+  }
+  .datefield input:focus { outline: none; border-color: var(--blue); background: var(--blue-tint); }
+  .datefield input[aria-invalid="true"] { border-color: var(--red); background: var(--red-tint); }
+  .msg { margin-top: 12px; font-weight: 800; min-height: 24px; }
+  .msg.bad { color: var(--red); }
+  .c-skip { --c: var(--ink-soft); --ce: var(--line); --tint: var(--line); }
+  .opt + .opt { margin-top: 0; }
+  .stack { display: grid; gap: 14px; margin-bottom: 18px; }
+  .pro { border: 2px solid var(--purple); border-bottom-width: 5px; background: var(--purple-tint); border-radius: 20px; padding: 18px 20px; }
+  .pro .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .pro h2 { font-size: 18px; font-weight: 900; margin: 0; }
+  .price { font-weight: 900; font-size: 20px; color: var(--purple); }
+  .pro ul { margin: 8px 0 14px; padding-left: 20px; color: var(--ink); font-size: 14.5px; }
+  .pro .mock { color: var(--ink-soft); font-size: 12.5px; font-weight: 800; }
+  .btn2 {
+    font: inherit; font-weight: 900; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+    border: 2px solid var(--purple); border-bottom-width: 5px; border-radius: 14px; padding: 10px 18px; background: var(--card); color: var(--purple);
+  }
+  .btn2:hover { filter: brightness(1.05); }
+  .info { background: var(--blue-tint); border-radius: 16px; padding: 14px 18px; font-weight: 800; margin-top: 16px; }
+
+  /* calculating */
+  .calc { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; padding: 24px; }
+  .calc svg { width: 150px; height: 150px; animation: bob 1.4s ease-in-out infinite; }
+  .calc h1 { font-size: 26px; margin: 0; }
+  .calc p { color: var(--ink-soft); min-height: 26px; }
+  .dots { display: flex; gap: 8px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--green); opacity: .25; animation: pulse 1s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes pulse { 0%,100% { opacity: .25; transform: scale(1); } 50% { opacity: 1; transform: scale(1.25); } }
+
+  /* plan */
+  .planwrap { max-width: 880px; margin: 0 auto; padding: 24px 24px calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; padding: 14px 16px; }
+  .tile .k { color: var(--ink-soft); font-size: 12.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+  .tile .v { font-size: 24px; font-weight: 900; line-height: 1.15; margin-top: 4px; }
+  .tile .s { color: var(--ink-soft); font-size: 13.5px; }
+  .bars { display: grid; gap: 14px; }
+  .bar .top2 { display: flex; justify-content: space-between; gap: 10px; font-weight: 900; margin-bottom: 6px; }
+  .bar .top2 span:last-child { color: var(--ink-soft); }
+  .track { height: 18px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 99px; background: var(--bc); box-shadow: inset 0 -4px 0 rgba(0,0,0,.14); width: 0; transition: width .7s cubic-bezier(.2,.8,.2,1); }
+  .flag { font-size: 11.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; background: var(--orange); color: var(--on-solid); padding: 2px 8px; border-radius: 8px; margin-left: 8px; }
+  .why { margin-top: 16px; color: var(--ink); font-weight: 700; }
+  .week { display: grid; gap: 10px; }
+  .day { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+  .day b { font-weight: 900; }
+  .day .len { color: var(--ink-soft); font-size: 14px; white-space: nowrap; }
+  .day.test { background: var(--orange-tint); border-color: var(--orange); }
+  .pill { display: inline-block; font-weight: 900; font-size: 13px; padding: 3px 10px; border-radius: 10px; background: var(--tint2); color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; }
+  .btn.link { display: inline-block; text-decoration: none; text-align: center; }
+  .btn-alt2 { font: inherit; font-weight: 900; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; background: var(--card); color: var(--blue); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 14px 24px; min-height: 54px; cursor: pointer; }
+  .planhead { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+  .planhead svg { width: 112px; height: 112px; flex: none; animation: bob 3.2s ease-in-out infinite; }
+  @media (max-width: 640px) {
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .planwrap { padding: 16px 16px 40px; }
+    .planhead svg { width: 84px; height: 84px; }
+    .day { grid-template-columns: 52px 1fr; } .day .len { grid-column: 2; }
+    .actions .btn, .actions .btn-alt2 { width: 100%; }
+    .stepper output { min-width: 96px; }
+  }
+
+  /* ---------- calendar + score additions ---------- */
+  .chip.sm { min-height: 40px; min-width: 0; padding: 6px 14px; font-size: 13.5px; border-bottom-width: 4px; }
+  .presets { margin-bottom: 14px; }
+  .calwrap { border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; max-height: 440px; overflow: auto; background: var(--card); position: relative; -webkit-overflow-scrolling: touch; }
+  .cal { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)); grid-auto-rows: 24px; grid-template-rows: 36px; user-select: none; -webkit-user-select: none; }
+  .cal .hd { position: sticky; top: 0; z-index: 2; background: var(--card); text-align: center; font-weight: 900; font-size: 13px; padding-top: 9px; border-bottom: 2px solid var(--line); color: var(--ink-soft); }
+  .cal .tl { font-size: 11px; color: var(--ink-soft); font-weight: 800; text-align: right; padding-right: 6px; transform: translateY(-7px); pointer-events: none; }
+  .cell { border: 0; border-left: 1px solid var(--line); border-top: 1px dashed var(--line); height: 24px; padding: 0; margin: 0; background: transparent; cursor: pointer; font: inherit; font-size: 11px; font-weight: 900; color: var(--on-solid); position: relative; border-radius: 0; touch-action: pan-y; }
+  .cell.h { border-top: 1px solid var(--line); }
+  .cell:hover:not(.on) { background: var(--green-tint); }
+  .cell.on { background: var(--green); border-top-color: var(--green); }
+  .cell.on.start { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+  .cell.on.end { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+  .cell:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; z-index: 3; }
+  .summary.warn { background: var(--orange-tint); }
+  .scorerow { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+  .scorerow .small { display: block; font-weight: 800; font-size: 14px; margin-bottom: 6px; }
+  .scorerow input { width: 150px; font: inherit; font-weight: 900; font-size: 20px; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 10px 16px; min-height: 54px; }
+  .scorerow input:focus { outline: none; border-color: var(--blue); background: var(--blue-tint); }
+  .scorerow input[aria-invalid="true"] { border-color: var(--red); background: var(--red-tint); }
+  .scorerow .to { font-weight: 900; color: var(--ink-soft); padding-bottom: 16px; }
+  @media (max-width: 640px) { .cal { grid-template-columns: 38px repeat(7, minmax(0, 1fr)); } .cell { font-size: 10px; } .calwrap { max-height: 380px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 3.5 20.5 11v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.3"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.2l3.5 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5.5 4V6A1.5 1.5 0 0 1 5 4.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+    <!-- Dewey base: antennae, head, cheeks, glasses (no eyes or mouth) -->
+    <symbol id="dw-base" viewBox="0 0 100 100">
+      <path d="M38 22 Q34 12 28 10 M62 22 Q66 12 72 10" fill="none" stroke="#2B9C55" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="28" cy="10" r="3.6" fill="#2E9BE8"/><circle cx="72" cy="10" r="3.6" fill="#2E9BE8"/>
+      <circle cx="50" cy="54" r="34" fill="#4FCB7C" stroke="#2B9C55" stroke-width="3.5"/>
+      <circle cx="29" cy="67" r="5" fill="#FF9A6B" opacity=".45"/><circle cx="71" cy="67" r="5" fill="#FF9A6B" opacity=".45"/>
+      <circle cx="39" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <circle cx="61" cy="52" r="11.5" fill="none" stroke="#1E7CC2" stroke-width="3.4"/>
+      <path d="M27.5 49 L20 46 M72.5 49 L80 46" stroke="#1E7CC2" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Default greeting -->
+    <symbol id="dw-happy" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="53.5" r="4.6" fill="#243532"/><circle cx="62.5" cy="53.5" r="4.6" fill="#243532"/>
+      <circle cx="42" cy="51.8" r="1.5" fill="#fff"/><circle cx="64" cy="51.8" r="1.5" fill="#fff"/>
+      <path d="M41 69 Q50 77 59 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Confident -->
+    <symbol id="dw-confident" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="41" cy="52.5" r="4.6" fill="#243532"/><circle cx="63" cy="52.5" r="4.6" fill="#243532"/>
+      <circle cx="42.5" cy="50.8" r="1.5" fill="#fff"/><circle cx="64.5" cy="50.8" r="1.5" fill="#fff"/>
+      <path d="M31 38.5 Q39 34.5 47 38" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 38 Q61 34.5 69 38.5" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M37 67 Q50 83 63 67 Z" fill="#243532" stroke="#243532" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M44.5 75.5 Q50 71.5 55.5 75.5 Q50 80.5 44.5 75.5 Z" fill="#FF8A7A"/>
+      <path d="M88 22 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#FFC445"/>
+    </symbol>
+
+    <!-- Focused -->
+    <symbol id="dw-focused" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52" r="4.2" fill="#243532"/><circle cx="62" cy="52" r="4.2" fill="#243532"/>
+      <circle cx="41.3" cy="50.5" r="1.3" fill="#fff"/><circle cx="63.3" cy="50.5" r="1.3" fill="#fff"/>
+      <path d="M30 37.5 L47 38.8 M53 38.8 L70 37.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M44 71 L56 71" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Calm -->
+    <symbol id="dw-calm" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <path d="M32 52 Q39 58.5 46 52 M54 52 Q61 58.5 68 52" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M43 69 Q50 75 57 69" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Okay -->
+    <symbol id="dw-okay" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="53" r="4.6" fill="#243532"/><circle cx="62" cy="53" r="4.6" fill="#243532"/>
+      <circle cx="41.5" cy="51.3" r="1.5" fill="#fff"/><circle cx="63.5" cy="51.3" r="1.5" fill="#fff"/>
+      <path d="M43 71.5 Q50 70 57 71.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Tired -->
+    <symbol id="dw-tired" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56" r="4.2" fill="#243532"/><circle cx="62" cy="56" r="4.2" fill="#243532"/>
+      <path d="M30 52 A9 9 0 0 1 48 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M52 52 A9 9 0 0 1 70 52 Z" fill="#4FCB7C" stroke="#2B9C55" stroke-width="2"/>
+      <path d="M44 72 Q50 69.5 56 72" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <text x="78" y="32" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="#2E9BE8">z</text>
+      <text x="87" y="20" font-family="Nunito, sans-serif" font-weight="900" font-size="10" fill="#2E9BE8">z</text>
+    </symbol>
+
+    <!-- Stressed -->
+    <symbol id="dw-stressed" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="52.5" r="3.2" fill="#243532"/><circle cx="62" cy="52.5" r="3.2" fill="#243532"/>
+      <path d="M30 40.5 L46 35.5 M54 35.5 L70 40.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M41 73 Q45.5 68.5 50 73 T59 73" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 34 Q88.5 41.5 84 46 Q79.5 41.5 84 34Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.5"/>
+    </symbol>
+
+    <!-- Frustrated -->
+    <symbol id="dw-frustrated" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="29" cy="67" r="6" fill="#FF6B5B" opacity=".35"/><circle cx="71" cy="67" r="6" fill="#FF6B5B" opacity=".35"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40.5" cy="54" r="4.4" fill="#243532"/><circle cx="61.5" cy="54" r="4.4" fill="#243532"/>
+      <path d="M29 35 L46 40.5 M54 40.5 L71 35" fill="none" stroke="#243532" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M42 74.5 Q50 67.5 58 74.5" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- Discouraged -->
+    <symbol id="dw-discouraged" viewBox="0 0 100 100">
+      <use href="#dw-base" width="100" height="100"/>
+      <circle cx="39" cy="52" r="9" fill="#fff"/><circle cx="61" cy="52" r="9" fill="#fff"/>
+      <circle cx="40" cy="56.5" r="4.4" fill="#243532"/><circle cx="62" cy="56.5" r="4.4" fill="#243532"/>
+      <circle cx="41.4" cy="54.8" r="1.4" fill="#fff"/><circle cx="63.4" cy="54.8" r="1.4" fill="#fff"/>
+      <path d="M31 40 L46 37.5 M54 37.5 L69 40" fill="none" stroke="#243532" stroke-width="3" stroke-linecap="round"/>
+      <path d="M43 74 Q50 69 57 74" fill="none" stroke="#243532" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M31 62 Q34.4 67.6 31 70.4 Q27.6 67.6 31 62Z" fill="#8FD3F4" stroke="#5FB4DD" stroke-width="1.4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="view" id="v-setup">
+<header class="top">
+  <a class="xbtn" id="back" href="{% url "signup" %}" aria-label="Go back">&larr; Back</a>
+  <div class="progress" id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="1" aria-label="Setup progress"><i id="progfill" style="width:20%"></i></div>
+  <span class="step" id="steplabel">Step 1 of 5</span>
+</header>
+
+<main class="wrap">
+  <div class="ask" id="ask">
+    <svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="face" href="#dw-happy" width="100" height="100"/></svg>
+    <div class="bubble" id="bubble" aria-live="polite">Welcome, Tester! Let's set up your plan.</div>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="panel" id="p1" aria-labelledby="h1">
+    <h1 id="h1" tabindex="-1">Which exam are you studying for?</h1>
+    <p class="sub">Pick one to start. You can add more exams later.</p>
+    <fieldset style="border:0;padding:0;margin:0;min-width:0">
+      <legend class="sr">Choose your exam</legend>
+      <div class="grid">
+        <div class="opt c-act">
+          <input type="radio" name="exam" id="act" value="ACT" data-face="dw-confident" data-say="ACT it is! Four sections, scored 1-36.">
+          <label class="card" for="act">
+            <span class="badge" aria-hidden="true">ACT</span>
+            <span><span class="cn">ACT <span class="tag">Start here</span></span>
+              <span class="full" style="display:block">American College Testing</span>
+              <span class="facts" style="display:block"><b>Sections:</b> English, Math, Reading, Science<br><b>Score:</b> 1 to 36</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+        <div class="opt c-sat">
+          <input type="radio" name="exam" id="sat" value="SAT" data-face="dw-focused" data-say="SAT! Reading & Writing plus Math.">
+          <label class="card" for="sat">
+            <span class="badge" aria-hidden="true">SAT</span>
+            <span><span class="cn">SAT</span>
+              <span class="full" style="display:block">Scholastic Assessment Test</span>
+              <span class="facts" style="display:block"><b>Sections:</b> Reading &amp; Writing, Math<br><b>Score:</b> 400 to 1600</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+        <div class="opt c-lsat">
+          <input type="radio" name="exam" id="lsat" value="LSAT" data-face="dw-focused" data-say="LSAT! Time to think like a lawyer.">
+          <label class="card" for="lsat">
+            <span class="badge" aria-hidden="true">LSAT</span>
+            <span><span class="cn">LSAT</span>
+              <span class="full" style="display:block">Law School Admission Test</span>
+              <span class="facts" style="display:block"><b>Sections:</b> Logical Reasoning, Reading Comprehension<br><b>Score:</b> 120 to 180</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+        <div class="opt c-mcat">
+          <input type="radio" name="exam" id="mcat" value="MCAT" data-face="dw-focused" data-say="MCAT! Four big sections.">
+          <label class="card" for="mcat">
+            <span class="badge" aria-hidden="true">MCAT</span>
+            <span><span class="cn">MCAT</span>
+              <span class="full" style="display:block">Medical College Admission Test</span>
+              <span class="facts" style="display:block"><b>Sections:</b> 4 (science and reasoning)<br><b>Score:</b> 472 to 528</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" id="p2" aria-labelledby="h2" hidden>
+    <h1 id="h2" tabindex="-1">When can you study?</h1>
+    <p class="sub">Block off the times you're free each week. Drag across the chart, or tap squares.</p>
+
+    <div class="block">
+      <h2 id="goallabel">Weekly study goal</h2>
+      <p class="h2sub">How many hours a week do you want to study?</p>
+      <div class="stepper" role="group" aria-labelledby="goallabel">
+        <button type="button" id="gminus" aria-label="Fewer hours">&minus;</button>
+        <output id="gval" aria-live="polite">6 hrs<small>per week</small></output>
+        <button type="button" id="gplus" aria-label="More hours">+</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <h2>Your free times</h2>
+      <p class="h2sub">Days you block off become your study days. Click a block again to remove it.</p>
+      <div class="chips presets" aria-label="Quick fills">
+        <button type="button" class="chip sm" data-preset="sample">Try a sample week</button>
+        <button type="button" class="chip sm" data-preset="weeknights">+ Weeknights 6 to 9 PM</button>
+        <button type="button" class="chip sm" data-preset="weekends">+ Weekend mornings</button>
+        <button type="button" class="chip sm" data-preset="clear">Clear all</button>
+      </div>
+      <div class="calwrap" id="calwrap"><div class="cal" id="cal" role="group" aria-label="Weekly availability. Each square is half an hour. Use arrow keys to move and space to toggle."></div></div>
+    </div>
+    <div class="summary" id="wk" aria-live="polite">Block off some times to get started.</div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" id="p3" aria-labelledby="h3" hidden>
+    <h1 id="h3" tabindex="-1">Set your date and target score</h1>
+    <p class="sub">Your plan counts back from your exam date and aims at your score range.</p>
+
+    <div class="block">
+      <h2>Exam date</h2>
+      <div class="datefield" style="margin-top:10px">
+        <label for="date" class="sr">Exam date</label>
+        <input type="date" id="date" aria-describedby="datemsg">
+      </div>
+      <p class="h2sub" style="margin:16px 0 8px">Not sure yet? Try a quick pick:</p>
+      <div class="chips" id="quick">
+        <button type="button" class="chip" data-w="4">4 weeks</button>
+        <button type="button" class="chip" data-w="8">8 weeks</button>
+        <button type="button" class="chip" data-w="12">12 weeks</button>
+      </div>
+      <p class="msg" id="datemsg" aria-live="polite"></p>
+    </div>
+
+    <div class="block">
+      <h2 id="scorelabel">Target score range</h2>
+      <p class="h2sub" id="scorehint">Set the lowest score you'd be happy with and your dream score.</p>
+      <div class="scorerow" role="group" aria-labelledby="scorelabel">
+        <div><label for="slo" class="small">Lowest I'd accept</label><input type="number" id="slo" inputmode="numeric" placeholder="e.g. 28"></div>
+        <span class="to" aria-hidden="true">to</span>
+        <div><label for="shi" class="small">Dream score</label><input type="number" id="shi" inputmode="numeric" placeholder="e.g. 32"></div>
+      </div>
+      <p class="msg" id="scoremsg" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="panel" id="p4" aria-labelledby="h4" hidden>
+    <h1 id="h4" tabindex="-1">Where are you starting from?</h1>
+    <p class="sub" id="dx-lead">A short diagnostic shows which sections need the most time.</p>
+    <fieldset style="border:0;padding:0;margin:0;min-width:0">
+      <legend class="sr">Diagnostic choice</legend>
+      <div class="stack">
+        <div class="opt c-act">
+          <input type="radio" name="diag" id="dx-yes" value="sample" data-face="dw-confident" data-say="Smart! I'll tailor your plan to the results.">
+          <label class="card" for="dx-yes">
+            <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
+            <span><span class="cn" id="dx-title">Free diagnostic <span class="tag">Free</span></span>
+              <span class="full" style="display:block" id="dx-sub">A short set of questions from each section</span>
+              <span class="facts" style="display:block" id="dx-facts">We use your results to give more time to your weaker sections. (Mockup: sample results are used.)</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+        <div class="opt c-act" id="dx-nosci-opt" hidden>
+          <input type="radio" name="diag" id="dx-nosci" value="nosci" data-face="dw-confident" data-say="Got it! I'll build your plan around English, Math and Reading.">
+          <label class="card" for="dx-nosci">
+            <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
+            <span><span class="cn">Free ACT diagnostic, without Science <span class="tag">Free</span></span>
+              <span class="full" style="display:block">131 questions, about 2 hrs 5 min. Take it all at once or one section at a time.</span>
+              <span class="facts" style="display:block">English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min). Your plan will not include Science.</span></span>
+          </label>
+          <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="panel" id="p5" aria-labelledby="h5" hidden>
+    <h1 id="h5" tabindex="-1">Set your weekly timed practice test</h1>
+    <p class="sub">Once a week, take a practice test against the clock so test day feels familiar.</p>
+    <div class="block">
+      <h2 id="tdlabel">Practice test day</h2>
+      <p class="h2sub">Pick one of your study days.</p>
+      <div class="chips" id="testchips" role="group" aria-labelledby="tdlabel"></div>
+    </div>
+    <div class="info">The timer starts when you begin, and you'll see your score right after. Your scores help update your plan.</div>
+  </section>
+</main>
+
+<div class="foot"><div class="in">
+  <span class="hint" id="hint">Pick an exam to continue.</span>
+  <button class="btn" id="go" type="button" disabled>Continue</button>
+</div></div>
+</div>
+
+<div class="view" id="v-calc" hidden>
+  <div class="calc" role="status" aria-live="polite">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg>
+    <h1>Building your plan</h1>
+    <p id="calcmsg">Counting the weeks to your exam...</p>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<div class="view" id="v-plan" hidden>
+  <div class="planwrap">
+    <div class="planhead">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Dewey celebrating"><use href="#dw-confident" width="100" height="100"/></svg>
+      <div class="bubble" id="planbubble">Your plan is ready!</div>
+    </div>
+    <h1 id="plantitle" tabindex="-1">Your plan is ready!</h1>
+    <p class="sub" id="plansub"></p>
+    <div class="tiles" id="tiles"></div>
+
+    <div class="block">
+      <h2>Where your time goes each week</h2>
+      <p class="h2sub" id="barsub"></p>
+      <div class="bars" id="bars"></div>
+      <p class="why" id="why"></p>
+    </div>
+
+    <div class="block">
+      <h2>Your first week</h2>
+      <p class="h2sub">Sections rotate so you never spend too long on one topic.</p>
+      <div class="week" id="week"></div>
+    </div>
+
+    <div class="actions">
+      <a class="btn link" href="{% url "studypath:dashboard" %}" id="todash">Go to my dashboard</a>
+      <button class="btn-alt2" id="redo" type="button">Change my answers</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SAVE_URL = '{% url "studypath:onboarding" %}', CSRF = '{{ csrf_token }}';
+  var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var DAYFULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  var COLORS = ['var(--green)', 'var(--blue)', 'var(--orange)', 'var(--purple)'];
+  var NROWS = 32; /* 6:00 AM to 10:00 PM in half hours */
+  /* [section, weight, sample diagnostic % correct] */
+  var EX = {
+    ACT: [['English', 25, 72, 36, 50], ['Math', 25, 51, 23, 45], ['Reading', 25, 78, 28, 36], ['Science', 25, 63, 25, 40]],
+    SAT: [['Reading & Writing', 50, 74], ['Math', 50, 58]],
+    LSAT: [['Logical Reasoning', 67, 56], ['Reading Comprehension', 33, 68]],
+    MCAT: [['Chem/Phys', 25, 60], ['CARS', 25, 52], ['Bio/Biochem', 25, 72], ['Psych/Soc', 25, 80]]
+  };
+  var SUB = { ACT: { Math: [['Geometry', '4 of 9'], ['Coordinate geometry', '2 of 5'], ['Trigonometry', '1 of 3']] } };
+  var RANGE = { ACT: [1, 36, 1, '28', '32'], SAT: [400, 1600, 10, '1300', '1450'], LSAT: [120, 180, 1, '160', '168'], MCAT: [472, 528, 1, '510', '518'] };
+  var S = { step: 1, exam: null, slots: {}, goal: 6, date: null, lo: null, hi: null, diag: null, testDay: null };
+  var SAY = {
+    1: ['dw-happy', "Welcome, Tester! Let's set up your plan."],
+    2: ['dw-focused', 'Drag across the chart to block off study time!'],
+    3: ['dw-happy', "When's the big day, and what score do you want?"],
+    4: ['dw-focused', 'A quick diagnostic helps me tailor your plan.'],
+    5: ['dw-confident', 'Timed practice makes test day feel familiar.']
+  };
+  var HINT = { 1: 'Pick an exam to continue.', 2: 'Block off at least as many hours as your goal.', 3: 'Add your exam date and score range.', 4: 'Choose an option to continue.', 5: 'Pick your practice test day.' };
+  var face = $('face'), bubble = $('bubble'), ask = $('ask'), go = $('go'), toast = $('toast'), tm;
+
+  function say(f, t, hop) {
+    face.setAttribute('href', '#' + f); bubble.textContent = t;
+    if (hop) { ask.classList.remove('hop'); void ask.offsetWidth; ask.classList.add('hop'); }
+  }
+  function flash(t) { toast.textContent = t; toast.classList.add('show'); clearTimeout(tm); tm = setTimeout(function () { toast.classList.remove('show'); }, 2600); }
+  function fmtH(h) { return parseFloat(h.toFixed(2)) + (h === 1 ? ' hr' : ' hrs'); }
+  function fmtLen(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60; return (hh ? hh + 'h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + 'm' : ''); }
+  function fmtTime(r) { var m = 360 + r * 30, h = Math.floor(m / 60), mm = m % 60, ap = h >= 12 ? 'PM' : 'AM', h12 = h % 12 === 0 ? 12 : h % 12; return h12 + ':' + (mm ? '30' : '00') + ' ' + ap; }
+  function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function iso(d) { var m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd; }
+  function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function longDate(d) { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); }
+  function weeksTo(d) { return Math.ceil((d - today()) / 86400000 / 7); }
+
+  /* ---------- weekly calendar ---------- */
+  var cal = $('cal'), cells = {};
+  function key(d, r) { return d + '-' + r; }
+  (function buildCal() {
+    var corner = document.createElement('div'); corner.className = 'hd'; corner.style.gridRow = 1; corner.style.gridColumn = 1; cal.appendChild(corner);
+    DAYS.forEach(function (n, d) { var h = document.createElement('div'); h.className = 'hd'; h.textContent = n; h.style.gridRow = 1; h.style.gridColumn = d + 2; cal.appendChild(h); });
+    for (var r = 0; r < NROWS; r++) {
+      if (r % 2 === 0) { var t = document.createElement('div'); t.className = 'tl'; t.textContent = fmtTime(r).replace(':00 ', ' '); t.style.gridRow = (r + 2) + ' / span 2'; t.style.gridColumn = 1; cal.appendChild(t); }
+      for (var d = 0; d < 7; d++) {
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'cell' + (r % 2 === 0 ? ' h' : '');
+        c.dataset.d = d; c.dataset.r = r; c.tabIndex = (d === 0 && r === 24) ? 0 : -1;
+        c.setAttribute('aria-pressed', 'false'); c.setAttribute('aria-label', DAYFULL[d] + ' ' + fmtTime(r));
+        c.style.gridRow = r + 2; c.style.gridColumn = d + 2; cal.appendChild(c); cells[key(d, r)] = c;
+      }
+    }
+  })();
+  function setCell(c, on) {
+    var k = key(c.dataset.d, c.dataset.r);
+    if (on) S.slots[k] = 1; else delete S.slots[k];
+    c.classList.toggle('on', !!on); c.setAttribute('aria-pressed', String(!!on));
+  }
+  function isOn(c) { return !!S.slots[key(c.dataset.d, c.dataset.r)]; }
+  function avail() { return Object.keys(S.slots).length * 0.5; }
+  function activeDays() { var seen = {}; Object.keys(S.slots).forEach(function (k) { seen[+k.split('-')[0]] = 1; }); return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }); }
+  function dayAvail(d) { var n = 0; for (var r = 0; r < NROWS; r++) if (S.slots[key(d, r)]) n++; return n * 0.5; }
+  function firstRow(d) { for (var r = 0; r < NROWS; r++) if (S.slots[key(d, r)]) return r; return 0; }
+  function refreshCal() {
+    for (var d = 0; d < 7; d++) {
+      for (var r = 0; r < NROWS; r++) {
+        var c = cells[key(d, r)], on = !!S.slots[key(d, r)], above = r > 0 && !!S.slots[key(d, r - 1)], below = r < NROWS - 1 && !!S.slots[key(d, r + 1)];
+        c.classList.toggle('start', on && !above); c.classList.toggle('end', on && !below);
+        if (on && !above) { var len = 0; while (r + len < NROWS && S.slots[key(d, r + len)]) len++; c.textContent = len >= 2 ? fmtLen(len * 0.5) : ''; } else c.textContent = '';
+      }
+    }
+    summary(); validate();
+  }
+  function summary() {
+    var a = avail(), g = S.goal, n = activeDays().length;
+    $('gval').firstChild.nodeValue = fmtH(g);
+    $('gminus').disabled = g <= 1; $('gplus').disabled = g >= 40;
+    var el = $('wk'); el.className = 'summary';
+    if (!a) { el.textContent = 'Block off some times to get started.'; return; }
+    if (a < g) { el.className = 'summary warn'; el.textContent = "You've blocked " + fmtH(a) + ' but your goal is ' + fmtH(g) + '. Block off ' + fmtH(g - a) + ' more, or lower your goal.'; }
+    else el.textContent = fmtH(a) + ' free across ' + n + (n === 1 ? ' day' : ' days') + '. Your plan will use ' + fmtH(g) + ' a week.';
+  }
+  function reactCal() {
+    var a = avail(), g = S.goal, n = activeDays().length;
+    if (!a) say('dw-focused', 'Drag across the chart to block off study time!');
+    else if (a < g) say('dw-okay', 'A little more room and you hit your goal!');
+    else say('dw-confident', 'Nice! ' + n + (n === 1 ? ' study day' : ' study days') + ' a week.');
+    if (S.testDay !== null && activeDays().indexOf(S.testDay) < 0) S.testDay = null;
+  }
+  /* mouse / pen: drag to paint. touch and keyboard: tap to toggle */
+  var painting = false, mode = true, skipClick = false;
+  cal.addEventListener('pointerdown', function (e) {
+    var c = e.target.closest && e.target.closest('.cell'); if (!c || e.pointerType === 'touch') return;
+    e.preventDefault(); painting = true; skipClick = true; mode = !isOn(c); setCell(c, mode); c.focus({ preventScroll: true }); refreshCal();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!painting) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.cell');
+    if (c && isOn(c) !== mode) { setCell(c, mode); refreshCal(); }
+  });
+  document.addEventListener('pointerup', function () { if (painting) { painting = false; reactCal(); } });
+  cal.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('.cell'); if (!c) return;
+    if (skipClick) { skipClick = false; return; }
+    setCell(c, !isOn(c)); refreshCal(); reactCal();
+  });
+  cal.addEventListener('keydown', function (e) {
+    var c = e.target.closest && e.target.closest('.cell'); if (!c) return;
+    var d = +c.dataset.d, r = +c.dataset.r, nd = d, nr = r;
+    if (e.key === 'ArrowRight') nd = Math.min(6, d + 1); else if (e.key === 'ArrowLeft') nd = Math.max(0, d - 1);
+    else if (e.key === 'ArrowDown') nr = Math.min(NROWS - 1, r + 1); else if (e.key === 'ArrowUp') nr = Math.max(0, r - 1); else return;
+    e.preventDefault(); c.tabIndex = -1; var n = cells[key(nd, nr)]; n.tabIndex = 0; n.focus();
+  });
+  function fill(days, from, to) { days.forEach(function (d) { for (var r = from; r < to; r++) setCell(cells[key(d, r)], true); }); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
+    b.addEventListener('click', function () {
+      var p = b.dataset.preset;
+      if (p === 'clear') { Object.keys(S.slots).slice().forEach(function (k) { var a = k.split('-'); setCell(cells[k], false); }); S.testDay = null; }
+      if (p === 'weeknights') fill([0, 1, 2, 3, 4], 24, 30);
+      if (p === 'weekends') fill([5, 6], 6, 12);
+      if (p === 'sample') { Object.keys(S.slots).slice().forEach(function (k) { setCell(cells[k], false); }); fill([0, 2], 24, 28); fill([5], 6, 12); }
+      refreshCal(); reactCal();
+    });
+  });
+  $('gminus').addEventListener('click', function () { S.goal = Math.max(1, S.goal - 0.5); summary(); validate(); reactCal(); });
+  $('gplus').addEventListener('click', function () { S.goal = Math.min(40, S.goal + 0.5); summary(); validate(); reactCal(); });
+
+  /* ---------- exam / diagnostic ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=exam]'), function (r) {
+    r.addEventListener('change', function () { S.exam = r.value; say(r.dataset.face, r.dataset.say, true); validate(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=diag]'), function (r) {
+    r.addEventListener('change', function () { S.diag = r.value; say(r.dataset.face, r.dataset.say, true); validate(); });
+  });
+
+  /* ---------- date + score ---------- */
+  var dateIn = $('date'); dateIn.min = iso(new Date(today().getTime() + 7 * 86400000));
+  function dateChanged() {
+    var v = dateIn.value, m = $('datemsg'); m.className = 'msg'; dateIn.removeAttribute('aria-invalid');
+    if (!v) { S.date = null; m.textContent = ''; validate(); return; }
+    var d = parse(v), w = weeksTo(d);
+    if (d < new Date(today().getTime() + 7 * 86400000)) {
+      S.date = null; dateIn.setAttribute('aria-invalid', 'true'); m.className = 'msg bad'; m.textContent = 'Pick a date at least a week away.';
+      say('dw-stressed', "That's a bit too soon!", true); validate(); return;
+    }
+    S.date = d;
+    m.textContent = longDate(d) + ' is ' + w + (w === 1 ? ' week' : ' weeks') + ' away.' + (w < 3 ? ' Short runway, so we will pack your plan tightly.' : w > 12 ? ' Plenty of time to build habits.' : ' Good runway!');
+    say(w < 3 ? 'dw-focused' : 'dw-confident', w < 3 ? "Short runway! Let's focus." : w + ' weeks. We can do a lot with that!', true); validate();
+  }
+  dateIn.addEventListener('change', dateChanged);
+  Array.prototype.forEach.call($('quick').children, function (b) {
+    b.addEventListener('click', function () { dateIn.value = iso(new Date(today().getTime() + (+b.dataset.w) * 7 * 86400000)); dateChanged(); });
+  });
+  function scoreChanged(announce) {
+    var lo = $('slo'), hi = $('shi'), m = $('scoremsg'), rg = RANGE[S.exam || 'ACT'];
+    m.className = 'msg'; lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid'); S.lo = S.hi = null;
+    if (lo.value === '' || hi.value === '') { m.textContent = ''; validate(); return; }
+    var a = +lo.value, b = +hi.value, bad = null;
+    if (a < rg[0] || a > rg[1]) { bad = lo; m.textContent = S.exam + ' scores run from ' + rg[0] + ' to ' + rg[1] + '.'; }
+    else if (b < rg[0] || b > rg[1]) { bad = hi; m.textContent = S.exam + ' scores run from ' + rg[0] + ' to ' + rg[1] + '.'; }
+    else if (a > b) { bad = lo; m.textContent = 'Your lowest score should be at or below your dream score.'; }
+    if (bad) { bad.setAttribute('aria-invalid', 'true'); m.className = 'msg bad'; say('dw-stressed', "Hmm, check those scores.", true); validate(); return; }
+    S.lo = a; S.hi = b; m.textContent = 'Target: ' + a + ' to ' + b + '. We\'ll aim right at it.';
+    if (announce) say('dw-confident', a + ' to ' + b + '? Let\'s go get it!', true); validate();
+  }
+  $('slo').addEventListener('input', function () { scoreChanged(true); });
+  $('shi').addEventListener('input', function () { scoreChanged(true); });
+
+  /* ---------- test day ---------- */
+  var testChips = $('testchips');
+  DAYS.forEach(function (d, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = d; b.dataset.i = i;
+    b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', DAYFULL[i]);
+    b.addEventListener('click', function () {
+      if (activeDays().indexOf(i) < 0) return;
+      S.testDay = i; paintTest(); say('dw-confident', DAYFULL[i] + ' it is! Timed and ready.', true); validate();
+    });
+    testChips.appendChild(b);
+  });
+  function paintTest() {
+    var ad = activeDays();
+    Array.prototype.forEach.call(testChips.children, function (b) { var i = +b.dataset.i; b.disabled = ad.indexOf(i) < 0; b.setAttribute('aria-pressed', String(S.testDay === i)); });
+  }
+
+  /* ---------- nav ---------- */
+  function valid() {
+    if (S.step === 1) return !!S.exam;
+    if (S.step === 2) return avail() > 0 && avail() >= S.goal;
+    if (S.step === 3) return !!S.date && S.lo !== null;
+    if (S.step === 4) return !!S.diag;
+    if (S.step === 5) return S.testDay !== null;
+  }
+  function validate() { go.disabled = !valid(); $('hint').textContent = valid() ? (S.step === 5 ? 'Ready to build your plan.' : 'Looks good.') : HINT[S.step]; }
+  function show(n) {
+    S.step = n;
+    for (var i = 1; i <= 5; i++) $('p' + i).hidden = (i !== n);
+    $('progfill').style.width = (n / 5 * 100) + '%'; $('prog').setAttribute('aria-valuenow', n);
+    $('steplabel').textContent = 'Step ' + n + ' of 5';
+    go.textContent = n === 5 ? 'Build my plan' : 'Continue';
+    if (n === 3) {
+      var rg = RANGE[S.exam]; $('slo').min = $('shi').min = rg[0]; $('slo').max = $('shi').max = rg[1]; $('slo').step = $('shi').step = rg[2];
+      $('slo').placeholder = 'e.g. ' + rg[3]; $('shi').placeholder = 'e.g. ' + rg[4];
+      $('scorehint').textContent = S.exam + ' scores run from ' + rg[0] + ' to ' + rg[1] + '. Set the lowest score you\'d be happy with and your dream score.';
+      scoreChanged(false);
+    }
+    if (n === 2) $('calwrap').scrollTop = 96;
+    if (n === 4) {
+      var act = S.exam === 'ACT';
+      $('dx-title').innerHTML = (act ? 'Free ACT diagnostic, with Science' : 'Free ' + S.exam + ' diagnostic') + ' <span class="tag">Free</span>';
+      $('dx-sub').textContent = act ? '171 questions, about 2 hrs 45 min. Take it all at once or one section at a time.' : 'A short set of questions from each section';
+      $('dx-facts').textContent = (act ? 'English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min), Science 40 (40 min). ' : '') + 'We use your results to give more time to weaker sections. (Mockup: sample results are used.)';
+      $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. The diagnostic shows which sections need the most time.' : 'A short diagnostic shows which sections need the most time.';
+      $('dx-nosci-opt').hidden = !act;
+      if (!act && S.diag === 'nosci') { S.diag = null; $('dx-nosci').checked = false; }
+    }
+    if (n === 5) paintTest();
+    var sv = SAY[n]; say(sv[0], sv[1]);
+    $('h' + n).focus({ preventScroll: true }); window.scrollTo(0, 0); validate();
+  }
+  $('back').addEventListener('click', function (e) { if (S.step > 1) { e.preventDefault(); show(S.step - 1); } });
+  go.addEventListener('click', function () { if (!valid()) return; if (S.step < 5) show(S.step + 1); else build(); });
+
+  /* ---------- build + plan ---------- */
+  function swap(id) { ['v-setup', 'v-calc', 'v-plan'].forEach(function (v) { $(v).hidden = (v !== id); }); window.scrollTo(0, 0); }
+  /* Save the answers as the student's study profile, then show the preview. */
+  function profileData() {
+    var availability = {};
+    for (var d = 0; d < 7; d++) { var m = dayAvail(d) * 60; if (m) availability[d] = m; }
+    return { exam: S.exam, weekly_hours: S.goal, availability: availability, exam_date: iso(S.date),
+             target_score: S.hi, practice_test_weekday: S.testDay };
+  }
+  function build() {
+    go.disabled = true;
+    fetch(SAVE_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+      body: JSON.stringify(profileData())
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { userMsg: j.error }; });
+    }).then(showBuild).catch(function (e) {
+      validate();
+      flash((e && e.userMsg) || "Couldn't save your answers. Please try again.");
+      say('dw-stressed', 'Hmm, that didn\'t save.', true);
+    });
+  }
+  function showBuild() {
+    swap('v-calc');
+    var msgs = ['Counting the weeks to your exam...', 'Fitting sessions into your free times...', 'Weighing each section...', 'Rotating your sessions...'], k = 0, el = $('calcmsg');
+    el.textContent = msgs[0];
+    var iv = setInterval(function () { k++; if (k < msgs.length) el.textContent = msgs[k]; }, 600);
+    setTimeout(function () { clearInterval(iv); renderPlan(); swap('v-plan'); $('plantitle').focus({ preventScroll: true }); animateBars(); }, 2500);
+  }
+  function renderPlan() {
+    var noSci = S.diag === 'nosci', secs = EX[S.exam].filter(function (s) { return !(noSci && s[0] === 'Science'); }), diag = S.diag === 'sample' || noSci, total = S.goal, weeks = weeksTo(S.date), days = activeDays();
+    var raw = secs.map(function (s) { return s[1] * (diag ? (100 - s[2]) : 100); });
+    var sum = raw.reduce(function (a, b) { return a + b; }, 0);
+    var share = raw.map(function (r) { return r / sum; });
+    var qs = share.map(function (s) { return s * total * 4; }), fl = qs.map(Math.floor), left = Math.round(total * 4) - fl.reduce(function (x, y) { return x + y; }, 0);
+    qs.map(function (q, i) { return [q - fl[i], i]; }).sort(function (x, y) { return y[0] - x[0]; }).slice(0, Math.max(0, left)).forEach(function (p) { fl[p[1]]++; });
+    var hrs = fl.map(function (q) { return q / 4; });
+    var top = share.indexOf(Math.max.apply(null, share));
+    var scale = total / avail();
+    var dayHrs = {}; days.forEach(function (d) { dayHrs[d] = Math.max(0.5, Math.round(dayAvail(d) * scale * 4) / 4); });
+
+    $('plantitle').textContent = 'Your ' + S.exam + ' plan is ready!';
+    $('planbubble').textContent = "You've got " + weeks + (weeks === 1 ? ' week' : ' weeks') + '. Let\'s go!';
+    $('plansub').textContent = 'Built from your free times and goals. It adjusts as you log your sessions.' + (noSci ? ' Science is not included.' : '');
+    $('tiles').innerHTML = '';
+    [['Exam date', longDate(S.date).replace(/, \d{4}$/, ''), weeks + (weeks === 1 ? ' week to go' : ' weeks to go')],
+     ['Study time', fmtH(total) + ' / week', days.length + (days.length === 1 ? ' study day' : ' study days')],
+     ['Target score', S.lo + ' to ' + S.hi, S.exam + ' score range'],
+     ['Timed test', DAYFULL[S.testDay], 'Every week']].forEach(function (t) {
+      var d = document.createElement('div'); d.className = 'tile';
+      d.innerHTML = '<div class="k"></div><div class="v"></div><div class="s"></div>';
+      d.children[0].textContent = t[0]; d.children[1].textContent = t[1]; d.children[2].textContent = t[2]; $('tiles').appendChild(d);
+    });
+    $('barsub').textContent = diag ? 'Based on your latest diagnostic, weaker sections get more time. Weekly hours by section:' : 'No diagnostic yet, so time is split by section weight:';
+    $('bars').innerHTML = '';
+    var maxh = Math.max.apply(null, hrs);
+    secs.forEach(function (s, i) {
+      var b = document.createElement('div'); b.className = 'bar'; b.style.setProperty('--bc', COLORS[i % 4]);
+      var t = document.createElement('div'); t.className = 'top2';
+      var l = document.createElement('span'); l.textContent = s[0];
+      if (diag && i === top) { var f = document.createElement('span'); f.className = 'flag'; f.textContent = 'Biggest focus'; l.appendChild(f); }
+      var r = document.createElement('span'); r.textContent = fmtH(hrs[i]) + ' / week' + (diag ? '  (' + (s[3] ? s[3] + ' of ' + s[4] + ' correct' : s[2] + '% correct') + ')' : '');
+      t.appendChild(l); t.appendChild(r);
+      var tr = document.createElement('div'); tr.className = 'track'; var fill = document.createElement('i'); fill.dataset.w = Math.round(hrs[i] / maxh * 100); tr.appendChild(fill);
+      b.appendChild(t); b.appendChild(tr); $('bars').appendChild(b);
+    });
+    $('why').textContent = diag
+      ? 'Why: ' + secs[top][0] + ' had your lowest sample score (' + secs[top][2] + '% correct), so it gets the largest share. When you log sessions or take new practice tests, the plan shifts time toward whichever section is falling behind.'
+      : 'Why: each section gets time in proportion to its weight on the exam. When you log sessions or take practice tests, the plan shifts time toward whichever section is falling behind.';
+
+    var subs = diag && SUB[S.exam] && SUB[S.exam][secs[top][0]];
+    if (subs) $('why').textContent += ' Inside ' + secs[top][0] + ', start with these question types (sample): ' + subs.map(function (x) { return x[0] + ' (' + x[1] + ' correct)'; }).join(', ') + '.';
+    var subN = 0;
+    var assigned = secs.map(function () { return 0; }), prev = -1, k = 0;
+    $('week').innerHTML = '';
+    days.forEach(function (di) {
+      var row = document.createElement('div'), label, test = di === S.testDay;
+      if (test) label = 'Timed practice test';
+      else {
+        k++;
+        var order = secs.map(function (s, i) { return i; }).sort(function (a, b) { return (share[b] * k - assigned[b]) - (share[a] * k - assigned[a]); });
+        var pick = order[0] === prev && order.length > 1 ? order[1] : order[0];
+        assigned[pick]++; prev = pick; label = secs[pick][0];
+        if (subs && pick === top) { label += ': ' + subs[subN % subs.length][0]; subN++; }
+      }
+      row.className = 'day' + (test ? ' test' : '');
+      row.innerHTML = '<b></b><span></span><span class="len"></span>';
+      row.children[0].textContent = DAYS[di]; row.children[1].textContent = label;
+      row.children[2].textContent = fmtTime(firstRow(di)) + ', ' + fmtLen(dayHrs[di]) + (test ? ', timed' : '');
+      $('week').appendChild(row);
+    });
+  }
+  function animateBars() { setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.track i'), function (f) { f.style.width = f.dataset.w + '%'; }); }, 80); }
+  $('redo').addEventListener('click', function () { swap('v-setup'); show(1); });
+
+  summary(); validate();
+})();
+</script>
+</body>
+</html>

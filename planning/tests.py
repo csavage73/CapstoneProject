@@ -1,3 +1,217 @@
-from django.test import TestCase
+import io
+from collections import Counter, defaultdict
+from datetime import date, timedelta
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from catalog.models import Exam
+from progress.models import PracticeScore
+
+from . import weekly_plan as wp
+from .models import StudyPlan, StudyProfile
+
+User = get_user_model()
+MONDAY = date(2026, 11, 2)
+
+
+def act(english=(6, 8), math=(2, 8), reading=(7, 8), science=(5, 8), math_topics=()):
+    return [
+        wp.SectionInput("English", 25, *english),
+        wp.SectionInput("Math", 25, *math, topics=math_topics),
+        wp.SectionInput("Reading", 25, *reading),
+        wp.SectionInput("Science", 25, *science),
+    ]
+
+
+class RuleTests(SimpleTestCase):
+    def test_weaker_sections_get_bigger_shares(self):
+        shares = wp.section_shares(act())
+        self.assertAlmostEqual(sum(shares.values()), 1)
+        self.assertEqual(max(shares, key=shares.get), "Math")       # 2 of 8
+        self.assertEqual(min(shares, key=shares.get), "Reading")    # 7 of 8
+        self.assertGreater(shares["Science"], shares["English"])
+
+    def test_every_section_keeps_a_minimum(self):
+        shares = wp.section_shares(act(english=(8, 8), reading=(8, 8), science=(8, 8), math=(0, 8)))
+        self.assertTrue(all(s >= wp.MIN_SHARE for s in shares.values()))
+
+    def test_no_scores_splits_by_exam_weight(self):
+        shares = wp.section_shares([wp.SectionInput("A", 60), wp.SectionInput("B", 20)])
+        self.assertGreater(shares["A"], shares["B"])
+
+    def test_apportion_adds_up_exactly(self):
+        for count in range(0, 25):
+            parts = wp.apportion({"a": 0.5, "b": 0.3, "c": 0.2}, count, minimum=1)
+            self.assertEqual(sum(parts.values()), count)
+        self.assertEqual(wp.apportion({"a": 0.9, "b": 0.1}, 10, minimum=1)["b"], 1)
+
+    def test_weak_topics_get_more_blocks(self):
+        section = wp.SectionInput("Math", 25, 3, 8, topics=(
+            wp.TopicInput("Algebra", 2, 2), wp.TopicInput("Geometry", 0, 3), wp.TopicInput("Stats", 1, 3)))
+        counts = Counter(wp.topic_sequence(section, 6))
+        self.assertEqual(sum(counts.values()), 6)
+        self.assertGreater(counts["Geometry"], counts["Algebra"])
+        self.assertEqual(wp.topic_sequence(section, 6)[0], "Geometry")
+
+    def test_study_days_respect_availability_test_day_and_exam_date(self):
+        free = {0: 60, 2: 60, 4: 90, 5: 120}   # Mon, Wed, Fri, Sat
+        days = wp.study_days(MONDAY, free, practice_test_weekday=5)
+        self.assertEqual([d.weekday() for d, _ in days], [0, 2, 4])
+        days = wp.study_days(MONDAY, free, exam_date=MONDAY + timedelta(days=4))
+        self.assertEqual([d.weekday() for d, _ in days], [0, 2])
+        # The test day is used when it's the only free day.
+        self.assertEqual(len(wp.study_days(MONDAY, {5: 120}, practice_test_weekday=5)), 1)
+
+
+class PlanWeekTests(SimpleTestCase):
+    def plan(self, sections=None, weekly=360, free=None):
+        free = free or {0: 90, 1: 60, 2: 90, 3: 60, 4: 60, 5: 120}
+        return wp.plan_week(sections or act(), weekly, wp.study_days(MONDAY, free))
+
+    def test_uses_the_whole_weekly_goal(self):
+        sessions = self.plan()
+        self.assertEqual(sum(s.minutes for s in sessions), 360)
+
+    def test_weakest_section_gets_the_most_time(self):
+        minutes = Counter()
+        for s in self.plan():
+            minutes[s.section] += s.minutes
+        self.assertEqual(minutes.most_common(1)[0][0], "Math")
+        self.assertEqual(set(minutes), {"English", "Math", "Reading", "Science"})
+
+    def test_no_day_goes_over_its_free_time(self):
+        free = {0: 90, 1: 60, 2: 90, 3: 60, 4: 60, 5: 120}
+        used = defaultdict(int)
+        for s in self.plan(free=free):
+            used[s.day] += s.minutes
+        for day, minutes in used.items():
+            self.assertLessEqual(minutes, free[day.weekday()])
+
+    def test_less_free_time_than_the_goal_fills_what_there_is(self):
+        sessions = self.plan(weekly=600, free={0: 60, 2: 60})
+        self.assertEqual(sum(s.minutes for s in sessions), 120)
+
+    def test_sections_are_spread_over_the_week(self):
+        days_with_math = {s.day for s in self.plan() if s.section == "Math"}
+        self.assertGreaterEqual(len(days_with_math), 3)
+
+    def test_weakest_section_comes_first_each_day(self):
+        sessions = self.plan()
+        shares = wp.section_shares(act())
+        for day in {s.day for s in sessions}:
+            todays = sorted((s for s in sessions if s.day == day), key=lambda s: s.order)
+            self.assertEqual([s.order for s in todays], list(range(len(todays))))
+            self.assertEqual(todays, sorted(todays, key=lambda s: -shares[s.section]))
+
+    def test_sessions_name_the_weak_topics(self):
+        topics = (wp.TopicInput("Algebra", 2, 2), wp.TopicInput("Geometry", 0, 1))
+        math = [s for s in self.plan(sections=act(math_topics=topics)) if s.section == "Math"]
+        minutes = Counter()
+        for s in math:
+            minutes[s.topic] += s.minutes
+        self.assertGreater(minutes["Geometry"], minutes["Algebra"])
+
+    def test_no_free_days_means_no_sessions(self):
+        self.assertEqual(wp.plan_week(act(), 360, []), [])
+
+
+class BuildWeekPlanTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.exam = Exam.objects.get(code="ACT")
+        cls.user = User.objects.create_user(email="plan@example.com", password="studypath123")
+
+    def make_profile(self, **extra):
+        values = dict(
+            user=self.user, exam=self.exam, target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={"0": 90, "1": 60, "2": 90, "3": 60, "4": 60, "5": 120},
+            practice_test_weekday=None,
+        )
+        values.update(extra)
+        return StudyProfile.objects.create(**values)
+
+    def score(self, section_name, correct, total):
+        section = self.exam.sections.get(name=section_name)
+        PracticeScore.objects.create(user=self.user, exam_section=section, score=correct, max_score=total,
+                                     test_attempt=self.attempt)
+
+    def test_no_profile_no_plan(self):
+        self.assertIsNone(wp.build_week_plan(self.user))
+
+    def test_saves_a_week_from_the_latest_scores(self):
+        from assessments.models import TestAttempt
+        self.make_profile()
+        self.attempt = TestAttempt.objects.create(user=self.user, exam=self.exam, attempt_type="diagnostic",
+                                                  question_count=32, time_limit_seconds=60)
+        for name, correct in [("English", 7), ("Math", 1), ("Reading", 6), ("Science", 5)]:
+            self.score(name, correct, 8)
+        plan = wp.build_week_plan(self.user, start=MONDAY)
+        self.assertEqual((plan.start_date, plan.end_date), (MONDAY, MONDAY + timedelta(days=6)))
+        tasks = list(plan.tasks.select_related("exam_section"))
+        self.assertEqual(sum(t.planned_duration_minutes for t in tasks), 360)
+        minutes = Counter()
+        for t in tasks:
+            minutes[t.exam_section.name] += t.planned_duration_minutes
+        self.assertEqual(minutes.most_common(1)[0][0], "Math")
+
+    def test_rebuilding_archives_the_old_plan(self):
+        self.make_profile()
+        first = wp.build_week_plan(self.user, start=MONDAY)
+        second = wp.build_week_plan(self.user, start=MONDAY + timedelta(days=7))
+        first.refresh_from_db()
+        self.assertEqual(first.status, StudyPlan.Status.ARCHIVED)
+        self.assertEqual(wp.active_plan(self.user), second)
+
+    def test_plan_stops_before_the_exam(self):
+        self.make_profile(exam_date=MONDAY + timedelta(days=3))
+        plan = wp.build_week_plan(self.user, start=MONDAY)
+        self.assertEqual(plan.end_date, MONDAY + timedelta(days=2))
+        self.assertTrue(all(t.scheduled_date < MONDAY + timedelta(days=3) for t in plan.tasks.all()))
+
+
+class OnboardingSaveTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="onboard@example.com", password="studypath123")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def answers(self, **extra):
+        data = {"exam": "ACT", "weekly_hours": 6, "availability": {"0": 120, "2": 120, "5": 180},
+                "exam_date": (timezone.localdate() + timedelta(days=56)).isoformat(),
+                "target_score": 30, "practice_test_weekday": 5}
+        data.update(extra)
+        return data
+
+    def post(self, data):
+        return self.client.post(reverse("studypath:onboarding"), data, content_type="application/json")
+
+    def test_saves_the_profile(self):
+        r = self.post(self.answers())
+        self.assertEqual(r.json(), {"saved": True, "plan_built": False})  # no baseline yet
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        self.assertEqual(profile.weekly_availability, {"0": 120, "2": 120, "5": 180})
+        self.assertEqual((profile.target_score, profile.practice_test_weekday), (30, 5))
+
+    def test_saving_again_replaces_the_profile(self):
+        self.post(self.answers())
+        self.post(self.answers(weekly_hours=8))
+        self.assertEqual(StudyProfile.objects.filter(user=self.user, is_active=True).get().weekly_study_hours, 8)
+
+    def test_rejects_bad_answers(self):
+        for bad in [{"exam": "LSAT"}, {"target_score": 40}, {"exam_date": "2000-01-01"},
+                    {"weekly_hours": 0}, {"availability": {"9": 60}}, {"target_score": "abc"}]:
+            r = self.post(self.answers(**bad))
+            self.assertEqual(r.status_code, 400, bad)
+        self.assertFalse(StudyProfile.objects.filter(user=self.user).exists())
+
+    def test_new_student_goes_to_onboarding_first(self):
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:onboarding"))

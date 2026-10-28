@@ -3,6 +3,7 @@ StudyPath — study planning models (UC-10 through UC-23).
 """
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
@@ -20,6 +21,12 @@ class StudyProfile(TimeStamped):
     target_score = models.DecimalField(max_digits=6, decimal_places=2)
     exam_date = models.DateField()
     weekly_study_hours = models.DecimalField(max_digits=5, decimal_places=2)
+    # ADDED — free study minutes per weekday from onboarding, keyed "0" (Monday) to "6" (Sunday).
+    # Days left out are not study days.
+    weekly_availability = models.JSONField(default=dict, blank=True)
+    practice_test_weekday = models.PositiveSmallIntegerField(  # ADDED — 0 = Monday; weekly timed test
+        null=True, blank=True, validators=[MaxValueValidator(6)],
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:

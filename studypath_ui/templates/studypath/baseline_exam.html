@@ -1,0 +1,49 @@
+{% extends "studypath/base.html" %}
+{% load static %}
+{% block title %}Baseline exam{% endblock %}
+{% block body %}
+<main class="lesson" aria-label="Baseline exam">
+  <div class="l-top">
+    <a class="l-x" href="{% url 'studypath:baseline' %}" aria-label="Leave the exam. The timer keeps running.">&times;</a>
+    <div class="l-prog" aria-hidden="true"><i id="bx-prog"></i></div>
+    <span class="l-count" id="bx-count"></span>
+    <span class="l-time" id="bx-timer" role="timer" aria-label="Time left"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span id="bx-time"></span></span>
+    <button type="button" class="l-pausebtn" id="bx-end">Finish</button>
+  </div>
+
+  <div class="l-main" id="bx-main">
+    <div class="l-wrap">
+      <p class="l-head" id="bx-head"></p>
+      <span class="qtype" id="bx-type"></span>
+      <p class="qtext bx-q" id="bx-text" tabindex="-1"></p>
+      <div class="choices" id="bx-choices" role="radiogroup" aria-labelledby="bx-text"></div>
+      <p class="bx-save" id="bx-save" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="l-foot">
+    <div class="in">
+      <button type="button" class="l-btn2 bx-back" id="bx-back">Back</button>
+      <button type="button" class="l-btn" id="bx-next">Next</button>
+    </div>
+  </div>
+
+  <div class="l-pause" id="bx-confirm" role="dialog" aria-modal="true" aria-labelledby="bx-confirm-h" hidden>
+    <div class="pbox">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>
+      <h2 id="bx-confirm-h">Finish the exam?</h2>
+      <p id="bx-confirm-msg"></p>
+      <button type="button" class="l-btn" id="bx-finish">Finish and see my score</button>
+      <button type="button" class="l-btn2" id="bx-keep">Keep working</button>
+    </div>
+  </div>
+</main>
+
+<form id="bx-form" method="post" action="{% url 'studypath:baseline_finish' attempt.id %}" hidden>
+  {% csrf_token %}
+  <input type="hidden" name="answers" id="bx-answers">
+</form>
+{{ data|json_script:"baseline-data" }}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'studypath/js/baseline.js' %}"></script>{% endblock %}

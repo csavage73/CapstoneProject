@@ -52,9 +52,11 @@ INSTALLED_APPS = [
     "assessments",
     "notifications",
     "support",
+    "studypath_ui",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
+LOGIN_URL = "login"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

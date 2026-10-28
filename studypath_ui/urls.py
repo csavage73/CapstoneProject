@@ -7,13 +7,20 @@ app_name = "studypath"
 urlpatterns = [
     # ---- pages ----
     path("", views.dashboard, name="dashboard"),
-    # Not built yet: each shows a "coming soon" page. Replace the view when the page exists.
-    path("plan/", views.coming_soon, {"page_title": "Study plan"}, name="plan"),
-    path("practice/", views.coming_soon, {"page_title": "Practice"}, name="practice"),
-    path("history/", views.coming_soon, {"page_title": "History"}, name="history"),
-    path("log/", views.coming_soon, {"page_title": "Log your day"}, name="log"),
+    path("onboarding/", views.onboarding, name="onboarding"),
+    path("baseline/", views.baseline, name="baseline"),
+    path("baseline/<int:attempt_id>/", views.baseline_take, name="baseline_exam"),
+    path("baseline/<int:attempt_id>/answer/", views.baseline_answer, name="baseline_answer"),
+    path("baseline/<int:attempt_id>/finish/", views.baseline_finish, name="baseline_finish"),
+    path("baseline/<int:attempt_id>/results/", views.baseline_results, name="baseline_results"),
+    path("about/", views.about, name="about"),
+    path("plan/", views.plan, name="plan"),
+    path("practice/", views.practice, name="practice"),
+    path("history/", views.history, name="history"),
+    path("log/", views.log, name="log"),
+    path("profile/", views.profile, name="profile"),
+    # Not built yet: shows a "coming soon" page. Replace the view when the page exists.
     path("chat/", views.coming_soon, {"page_title": "Dewey"}, name="chat"),
-    path("profile/", views.coming_soon, {"page_title": "Profile"}, name="profile"),
 
     # ---- JSON API used by the dashboard (see DATA_CONTRACT.md) ----
     path("api/dashboard/", views.api_dashboard, name="api_dashboard"),

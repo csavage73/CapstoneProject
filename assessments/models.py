@@ -12,12 +12,20 @@ class TestAttempt(models.Model):
     class AttemptType(models.TextChoices):
         TIMED_TEST = "timed_test", "Timed test"      # UC-3
         SAMPLE_SET = "sample_set", "Sample questions"  # UC-36/37
+        DIAGNOSTIC = "diagnostic", "Baseline diagnostic"  # ADDED — new students' first exam
+
+    class Length(models.TextChoices):
+        STANDARD = "standard", "Standard length"
+        SHORT = "short", "Shortened"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="test_attempts"
     )
     exam = models.ForeignKey("catalog.Exam", on_delete=models.PROTECT, related_name="test_attempts")
     attempt_type = models.CharField(max_length=20, choices=AttemptType.choices)
+    length = models.CharField(                            # ADDED — the student's pick for a diagnostic
+        max_length=10, choices=Length.choices, blank=True,
+    )
     question_count = models.PositiveSmallIntegerField()   # ADDED — UC-3 step 4
     time_limit_seconds = models.PositiveIntegerField(     # ADDED — UC-3 timer; null = untimed
         null=True, blank=True,

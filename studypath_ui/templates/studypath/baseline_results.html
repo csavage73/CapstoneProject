@@ -1,0 +1,74 @@
+{% extends "studypath/base.html" %}
+{% block title %}Baseline results{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include "studypath/_nav.html" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+    </div>
+
+    <section class="banner">
+      <div>
+        <h1>Baseline complete!</h1>
+        <p>{{ attempt.get_length_display }} {{ attempt.exam.code }} baseline &middot; {{ results.correct }} of {{ results.total }} correct</p>
+      </div>
+      <a href="{% url 'studypath:dashboard' %}" class="btn-ghost">Go to my dashboard</a>
+    </section>
+
+    <section class="card bx-break">
+      <h2>By section</h2>
+      <ul>
+        {% for s in results.sections %}
+          <li>
+            <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.correct }} of {{ s.total }} correct &middot; about {{ s.scaled }}</span></div>
+            <div class="bar{% if s.name != results.weakest.name %} blue{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
+            {% if s.topics %}
+              <p class="bx-topics">{% for t in s.topics %}<span>{{ t.name }} <b>{{ t.percent }}%</b></span>{% endfor %}</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if results.weakest %}
+        <p class="goal-note">{{ results.weakest.name }} is where you have the most room to grow, so that's where extra practice will help most.</p>
+      {% endif %}
+    </section>
+
+    <section class="card bx-break">
+      <h2>Your study plan for this week</h2>
+      {% if week %}
+        <p class="goal-note">Weaker sections and topics get more time. Each section is spread across the week.</p>
+        <ul class="bx-week">
+          {% for day in week %}
+            <li>
+              <b>{{ day.date|date:"l, M j" }}</b>
+              {% for t in day.tasks %}
+                <span>{{ t.exam_section.name }}{% if t.topic %}: {{ t.topic.name }}{% endif %} &middot; {{ t.planned_duration_minutes }} min</span>
+              {% endfor %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif plan %}
+        <p class="goal-note">No study days fall in the next week. Add some free times to get sessions.</p>
+      {% else %}
+        <p class="goal-note">Tell us when you can study and we'll build your week.</p>
+        <a class="btn-out bx-go" href="{% url 'studypath:onboarding' %}">Set up my plan</a>
+      {% endif %}
+    </section>
+
+    <p class="bx-note">These scores are estimates from {{ results.total }} questions, not an official {{ attempt.exam.code }} score. They get more accurate as you practice.</p>
+    <a class="l-btn bx-go" href="{% url 'studypath:dashboard' %}">Continue to my dashboard</a>
+  </main>
+
+  <aside class="widgets">
+    <section class="card">
+      <div class="score-top"><h2>Estimated score</h2><span class="score-num">{{ results.composite }}</span></div>
+      <p class="score-sub">On the {{ attempt.exam.code }}'s {{ results.low }} to {{ results.high }} scale</p>
+    </section>
+    <section class="card mascot">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-confident" width="100" height="100"/></svg>
+      <p class="bubble">Great work! Now I know where to start. Let's build your plan.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

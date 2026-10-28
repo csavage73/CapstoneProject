@@ -97,6 +97,10 @@ class PracticeScore(models.Model):
         "catalog.ExamSection", null=True, blank=True,  # null = whole-test score
         on_delete=models.PROTECT, related_name="practice_scores",
     )
+    topic = models.ForeignKey(  # ADDED — per-topic results; null = section or whole-test score
+        "catalog.Topic", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="practice_scores",
+    )
     source = models.CharField(  # ADDED
         max_length=20, choices=Source.choices, default=Source.SITE_TEST
     )
