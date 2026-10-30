@@ -725,10 +725,10 @@
       <div class="prof-hero">
         <button type="button" class="avbtn" id="av-btn" aria-label="Change your Dewey picture"><svg class="av" id="av-big" viewBox="0 0 100 100" aria-hidden="true"><use id="av-use" href="#dw-happy" width="100" height="100"/></svg><span class="edit">Change</span></button>
         <div class="who">
-          <div class="nm" id="hero-name">Tester</div>
-          <div class="em">tester@example.com</div>
+          <div class="nm" id="hero-name">{{ user.display_name|default:user.email }}</div>
+          <div class="em">{{ user.email }}</div>
         </div>
-        <span class="pill pro" id="hero-plan">Pro plan</span>
+        <span class="pill free" id="hero-plan">Checking plan…</span>
       </div>
     </section>
 
@@ -736,17 +736,27 @@
     <section class="card" aria-labelledby="acc-h">
       <h2 class="sh" id="acc-h">Account</h2>
       <p class="shsub">How you sign in, what Dewey calls you, and where you study.</p>
+      <form id="account-form" method="post" action="{% url 'edit_profile' %}">
+      {% csrf_token %}
       <div class="fgrid">
-        <div><label class="fl" for="name">Display name</label><input class="inp" id="name" type="text" value="Tester" maxlength="40" autocomplete="given-name" data-acc></div>
-        <div><label class="fl" for="email">Email</label><input class="inp" id="email" type="email" value="tester@example.com" readonly aria-describedby="email-h"><p class="msg" id="email-h">Your email is your login. Contact support to change it.</p></div>
+        <div><label class="fl" for="name">Display name</label><input class="inp" id="name" name="display_name" type="text" value="{{ user.display_name }}" maxlength="255" autocomplete="given-name" data-acc></div>
+        <div><label class="fl" for="email">Email</label><input class="inp" id="email" type="email" value="{{ user.email }}" readonly aria-describedby="email-h"><p class="msg" id="email-h">Your email is your login. Contact support to change it.</p></div>
         <div><label class="fl" for="yr">Year in school</label>
-          <select class="inp" id="yr" data-acc>
-            <option value="">Not set</option><option>9th grade</option><option>10th grade</option><option selected>11th grade</option><option>12th grade</option><option>College</option><option>Other</option>
+          <select class="inp" id="yr" name="year_in_school" data-acc>
+            <option value="">Not set</option>
+            <option{% if user.year_in_school == '9th grade' %} selected{% endif %}>9th grade</option>
+            <option{% if user.year_in_school == '10th grade' %} selected{% endif %}>10th grade</option>
+            <option{% if user.year_in_school == '11th grade' %} selected{% endif %}>11th grade</option>
+            <option{% if user.year_in_school == '12th grade' %} selected{% endif %}>12th grade</option>
+            <option{% if user.year_in_school == 'College' %} selected{% endif %}>College</option>
+            <option{% if user.year_in_school == 'Other' %} selected{% endif %}>Other</option>
           </select></div>
-        <div><label class="fl" for="school">School name <span style="color:var(--ink-soft);font-weight:700">(optional)</span></label><input class="inp" id="school" type="text" value="" maxlength="80" placeholder="e.g. Huntington High School" autocomplete="organization" data-acc></div>
+        <div><label class="fl" for="school">School name <span style="color:var(--ink-soft);font-weight:700">(optional)</span></label><input class="inp" id="school" name="school_name" type="text" value="{{ user.school_name }}" maxlength="80" placeholder="e.g. Huntington High School" autocomplete="organization" data-acc></div>
         <div class="full"><label class="fl" for="pw">Password</label><button type="button" class="btn-line" id="pw">Change password</button></div>
       </div>
-      <div class="actions"><button type="button" class="startbtn" id="acc-save" disabled>Save changes</button></div>
+      <p class="msg" id="acc-message" role="status"></p>
+      <div class="actions"><button type="submit" class="startbtn" id="acc-save" disabled>Save changes</button></div>
+      </form>
     </section>
 
     <!-- PLAN SETTINGS -->
@@ -775,18 +785,22 @@
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
     </section>
 
-    <!-- SUBSCRIPTION (everyone inside the app has Pro; unpaid students stop at the paywall) -->
+    <!-- SUBSCRIPTION -->
     <section class="card" aria-labelledby="sub-h">
       <h2 class="sh" id="sub-h">Subscription</h2>
       <div class="planbox">
-        <div><b>StudyPath Pro</b><p id="sub-desc">Renews on Nov 26, 2026. Full plan, daily sessions, drills, weekly timed tests, analytics and Dewey chat.</p></div>
-        <span class="pill pro" id="sub-pill">Active</span>
+        <div><b>StudyPath Pro</b><p id="sub-desc">Loading subscription details…</p></div>
+        <span class="pill free" id="sub-pill">Checking…</span>
       </div>
       <div class="actions">
+        <button type="button" class="startbtn" id="pro-upgrade" hidden>Upgrade to Pro</button>
         <button type="button" class="btn-line" id="pay-upd">Update payment method</button>
-        <button type="button" class="btn-line" id="sub-cancel">Cancel subscription</button>
+        <button type="button" class="btn-line" id="sub-cancel" disabled>Cancel subscription</button>
+        <button type="button" class="btn-line" id="billing-open">View billing history</button>
       </div>
-      <p class="shsub" style="margin-top:10px">Billing is a UI mockup for now. No payment is taken.</p>
+      <p class="msg" id="pay-status" role="status"></p>
+      <p class="msg" id="pro-message" role="status"></p>
+      <p class="shsub" style="margin-top:10px">Checkout and payment methods are handled securely by Stripe. Canceling stops renewal at the end of your current billing period.</p>
     </section>
 
     <!-- PREFERENCES -->
@@ -820,7 +834,7 @@
     <!-- SESSION + DANGER -->
     <section class="card" aria-labelledby="out-h">
       <h2 class="sh" id="out-h">Sign out</h2>
-      <div class="actions"><a class="btn-line" href="{% url "logout" %}">Log out</a></div>
+      <form class="actions" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn-line" type="submit">Log out</button></form>
     </section>
 
     <section class="card danger" aria-labelledby="del-h">
@@ -833,12 +847,28 @@
 
 </div>
 
+<dialog class="info-dlg" id="billing-dlg" aria-labelledby="billing-h">
+  <h2 id="billing-h">Billing history</h2>
+  <p class="msg" id="billing-message" role="status"></p>
+  <div id="billing-list"></div>
+  <div class="actions">
+    <button type="button" class="btn-line" id="billing-more" hidden>Load more</button>
+    <button type="button" class="btn-line" id="billing-close">Close</button>
+  </div>
+</dialog>
+
 <dialog class="info-dlg" id="del-dlg" aria-labelledby="dd-h">
+  <form method="post" action="{% url 'delete_account' %}">
+  {% csrf_token %}
   <h2 id="dd-h">Delete your account?</h2>
-  <p>This removes everything and cannot be undone. Type <b>DELETE</b> to confirm.</p>
+  <p>This removes everything and cannot be undone. Enter your current password and type <b>DELETE</b> to confirm.</p>
+  {% if delete_error %}<p class="msg" role="alert">{{ delete_error }}</p>{% endif %}
+  <label class="fl" for="del-password" style="margin-top:14px">Current password</label>
+  <input class="inp" id="del-password" name="password" type="password" autocomplete="current-password" required>
   <label class="fl" for="del-in" style="margin-top:14px">Confirmation</label>
-  <input class="inp" id="del-in" type="text" autocomplete="off" spellcheck="false">
-  <div class="actions"><button type="button" class="btn-line" id="del-cancel">Cancel</button><button type="button" class="btn-danger" id="del-go" disabled>Delete forever</button></div>
+  <input class="inp" id="del-in" name="confirmation" type="text" autocomplete="off" spellcheck="false" required>
+  <div class="actions"><button type="button" class="btn-line" id="del-cancel">Cancel</button><button type="submit" class="btn-danger" id="del-go" disabled>Delete forever</button></div>
+  </form>
 </dialog>
 
 <dialog class="info-dlg" id="av-dlg" aria-labelledby="av-h">
@@ -860,7 +890,8 @@
 
 <dialog class="info-dlg" id="cx-dlg" aria-labelledby="cx-h">
   <h2 id="cx-h">Cancel your subscription?</h2>
-  <p>You will lose access to StudyPath when your current period ends on Nov 26, 2026. Your results and history are saved if you subscribe again.</p>
+  <p id="cx-description"></p>
+  <p class="msg bad" id="cx-message" role="status"></p>
   <div class="actions"><button type="button" class="btn-line" id="cx-keep">Keep Pro</button><button type="button" class="btn-danger" id="cx-go">Cancel subscription</button></div>
 </dialog>
 
@@ -875,10 +906,38 @@
   function iso(d) { return d.toISOString().slice(0, 10); }
 
   /* Account */
-  var accSave = $('acc-save');
-  Array.prototype.forEach.call(document.querySelectorAll('[data-acc]'), function (el) { el.addEventListener('input', function () { accSave.disabled = !$('name').value.trim(); }); el.addEventListener('change', function () { accSave.disabled = !$('name').value.trim(); }); });
-  accSave.addEventListener('click', function () {
-    $('hero-name').textContent = $('name').value.trim(); accSave.disabled = true; toast('Account saved.');
+  var accSave = $('acc-save'), accForm = $('account-form'), accMessage = $('acc-message'), savingAccount = false;
+  var accFields = Array.prototype.slice.call(document.querySelectorAll('[data-acc]'));
+  function accountDirty() { if (!savingAccount) accSave.disabled = false; accMessage.textContent = ''; }
+  accFields.forEach(function (el) { el.addEventListener('input', accountDirty); el.addEventListener('change', accountDirty); });
+  accForm.addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    if (savingAccount) return;
+    var data = new FormData(accForm);
+    savingAccount = true; accSave.disabled = true;
+    accFields.forEach(function (el) { el.disabled = true; });
+    accMessage.textContent = ''; accMessage.className = 'msg';
+    var saved = false;
+    try {
+      var response = await fetch(accForm.action, { method: 'POST', body: data, credentials: 'same-origin' });
+      if (response.redirected) throw new Error('Please log in again before saving your profile.');
+      if (response.status === 403) throw new Error('Please refresh the page and try again.');
+      if (response.status !== 400 && !response.ok) throw new Error('Could not save your profile. Please try again.');
+      var result = await response.json();
+      if (!response.ok) {
+        var errors = Object.keys(result.errors).map(function (key) { return result.errors[key].join(' '); });
+        throw new Error(errors.join(' '));
+      }
+      $('name').value = result.display_name; $('yr').value = result.year_in_school; $('school').value = result.school_name;
+      $('hero-name').textContent = result.label;
+      saved = true; toast('Account saved.');
+    } catch (error) {
+      accMessage.className = 'msg bad';
+      accMessage.textContent = error.message || 'Could not save your profile. Please try again.';
+    } finally {
+      savingAccount = false; accSave.disabled = saved;
+      accFields.forEach(function (el) { el.disabled = false; });
+    }
   });
 
   /* Plan */
@@ -923,18 +982,166 @@
   });
 
   /* Subscription (mock) */
-  var cx = $('cx-dlg'), ending = false;
-  $('pay-upd').addEventListener('click', function () { toast('Mockup: payment form goes here.'); });
-  $('sub-cancel').addEventListener('click', function () {
-    if (ending) { ending = false; $('sub-pill').textContent = 'Active'; $('sub-pill').className = 'pill pro'; $('sub-desc').textContent = 'Renews on Nov 26, 2026. Full plan, daily sessions, drills, weekly timed tests, analytics and Dewey chat.'; $('sub-cancel').textContent = 'Cancel subscription'; toast('Subscription resumed.'); return; }
-    cx.showModal();
+  var billingDialog = $('billing-dlg'), billingMore = $('billing-more');
+  var billingCursor = null, billingLoading = false;
+  async function loadBilling() {
+    if (billingLoading) return;
+    billingLoading = true; billingMore.disabled = true;
+    $('billing-message').textContent = 'Loading billing history…';
+    try {
+      var url = '{% url "billing_history" %}';
+      if (billingCursor) url += '?starting_after=' + encodeURIComponent(billingCursor);
+      var response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+      if (response.redirected) throw new Error('Please log in to view your billing history.');
+      if (!response.ok) throw new Error('Could not load billing history. Please try again.');
+      var data = await response.json();
+      data.invoices.forEach(function (invoice) {
+        var row = document.createElement('p');
+        row.textContent = invoice.date + ' · ' + invoice.total + ' · ' + invoice.status.replace(/_/g, ' ') + ' — ' + invoice.number;
+        if (invoice.url) {
+          var link = document.createElement('a');
+          link.href = invoice.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          link.textContent = 'View invoice'; link.className = 'link';
+          row.appendChild(document.createElement('br')); row.appendChild(link);
+        }
+        $('billing-list').appendChild(row);
+      });
+      billingCursor = data.next_cursor;
+      billingMore.hidden = !billingCursor; billingMore.textContent = 'Load more';
+      $('billing-message').textContent = $('billing-list').children.length ? '' : (billingCursor ? 'No finalized invoices on this page. Load more to continue.' : 'No billing history yet.');
+    } catch (error) {
+      $('billing-message').textContent = error.message || 'Could not load billing history. Please try again.';
+      billingMore.hidden = false; billingMore.textContent = 'Retry';
+    } finally {
+      billingLoading = false; billingMore.disabled = false;
+    }
+  }
+  $('billing-open').addEventListener('click', function () {
+    billingDialog.showModal();
+    if (!billingLoading) { $('billing-list').replaceChildren(); billingCursor = null; billingMore.hidden = true; loadBilling(); }
   });
-  $('cx-keep').addEventListener('click', function () { cx.close(); });
-  $('cx-go').addEventListener('click', function () {
-    cx.close(); ending = true; $('sub-pill').textContent = 'Ends Nov 26'; $('sub-pill').className = 'pill free';
-    $('sub-desc').textContent = 'Your access ends on Nov 26, 2026. You will not be charged again.'; $('sub-cancel').textContent = 'Resume subscription'; toast('Subscription will end on Nov 26. (Mockup)');
+  $('billing-close').addEventListener('click', function () { billingDialog.close(); });
+  billingMore.addEventListener('click', loadBilling);
+
+  /* Payment method: card details are entered only on Stripe's hosted page. */
+  var payButton = $('pay-upd'), payStatus = $('pay-status'), paymentBusy = false;
+  async function paymentRequest(options) {
+    var response = await fetch('{% url "payment_method" %}', Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options));
+    if (response.redirected) throw new Error('Please log in to manage your payment method.');
+    if (!response.ok) throw new Error('Could not access payment methods. Please refresh or try again.');
+    return response.json();
+  }
+  paymentRequest().then(function (data) {
+    var method = data.payment_method;
+    payButton.textContent = method ? 'Update payment method' : 'Add payment method';
+    payStatus.textContent = !method ? 'No default payment method saved.' : (method.type === 'card'
+      ? method.brand.toUpperCase() + ' ending in ' + method.last4 + ' · Expires ' + method.exp_month + '/' + method.exp_year
+      : 'Saved payment method: ' + method.type.replace(/_/g, ' '));
+  }).catch(function (error) { payStatus.textContent = error.message; });
+  payButton.addEventListener('click', async function () {
+    if (paymentBusy) return;
+    paymentBusy = true; payButton.disabled = true;
+    payStatus.textContent = 'Opening Stripe…';
+    try {
+      var data = await paymentRequest({ method: 'POST', headers: { 'X-CSRFToken': accForm.querySelector('[name="csrfmiddlewaretoken"]').value } });
+      window.location.assign(data.url);
+    } catch (error) {
+      payStatus.textContent = error.message;
+      paymentBusy = false; payButton.disabled = false;
+    }
   });
-  cx.addEventListener('click', function (e) { if (e.target === cx) cx.close(); });
+
+  /* Pro status is verified server-side with Stripe, including after Checkout returns. */
+  var upgradeButton = $('pro-upgrade'), proMessage = $('pro-message');
+  var cancelButton = $('sub-cancel'), cancelDialog = $('cx-dlg'), cancelBusy = false;
+  var currentSubscription = null, proPrice = '';
+  function showSubscription(subscription) {
+    currentSubscription = subscription;
+    var isPro = subscription && subscription.is_pro;
+    var ending = subscription && subscription.cancel_at_period_end;
+    $('hero-plan').textContent = isPro ? 'Pro plan' : 'Free plan';
+    $('hero-plan').className = isPro ? 'pill pro' : 'pill free';
+    $('sub-pill').textContent = ending ? 'Cancellation scheduled' : (subscription ? subscription.status.replace(/_/g, ' ') : 'Free');
+    $('sub-pill').className = isPro ? 'pill pro' : 'pill free';
+    $('sub-desc').textContent = proPrice + ((isPro || ending) ? ' · ' + (ending ? 'Ends ' : 'Renews ') + subscription.period_end : ' · Personalized plans, practice sessions, analytics and Dewey chat.');
+    cancelButton.disabled = cancelBusy || !subscription || !subscription.can_cancel;
+    cancelButton.textContent = ending ? 'Cancellation scheduled' : 'Cancel subscription';
+  }
+  async function proRequest(options) {
+    var url = '{% url "upgrade_pro" %}';
+    var sessionId = new URLSearchParams(window.location.search).get('session_id');
+    if ((!options || !options.method || options.method === 'GET') && sessionId) url += '?session_id=' + encodeURIComponent(sessionId);
+    var response = await fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options));
+    if (response.redirected) throw new Error('Please log in to manage your subscription.');
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load your subscription. Please try again.');
+    return data;
+  }
+  async function loadPro(attempt) {
+    try {
+      var data = await proRequest(), subscription = data.subscription;
+      var isPro = subscription && subscription.is_pro;
+      proPrice = data.price; showSubscription(subscription);
+      upgradeButton.hidden = !data.can_upgrade;
+      upgradeButton.textContent = 'Upgrade to Pro · ' + data.price;
+      var checkoutResult = new URLSearchParams(window.location.search).get('checkout');
+      if (checkoutResult === 'success') {
+        proMessage.textContent = isPro ? 'Your Pro subscription is active.' : 'Your checkout is being confirmed. Refresh shortly if your plan has not updated.';
+        if (!isPro && attempt < 3) setTimeout(function () { loadPro(attempt + 1); }, 2000);
+      } else if (checkoutResult === 'canceled') proMessage.textContent = 'Checkout canceled. Your plan has not changed.';
+    } catch (error) {
+      $('hero-plan').textContent = 'Plan unavailable'; $('sub-pill').textContent = 'Unavailable';
+      $('sub-desc').textContent = 'Refresh to check your subscription again.';
+      cancelButton.disabled = true;
+      proMessage.textContent = error.message;
+    }
+  }
+  loadPro(0);
+  upgradeButton.addEventListener('click', async function () {
+    upgradeButton.disabled = true; proMessage.textContent = 'Opening Stripe Checkout…';
+    try {
+      var data = await proRequest({ method: 'POST', headers: { 'X-CSRFToken': accForm.querySelector('[name="csrfmiddlewaretoken"]').value } });
+      window.location.assign(data.url);
+    } catch (error) {
+      proMessage.textContent = error.message; upgradeButton.disabled = false;
+    }
+  });
+
+  cancelButton.addEventListener('click', function () {
+    if (!currentSubscription || !currentSubscription.can_cancel || cancelBusy) return;
+    $('cx-description').textContent = 'Your subscription will end on ' + currentSubscription.period_end + '. '
+      + (currentSubscription.is_pro ? 'You keep Pro until then. ' : '')
+      + 'It will not renew. Your study data will be kept.';
+    $('cx-message').textContent = ''; cancelDialog.showModal();
+  });
+  $('cx-keep').addEventListener('click', function () { if (!cancelBusy) cancelDialog.close(); });
+  cancelDialog.addEventListener('cancel', function (event) { if (cancelBusy) event.preventDefault(); });
+  $('cx-go').addEventListener('click', async function () {
+    if (cancelBusy) return;
+    cancelBusy = true; cancelButton.disabled = true;
+    $('cx-go').disabled = true; $('cx-keep').disabled = true;
+    $('cx-message').textContent = 'Confirming cancellation…';
+    try {
+      var body = new FormData(); body.append('confirmation', 'cancel');
+      var response = await fetch('{% url "cancel_pro" %}', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', body: body,
+        headers: { 'X-CSRFToken': accForm.querySelector('[name="csrfmiddlewaretoken"]').value }
+      });
+      if (response.redirected) throw new Error('Please log in again before canceling.');
+      if (response.status === 403) throw new Error('Please refresh the page and try again.');
+      var data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not confirm cancellation. Please refresh to check its status.');
+      showSubscription(data.subscription); cancelDialog.close();
+      proMessage.textContent = data.subscription.cancel_at_period_end
+        ? 'Renewal canceled. Your subscription ends on ' + data.subscription.period_end + '.'
+        : 'Your subscription has ended.';
+    } catch (error) {
+      $('cx-message').textContent = error.message || 'Could not confirm cancellation. Please refresh to check its status.';
+    } finally {
+      cancelBusy = false; $('cx-go').disabled = false; $('cx-keep').disabled = false;
+      cancelButton.disabled = !currentSubscription || !currentSubscription.can_cancel;
+    }
+  });
 
   /* Switches */
   ['rem', 'mood'].forEach(function (id) {
@@ -986,10 +1193,10 @@
 
   /* Delete account dialog */
   var dd = $('del-dlg'), din = $('del-in'), dgo = $('del-go');
-  $('del-open').addEventListener('click', function () { din.value = ''; dgo.disabled = true; dd.showModal(); });
+  $('del-open').addEventListener('click', function () { din.value = ''; $('del-password').value = ''; dgo.disabled = true; dd.showModal(); });
   $('del-cancel').addEventListener('click', function () { dd.close(); });
   din.addEventListener('input', function () { dgo.disabled = din.value.trim() !== 'DELETE'; });
-  dgo.addEventListener('click', function () { dd.close(); toast('Account deleted. (Mockup)'); setTimeout(function () { location.href = '{% url "login" %}'; }, 1200); });
+  {% if delete_error %}dd.showModal();{% endif %}
   [pwd, dd].forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); });
 })();
 </script>

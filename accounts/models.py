@@ -38,6 +38,13 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     email = models.EmailField(max_length=255, unique=True)
     display_name = models.CharField(max_length=255, blank=True)
+    year_in_school = models.CharField(max_length=20, blank=True, choices=[
+        ('9th grade', '9th grade'), ('10th grade', '10th grade'),
+        ('11th grade', '11th grade'), ('12th grade', '12th grade'),
+        ('College', 'College'), ('Other', 'Other'),
+    ])
+    school_name = models.CharField(max_length=80, blank=True)
+    stripe_customer_id = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
     timezone_name = models.CharField(max_length=255, default="UTC")
     email_verified_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)

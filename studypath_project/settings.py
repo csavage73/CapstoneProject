@@ -131,3 +131,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = "static/"
+
+STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
+STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
+STRIPE_PRO_PAYMENT_LINK = 'https://buy.stripe.com/test_bJe00ccnZf2O3T500y4F200'
+STRIPE_PRO_PAYMENT_LINK_ID = 'plink_1UWM1O5cujzjGOGiRPzH3OAs'
+STRIPE_PRO_PAYMENT_LINK_PRICE_ID = 'price_1UWLdk5cujzjGOGiwllf9hg0'

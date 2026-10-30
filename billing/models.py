@@ -10,12 +10,19 @@ from django.db.models import F, Q
 from core.models import TimeStamped
 
 
+class StripeCustomer(models.Model):
+    """Keep earlier customer IDs when a Payment Link creates a new customer."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='stripe_customers')
+    customer_id = models.CharField(max_length=255, unique=True)
+
+
 class Plan(models.Model):
     class BillingInterval(models.TextChoices):
         MONTHLY = "monthly", "Monthly"
         YEARLY = "yearly", "Yearly"
 
     name = models.CharField(max_length=100, unique=True)
+    stripe_price_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
     price_cents = models.PositiveIntegerField()
     currency = models.CharField(max_length=3, default="USD")
     billing_interval = models.CharField(
@@ -43,6 +50,7 @@ class Subscription(TimeStamped):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscriptions"
     )
+    stripe_subscription_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="subscriptions")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     current_period_start = models.DateTimeField()
