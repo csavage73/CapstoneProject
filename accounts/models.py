@@ -44,6 +44,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         ('College', 'College'), ('Other', 'Other'),
     ])
     school_name = models.CharField(max_length=80, blank=True)
+    # ADDED — set when the student answers or skips "Tell us about you" after paying, so it's asked once.
+    about_you_done_at = models.DateTimeField(null=True, blank=True)
     stripe_customer_id = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
     timezone_name = models.CharField(max_length=255, default="UTC")
     email_verified_at = models.DateTimeField(null=True, blank=True)

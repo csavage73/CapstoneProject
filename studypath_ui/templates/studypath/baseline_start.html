@@ -38,7 +38,7 @@
               <span class="bx-meta">{{ o.questions }} questions &middot; {{ o.minutes }} min</span>
               <span class="bx-desc">
                 {% if o.length == "standard" %}The most accurate starting point. Timed like the real {{ exam.code }}.
-                {% else %}About a third of the questions at the same pace. Quicker, but a rougher estimate.{% endif %}
+                {% else %}A few questions from every section at the same pace. Quicker, but a rougher estimate.{% endif %}
               </span>
               <span class="bx-secs">
                 {% for s in o.sections %}<span>{{ s.name }}: {{ s.questions }} in {{ s.minutes }} min</span>{% endfor %}

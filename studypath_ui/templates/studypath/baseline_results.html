@@ -6,6 +6,7 @@
   <main class="center">
     <div class="topbar">
       <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg><use href="#i-user"/></svg></a></div>
     </div>
 
     <section class="banner">
@@ -13,8 +14,67 @@
         <h1>Baseline complete!</h1>
         <p>{{ attempt.get_length_display }} {{ attempt.exam.code }} baseline &middot; {{ results.correct }} of {{ results.total }} correct</p>
       </div>
-      <a href="{% url 'studypath:dashboard' %}" class="btn-ghost">Go to my dashboard</a>
+      {% if is_pro %}<a href="{% url 'studypath:dashboard' %}" class="btn-ghost">Go to my dashboard</a>{% else %}<a href="{% url 'studypath:payment' %}" class="btn-ghost">Unlock my plan</a>{% endif %}
     </section>
+
+    {% if overview %}
+      {# Moved here from onboarding: the plan is built from this exam's results. #}
+      <section class="pr" aria-labelledby="pr-h">
+        <div class="pr-head">
+          <svg viewBox="0 0 100 100" role="img" aria-label="Dewey celebrating"><use href="#dw-confident" width="100" height="100"/></svg>
+          <p class="bubble">{% if overview.weeks_left %}You've got {{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }}. Let's go!{% else %}Test day is close. Let's make it count!{% endif %}</p>
+        </div>
+        <h2 class="pr-title" id="pr-h">Your {{ overview.exam }} plan is ready!</h2>
+        <p class="pr-sub">Built from your baseline results and your free times. It adjusts as you practice.</p>
+
+        <div class="pr-tiles">
+          <div class="pr-tile"><div class="k">Exam date</div><div class="v">{{ overview.exam_date|date:"M j" }}</div><div class="s">{{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }} to go</div></div>
+          <div class="pr-tile"><div class="k">Study time</div><div class="v">{{ overview.weekly }} / week</div><div class="s">{{ overview.study_days }} study day{{ overview.study_days|pluralize }}</div></div>
+          <div class="pr-tile"><div class="k">Target score</div><div class="v">{{ overview.target }}</div><div class="s">You scored about {{ results.composite }}</div></div>
+          <div class="pr-tile"><div class="k">Timed test</div><div class="v">{{ overview.test_day|default:"Not set" }}</div><div class="s">{% if overview.test_day %}Every week{% else %}Pick a day in onboarding{% endif %}</div></div>
+        </div>
+
+        <div class="card bx-break">
+          <h2>Where your time goes this week</h2>
+          <p class="goal-note">Weaker sections on your baseline get more time.</p>
+          <div class="pr-bars">
+            {% for s in overview.sections %}
+              <div class="pr-bar" style="--bc: var(--{% cycle 'green' 'blue' 'orange' 'purple' %})">
+                <div class="goal-head"><b>{{ s.name }}{% if s.focus %}<span class="pr-flag">Biggest focus</span>{% endif %}</b><span>{{ s.length }} &middot; {{ s.correct }} of {{ s.total }} correct</span></div>
+                <div class="pr-track"><i style="width: {{ s.width }}%"></i></div>
+              </div>
+            {% endfor %}
+          </div>
+          {% if overview.weakest %}
+            <p class="pr-why"><b>Why:</b> {{ overview.weakest.name }} had your lowest score ({{ overview.weakest.correct }} of {{ overview.weakest.total }} correct), so it gets more of your time.{% if overview.weak_topics %} Inside {{ overview.weakest.name }}, start with {% for t in overview.weak_topics %}{{ t.name }} ({{ t.percent }}%){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %} As you practice, the plan shifts time toward whatever is falling behind.</p>
+          {% endif %}
+        </div>
+
+        <div class="card bx-break">
+          <h2>Your first week</h2>
+          {% if overview.days %}
+            <p class="goal-note">Sections rotate so you never spend too long on one topic.</p>
+            <div class="pr-week">
+              {% for day in overview.days %}
+                <div class="pr-day{% if day.test %} test{% endif %}">
+                  <b>{{ day.date|date:"D" }}</b>
+                  <span>{{ day.sessions|join:", " }}</span>
+                  <span class="len">{% if day.test %}timed{% else %}{{ day.length }}{% endif %}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="goal-note">No study days fall in the next week. Add some free times to get sessions.</p>
+          {% endif %}
+        </div>
+      </section>
+    {% else %}
+      <section class="card bx-break">
+        <h2>Your study plan</h2>
+        <p class="goal-note">Tell us when you can study and we'll build your week.</p>
+        <a class="btn-out bx-go" href="{% url 'studypath:onboarding' %}">Set up my plan</a>
+      </section>
+    {% endif %}
 
     <section class="card bx-break">
       <h2>By section</h2>
@@ -34,30 +94,12 @@
       {% endif %}
     </section>
 
-    <section class="card bx-break">
-      <h2>Your study plan for this week</h2>
-      {% if week %}
-        <p class="goal-note">Weaker sections and topics get more time. Each section is spread across the week.</p>
-        <ul class="bx-week">
-          {% for day in week %}
-            <li>
-              <b>{{ day.date|date:"l, M j" }}</b>
-              {% for t in day.tasks %}
-                <span>{{ t.exam_section.name }}{% if t.topic %}: {{ t.topic.name }}{% endif %} &middot; {{ t.planned_duration_minutes }} min</span>
-              {% endfor %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% elif plan %}
-        <p class="goal-note">No study days fall in the next week. Add some free times to get sessions.</p>
-      {% else %}
-        <p class="goal-note">Tell us when you can study and we'll build your week.</p>
-        <a class="btn-out bx-go" href="{% url 'studypath:onboarding' %}">Set up my plan</a>
-      {% endif %}
-    </section>
-
     <p class="bx-note">These scores are estimates from {{ results.total }} questions, not an official {{ attempt.exam.code }} score. They get more accurate as you practice.</p>
-    <a class="l-btn bx-go" href="{% url 'studypath:dashboard' %}">Continue to my dashboard</a>
+    {% if is_pro %}
+      <a class="l-btn bx-go" href="{% url 'studypath:dashboard' %}">Continue to my dashboard</a>
+    {% else %}
+      <a class="l-btn bx-go" href="{% url 'studypath:payment' %}">Unlock my plan</a>
+    {% endif %}
   </main>
 
   <aside class="widgets">

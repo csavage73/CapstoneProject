@@ -68,12 +68,35 @@ class Topic(models.Model):
         return self.name
 
 
+class Passage(models.Model):
+    """ADDED — reading material several questions share, e.g. a Science passage with data tables.
+    `content` is HTML from the question bank file (paragraphs and tables), shown as-is."""
+
+    exam_section = models.ForeignKey(
+        ExamSection, on_delete=models.CASCADE, related_name="passages"
+    )
+    title = models.CharField(max_length=255)
+    content = models.TextField()
+
+    class Meta:
+        db_table = "passage"
+        constraints = [
+            models.UniqueConstraint(fields=["exam_section", "title"], name="uniq_passage_title_per_section"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
 class Question(models.Model):
     exam_section = models.ForeignKey(
         ExamSection, on_delete=models.CASCADE, related_name="questions"
     )
     topic = models.ForeignKey(
         Topic, null=True, blank=True, on_delete=models.SET_NULL, related_name="questions"
+    )
+    passage = models.ForeignKey(  # ADDED — null for stand-alone questions
+        Passage, null=True, blank=True, on_delete=models.PROTECT, related_name="questions"
     )
     prompt_text = models.TextField()
     explanation = models.TextField(blank=True)  # ADDED — UC-36 shows an explanation

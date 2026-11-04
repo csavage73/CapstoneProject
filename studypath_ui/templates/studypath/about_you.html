@@ -1,0 +1,71 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Tell us about you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'studypath/css/account-flow.css' %}">
+</head>
+<body>
+{% include "studypath/_symbols.html" %}
+<div class="page">
+  {% if form.errors %}
+    {% include "studypath/_stage.html" with bubble="One tap and you’re done!" face="dw-stressed" tagline="Nearly there." tagline_sub="Two quick answers help Dewey tune your plan." %}
+  {% else %}
+    {% include "studypath/_stage.html" with bubble="You’re in!" face="dw-happy" tagline="Nearly there." tagline_sub="Two quick answers help Dewey tune your plan." %}
+  {% endif %}
+  <section class="formside"><div class="formwrap">
+    <h1>Tell us about you</h1>
+    <p class="sub">It takes ten seconds.</p>
+    <form method="post" id="form" novalidate>
+      {% csrf_token %}
+      <div class="field{% if form.year_in_school.errors %} has-err{% endif %}" id="f-yr">
+        <span class="lbl" id="yl">Year in school</span>
+        <div class="chips" role="radiogroup" aria-labelledby="yl">
+          {% for value, label in years %}
+            <label><input type="radio" name="year_in_school" value="{{ value }}"{% if value == selected %} checked{% endif %}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <p class="err" id="e-yr">{{ form.year_in_school.errors.0 }}</p>
+      </div>
+      <div class="field{% if form.school_name.errors %} has-err{% endif %}">
+        <label for="sc">School name <span class="opt">(optional)</span></label>
+        <input id="sc" name="school_name" type="text" maxlength="80" autocomplete="organization" placeholder="Your school" value="{{ form.school_name.value|default_if_none:'' }}"{% if form.school_name.errors %} aria-invalid="true"{% endif %}>
+        <p class="err">{{ form.school_name.errors.0 }}</p>
+        <p class="hint">We ask for year in school instead of a birthday, so we store less personal info.</p>
+      </div>
+      <button class="btn" id="submit" type="submit">Continue</button>
+      <button class="btn-alt gap" type="submit" name="skip" value="1" formnovalidate>Skip for now</button>
+    </form>
+  </div></section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function mood(face, text, anim) {
+    $('hero-face').setAttribute('href', '#' + face); $('bubble').textContent = text;
+    $('hero').classList.remove('hop', 'shake');
+    if (anim) { void $('hero').offsetWidth; $('hero').classList.add(anim); }
+  }
+  document.querySelectorAll('input[name=year_in_school]').forEach(function (radio) {
+    radio.addEventListener('change', function () { $('f-yr').classList.remove('has-err'); $('e-yr').textContent = ''; mood('dw-happy', 'Got it!'); });
+  });
+  // Quick check before sending; the server checks again.
+  $('form').addEventListener('submit', function (event) {
+    if (event.submitter && event.submitter.name === 'skip') return;
+    if (!document.querySelector('input[name=year_in_school]:checked')) {
+      event.preventDefault();
+      $('f-yr').classList.add('has-err'); $('e-yr').textContent = 'Pick your year in school.';
+      mood('dw-stressed', 'One tap and you’re done!', 'shake'); return;
+    }
+    mood('dw-confident', 'All set! Let’s study!', 'hop');
+    $('submit').disabled = true; $('submit').textContent = 'Saving…';
+  });
+})();
+</script>
+</body>
+</html>

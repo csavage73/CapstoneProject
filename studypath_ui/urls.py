@@ -13,10 +13,13 @@ urlpatterns = [
     path("baseline/<int:attempt_id>/answer/", views.baseline_answer, name="baseline_answer"),
     path("baseline/<int:attempt_id>/finish/", views.baseline_finish, name="baseline_finish"),
     path("baseline/<int:attempt_id>/results/", views.baseline_results, name="baseline_results"),
+    path("payment/", views.payment, name="payment"),
+    path("about-you/", views.about_you, name="about_you"),
     path("about/", views.about, name="about"),
     path("plan/", views.plan, name="plan"),
     path("practice/", views.practice, name="practice"),
     path("history/", views.history, name="history"),
+    path("history/scores/", views.history_scores, name="history_scores"),
     path("log/", views.log, name="log"),
     path("profile/", views.profile, name="profile"),
     # Not built yet: shows a "coming soon" page. Replace the view when the page exists.
@@ -27,6 +30,9 @@ urlpatterns = [
     path("api/sessions/<int:session_id>/start/", views.api_session_start, name="session_start"),
     path("api/sessions/<int:session_id>/answer/", views.api_session_answer, name="session_answer"),
     path("api/sessions/<int:session_id>/complete/", views.api_session_complete, name="session_complete"),
+    path("api/drills/start/", views.api_drill_start, name="drill_start"),
+    path("api/drills/<int:drill_id>/answer/", views.api_drill_answer, name="drill_answer"),
+    path("api/drills/<int:drill_id>/finish/", views.api_drill_finish, name="drill_finish"),
 
     # ---- demo only (DEBUG): start the mock day over ----
     path("dev/reset/", views.dev_reset, name="dev_reset"),

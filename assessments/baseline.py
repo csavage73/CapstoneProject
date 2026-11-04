@@ -11,8 +11,8 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from catalog.models import AnswerChoice, Exam, Question
-from planning.weekly_plan import build_week_plan
+from catalog.models import AnswerChoice, Exam, Passage, Question
+from planning.weekly_plan import apportion, build_week_plan
 from progress.models import PracticeScore
 
 from .models import QuestionResponse, TestAttempt
@@ -21,8 +21,9 @@ from .models import QuestionResponse, TestAttempt
 FULL_LENGTH = {
     "ACT": {"English": (50, 35), "Math": (45, 50), "Reading": (36, 40), "Science": (40, 40)},
 }
-# The shortened exam asks about a third of the questions at the same pace per question.
-SHORT_SHARE = 1 / 3
+# The shortened exam asks at most this many questions, split evenly across the sections,
+# at the same pace per question as the full exam.
+SHORT_MAX_QUESTIONS = 15
 # Answers that reach the server this soon after the timer runs out still count.
 GRACE_SECONDS = 30
 
@@ -41,18 +42,22 @@ def plan(exam, length):
     """What an exam of this length contains: one entry per section, plus totals.
 
     The standard exam uses the full-length counts, or every question in the bank when the bank
-    is smaller than that. The shortened exam is about a third of the standard one.
+    is smaller than that. The shortened exam splits SHORT_MAX_QUESTIONS evenly across sections.
     """
     sizes = FULL_LENGTH[exam.code]
+    available = {
+        section: section.questions.filter(is_active=True).count()
+        for section in exam.sections.order_by("display_order") if section.name in sizes
+    }
+    available = {section: n for section, n in available.items() if n}
+    if length == TestAttempt.Length.SHORT:
+        counts = apportion({section: 1 for section in available}, SHORT_MAX_QUESTIONS)
+    else:
+        counts = {section: sizes[section.name][0] for section in available}
     sections = []
-    for section in exam.sections.order_by("display_order"):
-        if section.name not in sizes:
-            continue
+    for section, n in available.items():
         full_count, minutes = sizes[section.name]
-        available = section.questions.filter(is_active=True).count()
-        count = min(full_count, available)
-        if length == TestAttempt.Length.SHORT:
-            count = max(1, round(count * SHORT_SHARE)) if count else 0
+        count = min(counts[section], n)
         if count:
             seconds = round(count * minutes * 60 / full_count)
             sections.append({
@@ -94,8 +99,37 @@ def in_progress(user):
     return attempt
 
 
+def _pick(section, count):
+    """`count` random active questions from the section, spread as evenly as possible over its
+    topics: one from each topic in turn (in random order) until enough are picked. A topic that
+    runs out drops out and the others fill in."""
+    by_topic, passage_of = {}, {}
+    rows = Question.objects.filter(exam_section=section, is_active=True).values_list("id", "topic_id", "passage_id")
+    for qid, topic_id, passage_id in rows:
+        by_topic.setdefault(topic_id, []).append(qid)  # questions with no topic share one group
+        passage_of[qid] = passage_id
+    groups = list(by_topic.values())
+    for ids in groups:
+        random.shuffle(ids)
+    random.shuffle(groups)  # so the topics that get an extra question change from exam to exam
+    picked = []
+    while len(picked) < count and groups:
+        for ids in groups:
+            if len(picked) < count:
+                picked.append(ids.pop())
+        groups = [ids for ids in groups if ids]
+    random.shuffle(picked)  # don't present the questions grouped by topic
+    # ...but keep questions that share a passage together, like the real exam. The sort is stable,
+    # so the random order holds within each passage and among stand-alone questions.
+    first_seen = {}
+    for qid in picked:
+        first_seen.setdefault(passage_of[qid] or ("own", qid), len(first_seen))
+    picked.sort(key=lambda qid: first_seen[passage_of[qid] or ("own", qid)])
+    return picked
+
+
 def start(user, exam, length):
-    """Create the attempt and pick its questions at random, section by section."""
+    """Create the attempt and pick its questions at random, section by section, evenly over topics."""
     exam_plan = plan(exam, length)
     with transaction.atomic():
         attempt = TestAttempt.objects.create(
@@ -108,13 +142,9 @@ def start(user, exam, length):
         )
         responses = []
         for part in exam_plan["sections"]:
-            ids = list(
-                Question.objects.filter(exam_section=part["section"], is_active=True)
-                .values_list("id", flat=True)
-            )
             responses += [
                 QuestionResponse(test_attempt=attempt, question_id=qid)
-                for qid in random.sample(ids, part["questions"])
+                for qid in _pick(part["section"], part["questions"])
             ]
         # Created in exam order, so ordering by id gives the order the student sees.
         QuestionResponse.objects.bulk_create(responses)
@@ -132,7 +162,8 @@ def is_expired(attempt):
 
 
 def questions_for(attempt):
-    """The attempt's questions in order, WITHOUT the answers, plus what the student picked."""
+    """The attempt's questions in order, WITHOUT the answers, plus what the student picked.
+    `passage` is the id of the question's passage (see passages_for), or None."""
     responses = (
         attempt.responses.select_related("question__exam_section")
         .prefetch_related("question__choices").order_by("id")
@@ -141,12 +172,20 @@ def questions_for(attempt):
         {
             "id": r.question_id,
             "section": r.question.exam_section.name,
+            "passage": r.question.passage_id,
             "text": r.question.prompt_text,
             "choices": [{"id": c.id, "text": c.choice_text} for c in r.question.choices.all()],
             "selected": r.selected_answer_choice_id,
         }
         for r in responses
     ]
+
+
+def passages_for(attempt):
+    """The passages the attempt's questions use, as {id: {"title", "content"}}. Sent once each
+    instead of with every question that shares them."""
+    passages = Passage.objects.filter(questions__responses__test_attempt=attempt).distinct()
+    return {p.id: {"title": p.title, "content": p.content} for p in passages}
 
 
 def save_answer(attempt, question_id, choice_id):
@@ -187,11 +226,11 @@ def finish(attempt):
     attempt.score, attempt.completed_at = locked.score, locked.completed_at
 
 
-def _save_scores(attempt, result):
+def _save_scores(attempt, result, source=PracticeScore.Source.SITE_TEST):
     def row(correct, total, section=None, topic=None):
         return PracticeScore(
             user=attempt.user, test_attempt=attempt, exam_section=section, topic=topic,
-            source=PracticeScore.Source.SITE_TEST, score=correct, max_score=total,
+            source=source, score=correct, max_score=total,
             taken_on=timezone.localdate(attempt.completed_at),
         )
 
@@ -202,7 +241,8 @@ def _save_scores(attempt, result):
     PracticeScore.objects.bulk_create(rows)
 
 
-def _scale(correct, total, low, high):
+def scale(correct, total, low, high):
+    """Straight-line estimate of a scaled score from correct answers (see results())."""
     return int(low + (high - low) * correct / total + 0.5)
 
 
@@ -237,7 +277,7 @@ def results(attempt):
             _tally(row["topics"].setdefault(topic.id, {"topic": topic, "name": topic.name, "correct": 0, "total": 0}), r.is_correct)
     sections = sorted(by_section.values(), key=lambda s: s["order"])
     for s in sections:
-        s["scaled"] = _scale(s["correct"], s["total"], low, high)
+        s["scaled"] = scale(s["correct"], s["total"], low, high)
         s["percent"] = _percent(s)
         s["topics"] = sorted(s["topics"].values(), key=lambda t: t["name"])
         for t in s["topics"]:
