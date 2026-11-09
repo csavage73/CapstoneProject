@@ -584,6 +584,8 @@
   .mood span svg { width: 56px; height: 56px; background: var(--green-tint); border-radius: 50%; }
   .mood input:checked + span { border-color: var(--blue); background: var(--blue-tint); color: var(--blue-edge); }
   .mood input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; }
+.ico-av{border-radius:50%;background:var(--green-tint,#E3F6EA)}
+.nav a .ico-av{width:28px;height:28px;margin:-2px}
 </style>
 </head>
 <body>
@@ -697,7 +699,7 @@
       <a href="{% url "studypath:practice" %}"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
       <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
-      <a href="{% url "studypath:profile" %}" class="hide-m" aria-current="page"><svg class="ico"><use href="#i-user"/></svg><span>Profile</span></a>
+      <a href="{% url "studypath:profile" %}" class="hide-m" aria-current="page"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
 
@@ -723,7 +725,7 @@
 
     <section class="card" aria-label="Your account summary">
       <div class="prof-hero">
-        <button type="button" class="avbtn" id="av-btn" aria-label="Change your Dewey picture"><svg class="av" id="av-big" viewBox="0 0 100 100" aria-hidden="true"><use id="av-use" href="#dw-happy" width="100" height="100"/></svg><span class="edit">Change</span></button>
+        <button type="button" class="avbtn" id="av-btn" aria-label="Change your Dewey picture"><svg class="av" id="av-big" viewBox="0 0 100 100" aria-hidden="true"><use id="av-use" href="#{% firstof request.user.avatar "dw-happy" %}" width="100" height="100"/></svg><span class="edit">Change</span></button>
         <div class="who">
           <div class="nm" id="hero-name">Tester</div>
           <div class="em">tester@example.com</div>
@@ -961,15 +963,23 @@
 
   /* Password dialog */
   /* Avatar */
-  var avd = $('av-dlg'), avCur = 'dw-happy';
+  var avd = $('av-dlg'), avCur = '{% firstof request.user.avatar "dw-happy" %}';
+  var AV_URL = '{% url "studypath:about" %}', CSRF = '{{ csrf_token }}';
   $('av-btn').addEventListener('click', function () {
     Array.prototype.forEach.call(avd.querySelectorAll('input'), function (r) { r.checked = r.value === avCur; });
     avd.showModal();
   });
   $('av-cancel').addEventListener('click', function () { avd.close(); });
   $('av-save').addEventListener('click', function () {
-    var r = avd.querySelector('input:checked'); avCur = r.value;
-    $('av-use').setAttribute('href', '#' + avCur); avd.close(); toast('Picture saved.');
+    var r = avd.querySelector('input:checked'), picked = r.value;
+    fetch(AV_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+      body: JSON.stringify({ avatar: picked })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('save failed');
+      avCur = picked; $('av-use').setAttribute('href', '#' + avCur); avd.close(); toast('Picture saved.');
+    }).catch(function () { avd.close(); toast('Could not save your picture. Please try again.'); });
   });
   avd.addEventListener('click', function (e) { if (e.target === avd) avd.close(); });
 
