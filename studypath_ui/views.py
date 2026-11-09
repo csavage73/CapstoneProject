@@ -33,14 +33,22 @@ from . import mock_backend as backend  # TODO(backend): swap for real queries
 # TODO(backend): add @login_required to every view in this file, plus a check for an ACTIVE Pro
 # subscription (see "Access gate" in DATA_CONTRACT.md). Unpaid students go to the payment screen.
 
+def _onboarding_redirect(request):
+    """New students do onboarding, then the baseline exam, before they see anything else.
+    Returns a redirect if the student isn't ready for the main app yet, else None."""
+    if not StudyProfile.objects.filter(user=request.user, is_active=True).exists():
+        return redirect("studypath:onboarding")
+    if not baseline_exam.has_baseline(request.user):
+        return redirect("studypath:baseline")
+    return None
+
+
 @ensure_csrf_cookie
 def dashboard(request):
-    # New students do onboarding, then the baseline exam, before they see anything else.
     if request.user.is_authenticated:
-        if not StudyProfile.objects.filter(user=request.user, is_active=True).exists():
-            return redirect("studypath:onboarding")
-        if not baseline_exam.has_baseline(request.user):
-            return redirect("studypath:baseline")
+        guard = _onboarding_redirect(request)
+        if guard:
+            return guard
     context = {
         "dashboard": backend.get_dashboard(request),
         "config": {
@@ -98,23 +106,43 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
+@login_required
 def plan(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/plan.html")
 
 
+@login_required
 def practice(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/practice.html")
 
 
+@login_required
 def history(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/history.html")
 
 
+@login_required
 def log(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/log.html")
 
 
+@login_required
 def profile(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/profile.html")
 
 
