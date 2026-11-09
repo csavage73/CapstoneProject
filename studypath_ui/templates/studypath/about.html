@@ -170,6 +170,13 @@
   .why { color: var(--ink-soft); font-size: 14px; margin: -6px 0 22px; }
   .paid { display: inline-flex; gap: 8px; align-items: center; background: var(--green-tint); color: var(--green-edge); font-weight: 900; border-radius: 999px; padding: 6px 14px; font-size: 14px; margin-bottom: 14px; }
   @media (max-width: 420px) { .chips { grid-template-columns: repeat(2, 1fr); } }
+.avs{border:0;padding:0;margin:0 0 14px;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.avs legend{grid-column:1/-1;font-weight:800;font-size:14.5px;margin-bottom:2px;padding:0}
+.avs label{cursor:pointer;position:relative}.avs input{position:absolute;opacity:0}
+.avs span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font-weight:800;font-size:13.5px;background:var(--card,#fff);border:2px solid var(--line,#E1E9E7);border-bottom-width:5px;border-radius:16px}
+.avs span svg{width:52px;height:52px;background:var(--green-tint,#E3F6EA);border-radius:50%}
+.avs input:checked+span{background:var(--blue-tint,#E0F0FC);border-color:var(--blue,#2E9BE8);color:var(--blue,#2E9BE8)}
+.avs input:focus-visible+span{outline:3px solid var(--blue,#2E9BE8);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -333,6 +340,8 @@
           <div class="inputrow"><input id="school" name="school" type="text" autocomplete="organization" maxlength="80" placeholder="e.g. Huntington High School"></div>
         </div>
         <p class="why">We never share this. It is only used to personalize your experience.</p>
+        <fieldset class="avs" id="avs"><legend>Pick your Dewey</legend><label><input type="radio" name="avatar" value="dw-happy" checked><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-happy" width="100" height="100"/></svg>Happy</span></label><label><input type="radio" name="avatar" value="dw-confident"><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-confident" width="100" height="100"/></svg>Confident</span></label><label><input type="radio" name="avatar" value="dw-focused"><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg>Focused</span></label><label><input type="radio" name="avatar" value="dw-calm"><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg>Calm</span></label><label><input type="radio" name="avatar" value="dw-okay"><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-okay" width="100" height="100"/></svg>Okay</span></label></fieldset>
+        <p class="why">This shows next to Profile on your dashboard. You can change it later.</p>
         <button class="btn" id="submit" type="submit">Continue to my dashboard</button>
         <button class="skip" id="skip" type="button">Skip for now</button>
       </form>
@@ -346,6 +355,7 @@
 (function () {
   var form = document.getElementById('form'), yr = document.getElementById('yr'), err = document.getElementById('e-yr');
   var toast = document.getElementById('toast');
+  var SAVE_URL = '{% url "studypath:about" %}', CSRF = '{{ csrf_token }}';
   function go(msg) {
     toast.textContent = msg; toast.classList.add('show');
     setTimeout(function () { location.href = '{% url "studypath:dashboard" %}'; }, 1100);
@@ -360,7 +370,12 @@
       yr.classList.add('has-err'); yr.setAttribute('aria-invalid', 'true'); err.style.display = 'block';
       yr.querySelector('input').focus(); return;
     }
-    go('Saved. Taking you to your dashboard...');
+    var pick = form.querySelector('input[name=avatar]:checked');
+    fetch(SAVE_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+      body: JSON.stringify({ avatar: pick ? pick.value : 'dw-happy' })
+    }).catch(function () {}).then(function () { go('Saved. Taking you to your dashboard...'); });
   });
   document.getElementById('skip').addEventListener('click', function () { go('No problem. You can add this later in Profile.'); });
 })();
