@@ -21,6 +21,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.models import AVATAR_CHOICES
 from assessments import baseline as baseline_exam
 from assessments.models import TestAttempt
 from planning import weekly_plan
@@ -80,8 +81,21 @@ def onboarding(request):
     return JsonResponse({"saved": True, "plan_built": plan is not None})
 
 
+@login_required
 def about(request):
-    return render(request, "studypath/about.html")
+    # GET shows Tell us about you. POST (JSON) saves the Dewey picture the student picked.
+    if request.method != "POST":
+        return render(request, "studypath/about.html")
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    avatar = data.get("avatar")
+    if avatar not in dict(AVATAR_CHOICES):
+        return _bad("Pick one of the Dewey pictures.")
+    request.user.avatar = avatar
+    request.user.save(update_fields=["avatar"])
+    return JsonResponse({"saved": True})
 
 
 def plan(request):
