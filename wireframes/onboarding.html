@@ -512,8 +512,8 @@
           <label class="card" for="dx-nosci">
             <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
             <span><span class="cn">Free ACT diagnostic, without Science <span class="tag">Free</span></span>
-              <span class="full" style="display:block">131 questions, about 2 hrs 5 min. Take it all at once or one section at a time.</span>
-              <span class="facts" style="display:block">English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min). Your plan will not include Science.</span></span>
+              <span class="full" style="display:block">24 questions, about 24 minutes. You can choose a shorter version when you start.</span>
+              <span class="facts" style="display:block">English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min). Your plan will not include Science.</span></span>
           </label>
           <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
@@ -794,9 +794,9 @@
     if (n === 4) {
       var act = S.exam === 'ACT';
       $('dx-title').innerHTML = (act ? 'Free ACT diagnostic, with Science' : 'Free ' + S.exam + ' diagnostic') + ' <span class="tag">Free</span>';
-      $('dx-sub').textContent = act ? '171 questions, about 2 hrs 45 min. Take it all at once or one section at a time.' : 'A short set of questions from each section';
-      $('dx-facts').textContent = (act ? 'English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min), Science 40 (40 min). ' : '') + 'We use your results to give more time to weaker sections. (Mockup: sample results are used.)';
-      $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. The diagnostic shows which sections need the most time.' : 'A short diagnostic shows which sections need the most time.';
+      $('dx-sub').textContent = act ? '32 questions, about 32 minutes. You can choose a shorter version when you start.' : 'A short set of questions from each section';
+      $('dx-facts').textContent = (act ? 'English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min), Science 8 (8 min). ' : '') + 'We use your results to give more time to weaker sections. (Mockup: sample results are used.)';
+      $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. Our question bank is still growing, so this diagnostic is shorter than the real test.' : 'A short diagnostic shows which sections need the most time.';
       $('dx-nosci-opt').hidden = !act;
       if (!act && S.diag === 'nosci') { S.diag = null; $('dx-nosci').checked = false; }
     }
