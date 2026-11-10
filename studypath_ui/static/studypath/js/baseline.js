@@ -23,6 +23,15 @@
     $('bx-head').textContent = 'Question ' + (i + 1) + ' of ' + qs.length +
       ' · Section ' + (sections.indexOf(q.section) + 1) + ' of ' + sections.length;
     $('bx-type').textContent = q.section;
+    // Passages are HTML from the question bank (paragraphs and data tables), so they're inserted
+    // as HTML; everything the student or browser supplies is still set as text.
+    var p = q.passage && data.passages[q.passage], passageBox = $('bx-passage');
+    passageBox.hidden = !p;
+    if (p && passageBox.dataset.id !== String(q.passage)) {
+      passageBox.dataset.id = q.passage; passageBox.open = true;
+      $('bx-ptitle').textContent = p.title;
+      $('bx-pbody').innerHTML = p.content;
+    }
     $('bx-text').textContent = q.text;
     var box = $('bx-choices');
     box.textContent = '';

@@ -215,3 +215,67 @@ class OnboardingSaveTests(TestCase):
 
     def test_new_student_goes_to_onboarding_first(self):
         self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:onboarding"))
+
+
+class PlanOverviewTests(TestCase):
+    """wp.plan_overview: the "Your plan is ready" numbers on the baseline results page."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from assessments import baseline
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="overview@example.com", password="studypath123")
+        exam = baseline.baseline_exam()
+        # Mondays, Wednesdays and Saturdays free; the weekly timed test on Friday.
+        StudyProfile.objects.create(
+            user=cls.user, exam=exam, target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60), practice_test_weekday=4,
+            weekly_availability={"0": 120, "2": 120, "4": 60, "5": 180},
+        )
+        attempt = baseline.start(cls.user, exam, "short")
+        for q in baseline.questions_for(attempt):
+            if q["section"] != "Math":
+                right = attempt.responses.get(question_id=q["id"]).question.choices.get(is_correct=True)
+                baseline.save_answer(attempt, q["id"], right.id)
+        baseline.finish(attempt)
+        cls.results = baseline.results(attempt)
+
+    def overview(self):
+        return wp.plan_overview(wp.active_plan(self.user), self.results)
+
+    def test_profile_numbers(self):
+        o = self.overview()
+        self.assertEqual((o["exam"], o["target"], o["weekly"], o["test_day"]), ("ACT", 30, "6 hrs", "Friday"))
+        self.assertEqual(o["weeks_left"], 9)  # 60 days, rounded up
+        self.assertEqual(o["study_days"], 3)
+
+    def test_weakest_section_is_the_biggest_focus(self):
+        o = self.overview()
+        self.assertEqual(o["focus"], "Math")  # every Math answer was wrong
+        self.assertEqual(o["weakest"]["name"], "Math")
+        math = next(s for s in o["sections"] if s["name"] == "Math")
+        self.assertTrue(math["focus"])
+        self.assertEqual(math["width"], 100)
+        self.assertEqual(math["correct"], 0)
+        self.assertLessEqual(len(o["weak_topics"]), wp.WEAK_TOPICS_SHOWN)
+
+    def test_days_include_the_timed_test(self):
+        days = self.overview()["days"]
+        self.assertEqual([d["date"] for d in days], sorted(d["date"] for d in days))
+        tests = [d for d in days if d["test"]]
+        self.assertEqual(len(tests), 1)
+        self.assertEqual(tests[0]["date"].weekday(), 4)
+        self.assertEqual(tests[0]["sessions"], ["Timed practice test"])
+        self.assertEqual(sum(d["minutes"] for d in days), 360)
+
+    def test_a_tie_has_no_biggest_focus(self):
+        plan = wp.active_plan(self.user)
+        plan.tasks.all().delete()
+        for i, section in enumerate(plan.study_profile.exam.sections.order_by("display_order")):
+            plan.tasks.create(exam_section=section, scheduled_date=plan.start_date, planned_duration_minutes=60, sequence_order=i)
+        o = wp.plan_overview(plan, self.results)
+        self.assertIsNone(o["focus"])
+        self.assertFalse(any(s["focus"] for s in o["sections"]))
+
+    def test_length_format(self):
+        self.assertEqual([wp.length(m) for m in (30, 60, 90, 360)], ["30m", "1 hr", "1h 30m", "6 hrs"])

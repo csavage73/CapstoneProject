@@ -1,0 +1,100 @@
+{% extends "studypath/base.html" %}
+{% block title %}Test scores{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include "studypath/_nav.html" with current="history" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a></div>
+    </div>
+
+    <h1 class="hs-title">History</h1>
+    <nav class="hs-tabs" aria-label="History view">
+      <a href="{% url 'studypath:history' %}">Calendar</a>
+      <a href="{% url 'studypath:history_scores' %}" aria-current="page">Test scores</a>
+    </nav>
+
+    {% if not h.tests %}
+      <section class="card">
+        <h2>No test scores yet</h2>
+        <p class="goal-note">Finish a test and your scores will show up here.</p>
+      </section>
+    {% else %}
+      <div class="hs-stats">
+        <section class="card"><b>{{ h.latest|default:"–" }}</b><span>Latest composite</span></section>
+        <section class="card">
+          {% if h.change is not None %}
+            <b class="{% if h.change > 0 %}hs-up{% elif h.change < 0 %}hs-down{% endif %}">{% if h.change > 0 %}+{% endif %}{{ h.change }}</b>
+          {% else %}<b>–</b>{% endif %}
+          <span>Since diagnostic</span>
+        </section>
+        <section class="card"><b>{{ h.tests|length }}</b><span>Test{{ h.tests|length|pluralize }} taken</span></section>
+      </div>
+
+      <section class="card bx-break">
+        <h2>Composite score over time</h2>
+        <p class="goal-note">{% if h.chart.target %}The dashed line is your target score, {{ h.chart.target }}.{% else %}On the {{ h.low }} to {{ h.high }} scale.{% endif %}</p>
+        <svg class="hs-chart" viewBox="0 0 320 140" role="img" aria-label="{{ h.chart.label }}">
+          <g stroke="var(--line)"><line x1="10" y1="120" x2="310" y2="120"/><line x1="10" y1="10" x2="310" y2="10"/></g>
+          {% if h.chart.target_y is not None %}
+            <line x1="10" x2="310" y1="{{ h.chart.target_y }}" y2="{{ h.chart.target_y }}" stroke="var(--green)" stroke-width="2" stroke-dasharray="6 5"/>
+          {% endif %}
+          {% if h.chart.points|length > 1 %}
+            <polyline fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" points="{{ h.chart.polyline }}"/>
+          {% endif %}
+          {% for p in h.chart.points %}
+            <circle cx="{{ p.x }}" cy="{{ p.y }}" r="5" fill="var(--blue)"><title>{{ p.date|date:"M j" }}: {{ p.score }}</title></circle>
+            <text x="{{ p.x }}" y="136" text-anchor="middle">{{ p.date|date:"M j" }}</text>
+          {% endfor %}
+        </svg>
+      </section>
+
+      {% if h.latest_sections %}
+        <section class="card bx-break">
+          <h2>Latest test by section</h2>
+          <ul>
+            {% for s in h.latest_sections %}
+              <li>
+                <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.score }}</span></div>
+                <div class="bar{% if s.lowest %} hs-low{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if h.weakest %}
+        <section class="card bx-break">
+          <h2>Weakest topics</h2>
+          <p class="goal-note">Percent correct across your tests and practice drills.</p>
+          <ul>
+            {% for t in h.weakest %}
+              <li>
+                <div class="goal-head"><b>{{ t.name }}</b><span>{{ t.percent }}%</span></div>
+                <div class="bar hs-low"><i style="width: {{ t.percent }}%"></i></div>
+              </li>
+            {% endfor %}
+          </ul>
+          <a class="hs-link" href="{% url 'studypath:practice' %}">Practice these topics</a>
+        </section>
+      {% endif %}
+
+      <section class="card bx-break">
+        <h2>Past tests</h2>
+        <div class="hs-scroll">
+          <table class="hs-table">
+            <thead><tr><th>Date</th><th>Type</th>{% for name in h.columns %}<th class="c">{{ name }}</th>{% endfor %}<th class="c">Composite</th></tr></thead>
+            <tbody>
+              {% for t in h.tests %}
+                <tr><td>{{ t.date|date:"M j, Y" }}</td><td>{{ t.type }}</td>{% for score in t.sections %}<td class="c">{{ score|default_if_none:"–" }}</td>{% endfor %}<td class="c"><b>{{ t.composite|default_if_none:"–" }}</b></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="bx-note">Unofficial practice scores, estimated from your answers on the {{ h.low }} to {{ h.high }} scale.</p>
+      </section>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

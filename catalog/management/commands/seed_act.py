@@ -1,9 +1,9 @@
-"""Load the ACT exam, its sections and a starter set of questions.
+"""Load the ACT exam, its sections, passages and question bank.
 
     python manage.py seed_act
 
 Safe to run more than once: anything already loaded is left alone, except that questions
-loaded before they had topics get their topic filled in.
+loaded before they had a topic, explanation or passage get those filled in.
 """
 
 import json
@@ -12,13 +12,13 @@ from pathlib import Path
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from catalog.models import AnswerChoice, Exam, ExamSection, Question, Topic
+from catalog.models import AnswerChoice, Exam, ExamSection, Passage, Question, Topic
 
 DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "act_sample_questions.json"
 
 
 class Command(BaseCommand):
-    help = "Load the ACT exam and sample questions for the baseline exam."
+    help = "Load the ACT exam and its question bank."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -28,22 +28,41 @@ class Command(BaseCommand):
             code=info["code"],
             defaults={k: info[k] for k in ("name", "min_score", "max_score", "description")},
         )
-        added = tagged = 0
+        added = updated = passages_added = 0
         for order, sec in enumerate(data["sections"]):
             section, _ = ExamSection.objects.get_or_create(
                 exam=exam, name=sec["name"],
                 defaults={"weight_percentage": sec["weight"], "display_order": order},
             )
+            # Questions name their passage by title.
+            passages = {}
+            for p in sec.get("passages", []):
+                passage, created = Passage.objects.get_or_create(
+                    exam_section=section, title=p["title"], defaults={"content": p["content"]},
+                )
+                passages[p["title"]] = passage
+                passages_added += created
             for q in sec["questions"]:
                 topic, _ = Topic.objects.get_or_create(exam_section=section, name=q["topic"])
+                passage = passages[q["passage"]] if q.get("passage") else None
+                explanation = q.get("explanation", "")
                 question, created = Question.objects.get_or_create(
-                    exam_section=section, prompt_text=q["text"], defaults={"topic": topic},
+                    exam_section=section, prompt_text=q["text"],
+                    defaults={"topic": topic, "passage": passage, "explanation": explanation},
                 )
                 if not created:
+                    fill = {}
                     if question.topic_id is None:
-                        question.topic = topic
-                        question.save(update_fields=["topic"])
-                        tagged += 1
+                        fill["topic"] = topic
+                    if passage and question.passage_id is None:
+                        fill["passage"] = passage
+                    if explanation and not question.explanation:
+                        fill["explanation"] = explanation
+                    if fill:
+                        for field, value in fill.items():
+                            setattr(question, field, value)
+                        question.save(update_fields=list(fill))
+                        updated += 1
                     continue
                 AnswerChoice.objects.bulk_create(
                     AnswerChoice(question=question, choice_text=text, display_order=i, is_correct=i == q["answer"])
@@ -51,5 +70,6 @@ class Command(BaseCommand):
                 )
                 added += 1
         self.stdout.write(self.style.SUCCESS(
-            f"{exam.code}: added {added} questions, gave {tagged} existing questions a topic."
+            f"{exam.code}: added {added} questions and {passages_added} passages, "
+            f"filled in {updated} existing questions."
         ))

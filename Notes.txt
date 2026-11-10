@@ -1,0 +1,133 @@
+STUDYPATH - SETUP NOTES FOR THE TEAM
+====================================
+
+FLOW OF STUDY PATH:
+signup -> onboarding -> baseline exam -> results -- "Unlock my plan" -> payment -> stripe -> back to studypath -> ABOUT YOU -> dashboard
+
+The dashboard sends you to the first step you haven't finished, so if a page keeps
+redirecting you, it's because an earlier step isn't done.
+
+
+1. WHAT YOU NEED INSTALLED
+--------------------------
+- Python 3.12 or newer (Django 6 needs it). We use 3.13.
+- PostgreSQL (we use version 18) and pgAdmin, which comes with it.
+- Git.
+
+
+2. FIRST-TIME SETUP
+-------------------
+Run these from the CapstoneProject folder (the one with manage.py).
+Commands are for Windows PowerShell; Mac/Linux differences are noted.
+
+  a) Make a virtual environment and install the packages:
+       python -m venv .venv
+       .venv\Scripts\Activate.ps1          (Mac/Linux: source .venv/bin/activate)
+       pip install -r requirements.txt
+
+     If PowerShell blocks Activate.ps1, run this once:
+       Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+  b) Create an empty database in pgAdmin:
+       Servers > PostgreSQL > Databases > right-click > Create > Database
+       Name it anything, e.g. studypath
+
+  c) Make your .env file (it holds your own passwords and is never committed):
+       copy .env.example .env               (Mac/Linux: cp .env.example .env)
+     Then edit .env:
+       DATABASE_URL=postgres://postgres:YOUR_PG_PASSWORD@localhost:5432/studypath
+       STRIPE_PUBLISHABLE_KEY=   and   STRIPE_SECRET_KEY=
+     Get the Stripe TEST keys from the team privately (never commit them).
+     Without them the payment page says subscriptions are unavailable.
+       GEMINI_API_KEY=   (for Dewey, the chat) Make your own free key at
+       https://aistudio.google.com/apikey . Without it Dewey says it isn't available.
+
+  d) Build the tables and load the question bank:
+       python manage.py migrate
+       python manage.py seed_act
+     seed_act loads the ACT exam, sections, topics, 114 questions and 6 Science
+     passages from catalog/data/act_sample_questions.json. Safe to run again.
+
+  e) Make an admin login for http://127.0.0.1:8000/admin/ :
+       python manage.py createsuperuser
+
+  f) Create the Pro plan row (needed for the payment page; it's data, not code,
+     so it doesn't come with git pull). Run:
+       python manage.py shell
+     then paste:
+       from django.conf import settings
+       from billing.models import Plan
+       Plan.objects.update_or_create(name="StudyPath Pro", defaults={
+           "stripe_price_id": settings.STRIPE_PRO_PAYMENT_LINK_PRICE_ID,
+           "price_cents": 999, "currency": "USD", "billing_interval": "monthly", "is_active": True})
+       exit()
+
+  g) Start the site:
+       python manage.py runserver
+     Open http://127.0.0.1:8000/ and sign up.
+
+
+3. EVERY TIME YOU PULL
+----------------------
+       git pull
+       pip install -r requirements.txt     (only if requirements.txt changed)
+       python manage.py migrate
+       python manage.py seed_act           (only if the question file changed)
+
+If git says "invalid reference" for someone's new branch, run  git fetch  first.
+
+
+4. PAYING WHILE DEVELOPING
+--------------------------
+Paying with Stripe test mode (no real money):
+- On the payment page, tick the 18+ box and click Pay.
+- Card 4242 4242 4242 4242, any future date, any CVC, any ZIP.
+- After paying, Stripe sends you back to the site and the page confirms it.
+
+
+5. RUNNING THE TESTS
+--------------------
+       python manage.py test
+All tests should pass (174 as of this note). The tests make their own
+temporary database, so they never touch your data. Run them before you push.
+
+
+6. WHERE THINGS LIVE
+--------------------
+Pages and routing      studypath_ui/views.py, studypath_ui/urls.py, studypath_ui/templates/studypath/
+Login / signup         core/views.py (the accounts app's views are an old unused copy)
+Baseline exam rules    assessments/baseline.py
+Practice drills        assessments/practice.py
+Weekly study plan      planning/weekly_plan.py
+Test scores page       progress/score_history.py
+Paywall check          billing/access.py   (Stripe itself: billing/views.py)
+Question bank          catalog/data/act_sample_questions.json -> loaded by seed_act
+Tests                  each app's tests.py
+Mockups                wireframes/ken/, wireframes/kirubel/  (reference only, Django doesn't serve them)
+
+Adding questions: add them to act_sample_questions.json (one category, one topic,
+4 choices, "answer" = position of the right choice counting from 0), then run seed_act.
+seed_act only ADDS questions. To fix or retire one, use the admin
+(uncheck is_active rather than deleting).
+
+
+7. NOT FINISHED YET
+-------------------
+- Dashboard data comes from studypath_ui/mock_backend.py (fake), see DATA_CONTRACT.md.
+- Plan, history calendar and log pages still show sample data from the wireframes.
+- The weekly study-time meter on the practice page is part of that mock.
+- Dewey (chat) answers with Gemini using the student's plan and scores; it can't change
+  anything. If replies stop working, Google may have retired the model: set
+  GEMINI_MODELS in .env, e.g. GEMINI_MODELS=gemini-3.5-flash,gemini-3.1-flash-lite
+  (Dewey tries them in order). The runserver console shows why a model failed.
+- Stripe webhook isn't set up locally (STRIPE_WEBHOOK_SECRET is empty). Checkout
+  still works; cancellations made in Stripe won't reach the app until it is.
+
+
+8. IF SOMETHING BREAKS
+----------------------
+"relation ... does not exist" / missing column    -> python manage.py migrate
+Practice page or exam has no questions              -> python manage.py seed_act
+Payment page says the Pro plan isn't configured     -> do step 2f
+Can't connect to the database                       -> check DATABASE_URL in .env and that PostgreSQL is running
+Stuck being redirected (onboarding/baseline/payment) -> finish that step; it's the flow working

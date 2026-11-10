@@ -20,6 +20,7 @@
       <div class="chips">
         <span class="chip s"><svg><use href="#i-flame"/></svg><span id="chip-streak-n"></span></span>
         <span class="chip c"><svg><use href="#i-cal"/></svg><span id="chip-days-n"></span></span>
+        <a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a>
       </div>
     </div>
 

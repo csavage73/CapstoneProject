@@ -1,0 +1,115 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPath: Start Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'studypath/css/account-flow.css' %}">
+</head>
+<body>
+{% include "studypath/_symbols.html" %}
+<div class="page">
+  {% include "studypath/_stage.html" with bubble="Great work on the diagnostic!" face="dw-confident" tagline="Unlock your plan." tagline_sub="Pro keeps your plan, drills, and practice tests going." %}
+  <section class="formside"><div class="formwrap">
+    <h1>Start StudyPath Pro</h1>
+    <p class="sub">Your free diagnostic is done. Subscribe to open your plan.</p>
+
+    <div class="card">
+      <h2>Pro plan</h2>
+      <div class="price" id="price">{% if price %}{{ price }} <small>/ {{ interval }}</small>{% else %}&nbsp;{% endif %}</div>
+      <ul class="ck">
+        <li>Personalized weekly study plan</li>
+        <li>Drills and weekly timed practice tests</li>
+        <li>Analytics and score history</li>
+        <li>AI chat assistant</li>
+      </ul>
+    </div>
+
+    {# Card details are entered on Stripe's own checkout page, never here. #}
+    <form id="form" novalidate>
+      {% csrf_token %}
+      <div class="field" id="f-age">
+        <label class="chk" for="age"><input id="age" type="checkbox"><span>I’m 18 or older, or a parent or guardian is approving this payment.</span></label>
+        <p class="err" id="e-age"></p>
+      </div>
+      <button class="btn" id="submit" type="submit">{% if price %}Pay {{ price }}{% else %}Continue to payment{% endif %}</button>
+    </form>
+    <p class="status" id="status" role="status"></p>
+    <p class="note">You’ll enter your card on Stripe’s secure checkout. Cancel anytime from your profile.</p>
+
+    <div class="links">
+      {% if attempt %}<a href="{% url 'studypath:baseline_results' attempt.id %}">See my results</a>{% endif %}
+      <a href="{% url 'studypath:profile' %}">My account</a>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+    </div>
+  </div></section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var url = '{% url "upgrade_pro" %}', next = '{% url "studypath:dashboard" %}';
+  var params = new URLSearchParams(window.location.search);
+  var btn = $('submit'), status = $('status'), age = $('age');
+
+  function mood(face, text, anim) {
+    $('hero-face').setAttribute('href', '#' + face); $('bubble').textContent = text;
+    $('hero').classList.remove('hop', 'shake');
+    if (anim) { void $('hero').offsetWidth; $('hero').classList.add(anim); }
+  }
+  function ageError(message) {
+    $('f-age').classList.toggle('has-err', !!message); $('e-age').textContent = message || '';
+    if (message) age.setAttribute('aria-invalid', 'true'); else age.removeAttribute('aria-invalid');
+  }
+
+  async function proRequest(options, withSession) {
+    var u = url;
+    if (withSession && params.get('session_id')) u += '?session_id=' + encodeURIComponent(params.get('session_id'));
+    var response = await fetch(u, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options));
+    if (response.redirected) throw new Error('Please log in again.');
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not reach subscriptions. Please try again.');
+    return data;
+  }
+
+  // On load, and when Stripe sends the student back: link the checkout, then go in once it's paid.
+  async function check(attempt) {
+    try {
+      var data = await proRequest(null, true), sub = data.subscription;
+      if (sub && sub.is_pro) {
+        mood('dw-confident', 'Payment done! Welcome to Pro!', 'hop');
+        status.textContent = 'You’re in! Opening the next step…';
+        window.location.assign(next); return;
+      }
+      btn.hidden = !data.can_upgrade;
+      if (params.get('checkout') === 'success') {
+        status.textContent = 'Confirming your payment…';
+        if (attempt < 5) setTimeout(function () { check(attempt + 1); }, 2000);
+        else status.textContent = 'Your payment is still being confirmed. Refresh in a minute.';
+      } else if (params.get('checkout') === 'canceled') {
+        status.textContent = 'Checkout canceled. You have not been charged.';
+      } else if (!data.can_upgrade) {
+        status.textContent = 'Your subscription needs attention. Update your payment method in My account.';
+      }
+    } catch (error) { status.textContent = error.message; }
+  }
+  check(0);
+
+  age.addEventListener('change', function () { ageError(); if (age.checked) mood('dw-happy', 'Thanks for confirming!'); });
+  $('form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!age.checked) { ageError('Check the box to continue.'); mood('dw-stressed', 'One box to check first!', 'shake'); return; }
+    btn.disabled = true; status.textContent = 'Opening Stripe Checkout…';
+    try {
+      var token = $('form').querySelector('[name="csrfmiddlewaretoken"]').value;
+      var data = await proRequest({ method: 'POST', headers: { 'X-CSRFToken': token } });
+      window.location.assign(data.url);
+    } catch (error) { status.textContent = error.message; btn.disabled = false; mood('dw-stressed', 'Hmm, that didn’t work.', 'shake'); }
+  });
+})();
+</script>
+</body>
+</html>

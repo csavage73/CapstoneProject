@@ -293,6 +293,7 @@
     .chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14.5px; padding: 6px 12px; border-radius: 12px; }
     .chip.s { color: var(--orange); background: var(--orange-tint); }
     .chip.c { color: var(--blue); background: var(--blue-tint); }
+    .chip.pf { color: var(--ink-soft); background: var(--lock); }  /* Profile: the bottom bar has no room for it */
     .chip svg { width: 18px; height: 18px; }
     .center { padding-top: 18px; padding-bottom: 8px; }
     .widgets { padding-top: 10px; padding-bottom: 110px; }
@@ -482,6 +483,7 @@
 .bx-q { white-space: pre-line; font-size: 18px; font-weight: 800; }
 .bx-q:focus { outline: none; }
 .bx-save { min-height: 1.5em; margin-top: 12px; font-size: 13.5px; color: var(--ink-soft); }
+#bx-pbody { overflow-x: auto; }  /* wide data tables scroll instead of widening the page */
 .l-foot .bx-back { width: auto; margin-right: auto; padding-left: 26px; padding-right: 26px; }
 .bx-back:disabled { opacity: .4; cursor: not-allowed; }
 .l-time.bx-low { color: var(--red); }
@@ -500,6 +502,80 @@
   .bx-hero h1 { font-size: 23px; }
   .l-foot .bx-back { width: auto; flex: 1; } .l-foot .l-btn { flex: 1; width: auto; }
 }
+
+/* ---- History: Test scores tab (history_scores.html, from Kirubel's wireframe) ---- */
+.hs-title { font-size: 28px; font-weight: 900; line-height: 1.2; }
+.hs-tabs { display: flex; gap: 8px; margin: 12px 0 18px; }
+.hs-tabs a { padding: 10px 18px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; color: var(--ink-soft); font-weight: 800; text-decoration: none; }
+.hs-tabs a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+.hs-tabs a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.hs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.hs-stats .card { text-align: center; }
+.hs-stats b { display: block; font-size: 28px; font-weight: 900; }
+.hs-stats span { color: var(--ink-soft); font-size: 14px; }
+.hs-up { color: var(--green); }
+.hs-down { color: var(--red); }
+.hs-chart { width: 100%; height: auto; margin-top: 12px; }
+.hs-chart text { fill: var(--ink-soft); font-size: 11px; font-weight: 700; }
+.bar.hs-low i { background: var(--orange); }
+.hs-link { display: inline-block; margin-top: 14px; color: var(--blue); font-weight: 800; }
+.hs-scroll { overflow-x: auto; margin-top: 12px; }
+.hs-table { width: 100%; border-collapse: collapse; min-width: 520px; }
+.hs-table th, .hs-table td { padding: 10px 8px; text-align: left; border-bottom: 2px solid var(--line); }
+.hs-table th { color: var(--ink-soft); font-size: 14px; }
+.hs-table .c { text-align: center; }
+
+/* ---- Baseline results: "Your plan is ready" (moved from onboarding's plan screen) ---- */
+.pr { margin-top: 16px; }
+.pr-head { display: flex; align-items: center; gap: 16px; }
+.pr-head svg { width: 96px; height: 96px; flex: none; }
+.pr-head .bubble { margin: 0; }
+.pr-title { font-size: 28px; font-weight: 900; line-height: 1.2; margin-top: 14px; }
+.pr-sub { color: var(--ink-soft); margin-top: 6px; }
+.pr-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+.pr-tile { background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; padding: 14px 16px; }
+.pr-tile .k { color: var(--ink-soft); font-size: 12.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.pr-tile .v { font-size: 22px; font-weight: 900; line-height: 1.15; margin-top: 4px; }
+.pr-tile .s { color: var(--ink-soft); font-size: 13.5px; }
+.pr-bars { display: grid; gap: 14px; margin-top: 14px; }
+.pr-track { height: 18px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.pr-track i { display: block; height: 100%; border-radius: 99px; background: var(--bc); box-shadow: inset 0 -4px 0 rgba(0,0,0,.14); }
+.pr-flag { font-size: 11.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; background: var(--orange); color: var(--on-solid); padding: 2px 8px; border-radius: 8px; margin-left: 8px; }
+.pr-why { margin-top: 16px; }
+.pr-why b { font-weight: 900; }
+.pr-week { display: grid; gap: 10px; margin-top: 14px; }
+.pr-day { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.pr-day b { font-weight: 900; }
+.pr-day .len { color: var(--ink-soft); font-size: 14px; white-space: nowrap; }
+.pr-day.test { background: var(--orange-tint); border-color: var(--orange); }
+@media (max-width: 640px) {
+  .pr-tiles { grid-template-columns: 1fr 1fr; }
+  .pr-head svg { width: 76px; height: 76px; }
+  .pr-title { font-size: 23px; }
+  .pr-day { grid-template-columns: 44px 1fr; }
+  .pr-day .len { grid-column: 2; }
+}
+
+/* ---- Chat with Dewey (chat.html, from Kirubel's wireframe) ---- */
+.dw-sub { color: var(--ink-soft); margin: 6px 0 16px; }
+.dw-ask { display: flex; align-items: center; gap: 12px; }
+.dw-ask svg { width: 64px; height: 64px; flex: none; }
+.dw-ask .bubble { margin: 0; }
+.dw-log { display: flex; flex-direction: column; gap: 10px; min-height: 220px; max-height: 60vh; overflow-y: auto; margin: 16px 0 12px; padding-right: 4px; }
+.dw-msg { max-width: 85%; padding: 12px 16px; border-radius: 18px; border: 2px solid var(--line); border-bottom-width: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.dw-msg.me { align-self: flex-end; background: var(--blue-tint); border-color: var(--blue); }
+.dw-msg.ai { align-self: flex-start; background: var(--card); }
+.dw-msg.wait { color: var(--ink-soft); font-style: italic; }
+.dw-sug { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.dw-sug[hidden] { display: none; }
+.dw-sug button { font: inherit; font-weight: 800; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 14px; cursor: pointer; text-align: left; }
+.dw-sug button:hover { background: var(--blue-tint); }
+.dw-send { display: flex; gap: 10px; }
+.dw-send input { flex: 1; min-width: 0; font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 13px 16px; min-height: 54px; }
+.dw-send input:focus { outline: none; border-color: var(--blue); background: var(--blue-tint); }
+.dw-send .l-btn { width: auto; }
+.dw-status { min-height: 1.4em; margin-top: 8px; color: var(--red); font-size: 14px; font-weight: 800; }
+.dw-new { margin-top: 12px; width: 100%; font-family: inherit; cursor: pointer; }
 
 /* big screens */
 @media (min-width: 1500px) { .layout { zoom: 1.2; } }

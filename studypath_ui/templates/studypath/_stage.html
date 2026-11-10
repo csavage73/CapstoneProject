@@ -1,0 +1,14 @@
+{% comment %}
+Left half of the full-screen account steps: logo, Dewey with a speech bubble, and a tagline.
+Pass bubble, face (dw-happy|dw-confident|...), tagline and tagline_sub.
+{% endcomment %}
+<section class="stage">
+  <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="M9 19c2 6 14 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="11" r="3" fill="#fff"/></svg>StudyPath</a>
+  <div class="bubble" id="bubble" aria-live="polite">{{ bubble }}</div>
+  <div class="hero" id="hero">
+    <svg class="dewey" viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="hero-face" href="#{{ face }}" width="100" height="100"/></svg>
+    <svg class="books" viewBox="0 0 300 120" aria-hidden="true"><rect x="40" y="70" width="220" height="42" rx="10" fill="var(--book1)"/><rect x="58" y="80" width="170" height="6" rx="3" fill="#fff" opacity=".55"/><rect x="70" y="32" width="190" height="40" rx="10" fill="var(--book2)"/><rect x="88" y="44" width="120" height="6" rx="3" fill="#fff" opacity=".55"/><rect x="80" y="2" width="160" height="34" rx="10" fill="var(--book3)"/><rect x="98" y="13" width="90" height="6" rx="3" fill="#fff" opacity=".55"/></svg>
+  </div>
+  <p class="tagline">{{ tagline }}</p>
+  <p class="tagline-sub">{{ tagline_sub }}</p>
+</section>

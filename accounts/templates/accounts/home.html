@@ -1,7 +1,7 @@
 <h1>StudyPath</h1>
 {% if user.is_authenticated %}
     <p>Welcome, {{ user.display_name|default:user.email }}!</p>
-    <a href="{% url 'logout' %}">Log out</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" style="background:none;border:0;padding:0;font:inherit;color:LinkText;text-decoration:underline;cursor:pointer">Log out</button></form>
 {% else %}
     <p><a href="{% url 'login' %}">Log in</a> or <a href="{% url 'signup' %}">Sign up</a></p>
 {% endif %}

@@ -204,9 +204,11 @@ def plan_week(sections, weekly_minutes, days):
 # --------------------------------------------------------------------------- database
 
 def latest_scores(user, exam):
-    """Section and topic scores from the student's most recent scored test on this exam."""
+    """Section and topic scores from the student's most recent scored test on this exam.
+    Practice drills don't count: one covers a single topic, not the whole exam."""
     latest = (
         PracticeScore.objects.filter(user=user, exam_section__exam=exam, test_attempt__isnull=False)
+        .exclude(source=PracticeScore.Source.SAMPLE_SET)
         .order_by("-recorded_at", "-id").values_list("test_attempt_id", flat=True).first()
     )
     if latest is None:
@@ -269,6 +271,77 @@ def build_week_plan(user, start=None):
 
 def active_plan(user):
     return StudyPlan.objects.filter(user=user, status=StudyPlan.Status.ACTIVE).first()
+
+
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+WEAK_TOPICS_SHOWN = 3
+
+
+def length(minutes):
+    """'1h 30m', '45m', '6 hrs' — how the plan screens write a length of time."""
+    hours, rest = divmod(int(minutes), 60)
+    if not rest:
+        return f"{hours} hr" if hours == 1 else f"{hours} hrs"
+    return f"{hours}h {rest}m" if hours else f"{rest}m"
+
+
+def plan_overview(plan, results):
+    """What the baseline results page shows under "Your plan is ready": the profile's key
+    numbers, weekly time per section next to that section's exam score, why the biggest focus
+    was chosen, and the plan's days. `results` is assessments.baseline.results() for the exam
+    the plan was built from."""
+    profile = plan.study_profile
+    tasks = list(plan.tasks.select_related("exam_section", "topic").order_by("scheduled_date", "sequence_order"))
+
+    minutes = {}
+    for t in tasks:
+        minutes[t.exam_section.name] = minutes.get(t.exam_section.name, 0) + t.planned_duration_minutes
+    most = max(minutes.values(), default=0)
+    leaders = [name for name, m in minutes.items() if m == most]
+    focus = leaders[0] if most and len(leaders) == 1 else None  # a tie has no biggest focus
+    sections = [
+        {
+            "name": s["name"], "minutes": minutes.get(s["name"], 0), "length": length(minutes.get(s["name"], 0)),
+            "correct": s["correct"], "total": s["total"],
+            "width": round(100 * minutes.get(s["name"], 0) / most) if most else 0,
+            "focus": s["name"] == focus,
+        }
+        for s in results["sections"]
+    ]
+
+    weakest = results["weakest"]
+    weak_topics = sorted(weakest["topics"], key=lambda t: (t["percent"], t["name"]))[:WEAK_TOPICS_SHOWN] if weakest else []
+
+    days = {}
+    for t in tasks:
+        day = days.setdefault(t.scheduled_date, {"date": t.scheduled_date, "test": False, "sessions": [], "minutes": 0})
+        day["sessions"].append(t.exam_section.name + (f": {t.topic.name}" if t.topic else ""))
+        day["minutes"] += t.planned_duration_minutes
+    # The weekly timed test isn't a study session, so it has no task; show its day anyway.
+    if profile.practice_test_weekday is not None:
+        day = plan.start_date
+        while day <= plan.end_date:
+            if day.weekday() == profile.practice_test_weekday and day not in days:
+                days[day] = {"date": day, "test": True, "sessions": ["Timed practice test"], "minutes": 0}
+            day += timedelta(days=1)
+    for day in days.values():
+        day["length"] = length(day["minutes"]) if day["minutes"] else ""
+
+    days_left = (profile.exam_date - timezone.localdate()).days
+    return {
+        "exam": profile.exam.code,
+        "exam_date": profile.exam_date,
+        "weeks_left": max(0, -(-days_left // 7)),  # rounded up: 10 days is 2 weeks to go
+        "weekly": length(profile.weekly_study_hours * 60),
+        "study_days": sum(1 for d in days.values() if not d["test"]),
+        "target": int(profile.target_score),
+        "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else None,
+        "sections": sections,
+        "focus": focus,
+        "weakest": weakest,
+        "weak_topics": weak_topics,
+        "days": [days[d] for d in sorted(days)],
+    }
 
 
 # --------------------------------------------------------------------------- onboarding

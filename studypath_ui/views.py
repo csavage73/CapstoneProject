@@ -11,27 +11,36 @@ JSON shapes (documented in DATA_CONTRACT.md). You should not need to touch the t
 CSS or JS. Look for the TODO(backend) markers.
 """
 import json
-from itertools import groupby
+from functools import wraps
 
+from django import forms
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import AVATAR_CHOICES
 from assessments import baseline as baseline_exam
+from assessments import practice as drills
 from assessments.models import TestAttempt
+from billing.access import has_active_pro
+from billing.models import Plan
+from catalog.models import Topic
 from planning import weekly_plan
 from planning.models import StudyProfile
+from progress import score_history
+from support import dewey
 
 from . import mock_backend as backend  # TODO(backend): swap for real queries
 
 
-# TODO(backend): add @login_required to every view in this file, plus a check for an ACTIVE Pro
-# subscription (see "Access gate" in DATA_CONTRACT.md). Unpaid students go to the payment screen.
+# Access gate (see DATA_CONTRACT.md): onboarding and the baseline only need a login; everything
+# after them also needs an ACTIVE Pro subscription. Unpaid students go to the payment screen.
 
 def _onboarding_redirect(request):
     """New students do onboarding, then the baseline exam, before they see anything else.
@@ -43,12 +52,39 @@ def _onboarding_redirect(request):
     return None
 
 
+def pro_required(view):
+    """Pages need onboarding and the baseline done (else they redirect there) and an active Pro
+    subscription (else they go to the dashboard, which routes to payment). API calls get a 403."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        is_api = request.path.startswith(reverse("studypath:api_dashboard").rsplit("dashboard/", 1)[0])
+        if not is_api:
+            guard = _onboarding_redirect(request)
+            if guard:
+                return guard
+        if has_active_pro(request.user):
+            return view(request, *args, **kwargs)
+        if is_api:
+            return JsonResponse({"error": "subscription_required"}, status=403)
+        return redirect("studypath:dashboard")  # dashboard decides: payment or "about you"
+    return login_required(wrapper)
+
+
+@login_required
 @ensure_csrf_cookie
 def dashboard(request):
-    if request.user.is_authenticated:
-        guard = _onboarding_redirect(request)
-        if guard:
-            return guard
+    # New students do onboarding, the baseline exam, payment and "about you", in that order,
+    # before they see anything else.
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
+    if not has_active_pro(request.user):
+        url = reverse("studypath:payment")
+        if request.GET:  # keep ?checkout=success&session_id=... from the Stripe redirect
+            url += "?" + request.GET.urlencode()
+        return redirect(url)
+    if request.user.about_you_done_at is None:
+        return redirect("studypath:about_you")
     context = {
         "dashboard": backend.get_dashboard(request),
         "config": {
@@ -65,8 +101,67 @@ def dashboard(request):
     return render(request, "studypath/dashboard.html", context)
 
 
+@pro_required
 def coming_soon(request, page_title):
     return render(request, "studypath/coming_soon.html", {"page_title": page_title})
+
+
+# --------------------------------------------------------------------------- after the baseline
+
+INTERVALS = {Plan.BillingInterval.MONTHLY: "month", Plan.BillingInterval.YEARLY: "year"}
+
+
+@login_required
+@ensure_csrf_cookie
+def payment(request):
+    """The paywall. The Pay button gets a Stripe Checkout link from billing's upgrade_pro, and
+    the page checks back with it when Stripe sends the student here (see payment.html)."""
+    if has_active_pro(request.user) or not baseline_exam.has_baseline(request.user):
+        return redirect("studypath:dashboard")  # nothing to pay for (yet): dashboard routes them
+    plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first()
+    return render(request, "studypath/payment.html", {
+        "price": f"${plan.price_cents / 100:.2f}" if plan else None,
+        "interval": INTERVALS.get(plan.billing_interval, plan.billing_interval) if plan else None,
+        "attempt": baseline_exam.latest_completed(request.user),
+    })
+
+
+class AboutYouForm(forms.ModelForm):
+    class Meta:
+        model = get_user_model()
+        fields = ["year_in_school", "school_name"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["year_in_school"].required = True
+        self.fields["year_in_school"].error_messages["required"] = "Pick your year in school."
+
+
+@pro_required
+def about_you(request):
+    """Asked once after paying. Continue saves the answers; Skip just marks it as asked."""
+    form = AboutYouForm(instance=request.user)
+    if request.method == "POST":
+        user = request.user
+        if "skip" not in request.POST:
+            form = AboutYouForm(request.POST, instance=user)
+            if not form.is_valid():
+                return render(request, "studypath/about_you.html", _about_you_context(form), status=400)
+            user = form.save(commit=False)
+        user.about_you_done_at = timezone.now()
+        user.save(update_fields=["year_in_school", "school_name", "about_you_done_at", "updated_at"])
+        return redirect("studypath:dashboard")
+    return render(request, "studypath/about_you.html", _about_you_context(form))
+
+
+def _about_you_context(form):
+    years = form.fields["year_in_school"].choices
+    return {
+        "form": form,
+        # Chips show "9th" for "9th grade"; the blank "---------" choice is left out.
+        "years": [(value, label.replace(" grade", "")) for value, label in years if value],
+        "selected": form["year_in_school"].value(),
+    }
 
 
 # Pages built from the wireframes. They still show the wireframes' sample data and save
@@ -91,9 +186,10 @@ def onboarding(request):
 
 @login_required
 def about(request):
-    # GET shows Tell us about you. POST (JSON) saves the Dewey picture the student picked.
+    # GET: "Tell us about you" is about_you now (it also saves year and school).
+    # POST (JSON) saves the Dewey picture the student picked; the Profile page uses it.
     if request.method != "POST":
-        return render(request, "studypath/about.html")
+        return redirect("studypath:about_you")
     try:
         data = _body(request)
     except _BadRequest as e:
@@ -106,39 +202,55 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
-@login_required
+@pro_required
 def plan(request):
-    guard = _onboarding_redirect(request)
-    if guard:
-        return guard
     return render(request, "studypath/plan.html")
 
 
-@login_required
+@pro_required
+@ensure_csrf_cookie
 def practice(request):
-    guard = _onboarding_redirect(request)
-    if guard:
-        return guard
-    return render(request, "studypath/practice.html")
+    menu = drills.drill_menu(request.user, baseline_exam.baseline_exam())
+    return render(request, "studypath/practice.html", {
+        "menu": menu,
+        "recommended": drills.recommended(menu),
+        "config": {"size": drills.DRILL_SIZE, "urls": {
+            # URLs contain a 0 where the id goes; the page swaps it for the real drill id.
+            "start": reverse("studypath:drill_start"),
+            "answer": reverse("studypath:drill_answer", args=[0]),
+            "finish": reverse("studypath:drill_finish", args=[0]),
+        }},
+    })
 
 
-@login_required
+@pro_required
 def history(request):
-    guard = _onboarding_redirect(request)
-    if guard:
-        return guard
     return render(request, "studypath/history.html")
 
 
-@login_required
+@pro_required
+@ensure_csrf_cookie
+def chat(request):
+    """Chat with Dewey (support/dewey.py): the ongoing conversation plus suggested questions."""
+    return render(request, "studypath/chat.html", {
+        "messages_so_far": dewey.messages(request.user),
+        "suggestions": dewey.SUGGESTIONS,
+        "max_length": dewey.MAX_MESSAGE_LENGTH,
+        "config": {"urls": {"send": reverse("studypath:chat_send"), "new": reverse("studypath:chat_new")}},
+    })
+
+
+@pro_required
+def history_scores(request):
+    return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
+
+
+@pro_required
 def log(request):
-    guard = _onboarding_redirect(request)
-    if guard:
-        return guard
     return render(request, "studypath/log.html")
 
 
-@login_required
+@login_required  # not paywalled: unpaid or lapsed students manage billing here
 def profile(request):
     guard = _onboarding_redirect(request)
     if guard:
@@ -193,6 +305,7 @@ def baseline_take(request, attempt_id):
         "exam": attempt.exam.code,
         "length": attempt.get_length_display(),
         "questions": baseline_exam.questions_for(attempt),
+        "passages": baseline_exam.passages_for(attempt),
         "seconds_left": baseline_exam.seconds_left(attempt),
         "urls": {"answer": reverse("studypath:baseline_answer", args=[attempt.id])},
     }
@@ -242,13 +355,12 @@ def baseline_results(request, attempt_id):
     attempt = _own_baseline(request, attempt_id)
     if not attempt.is_complete:
         return redirect("studypath:baseline_exam", attempt.id)
+    results = baseline_exam.results(attempt)
     plan = weekly_plan.active_plan(request.user)
-    week = []
-    if plan:
-        tasks = plan.tasks.select_related("exam_section", "topic").order_by("scheduled_date", "sequence_order")
-        week = [{"date": day, "tasks": list(items)} for day, items in groupby(tasks, key=lambda t: t.scheduled_date)]
     return render(request, "studypath/baseline_results.html", {
-        "attempt": attempt, "results": baseline_exam.results(attempt), "plan": plan, "week": week,
+        "attempt": attempt, "results": results, "plan": plan,
+        "overview": weekly_plan.plan_overview(plan, results) if plan else None,
+        "is_pro": has_active_pro(request.user),
     })
 
 
@@ -272,11 +384,98 @@ def _bad(message, status=400):
     return JsonResponse({"error": message}, status=status)
 
 
+# ---- Dewey chat (see support/dewey.py) ----
+
+@pro_required
+@require_POST
+def api_chat_send(request):
+    """Body: {"message": "..."}. Returns {"reply": "..."}; errors carry a message to show."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    message = data.get("message")
+    if not isinstance(message, str):
+        return _bad("message (string) is required.")
+    try:
+        return JsonResponse({"reply": dewey.ask(request.user, message)})
+    except dewey.DeweyError as e:
+        return _bad(str(e), e.status)
+
+
+@pro_required
+@require_POST
+def api_chat_new(request):
+    """Start a fresh conversation. Earlier chats are kept, just no longer shown."""
+    dewey.new_chat(request.user)
+    return JsonResponse({"ok": True})
+
+
+# ---- practice drills (see assessments/practice.py) ----
+
+def _own_drill(request, drill_id):
+    return get_object_or_404(
+        TestAttempt, id=drill_id, user=request.user, attempt_type=TestAttempt.AttemptType.SAMPLE_SET
+    )
+
+
+@pro_required
+@require_POST
+def api_drill_start(request):
+    """Body: {"topic_id": 7}. Returns the drill's questions WITHOUT the answers."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    topic_id = data.get("topic_id")
+    if not isinstance(topic_id, int) or isinstance(topic_id, bool):
+        return _bad("topic_id (int) is required.")
+    topic = get_object_or_404(Topic.objects.select_related("exam_section__exam"), id=topic_id)
+    attempt = drills.start_drill(request.user, topic)
+    if attempt is None:
+        raise Http404("That topic has no questions yet.")
+    return JsonResponse({
+        "drill": attempt.id,
+        "topic": topic.name,
+        "section": topic.exam_section.name,
+        "questions": baseline_exam.questions_for(attempt),
+        "passages": baseline_exam.passages_for(attempt),
+    })
+
+
+@pro_required
+@require_POST
+def api_drill_answer(request, drill_id):
+    """Body: {"question_id": 3, "choice_id": 12}. Says whether it was right, with the
+    explanation; the first answer to a question is the one that counts."""
+    attempt = _own_drill(request, drill_id)
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    question_id, choice_id = data.get("question_id"), data.get("choice_id")
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (question_id, choice_id)):
+        return _bad("question_id (int) and choice_id (int) are required.")
+    result = drills.answer(attempt, question_id, choice_id)
+    if result is None:
+        raise Http404("No such question or choice in this drill.")
+    return JsonResponse(result)
+
+
+@pro_required
+@require_POST
+def api_drill_finish(request, drill_id):
+    """Grade the drill and save its scores. Returns {"correct", "total", "percent"}."""
+    return JsonResponse(drills.finish(_own_drill(request, drill_id)))
+
+
+@pro_required
 @require_GET
 def api_dashboard(request):
     return JsonResponse(backend.get_dashboard(request))
 
 
+@pro_required
 @require_POST
 def api_session_start(request, session_id):
     """Begin (or restart) a session. Returns its questions WITHOUT the answers."""
@@ -288,6 +487,7 @@ def api_session_start(request, session_id):
     return JsonResponse({"session": session})
 
 
+@pro_required
 @require_POST
 def api_session_answer(request, session_id):
     """Grade one answer. Body: {"question_id": 3, "choice": "A"}."""
@@ -304,6 +504,7 @@ def api_session_answer(request, session_id):
     return JsonResponse(result)
 
 
+@pro_required
 @require_POST
 def api_session_complete(request, session_id):
     """Save study time. Body: {"seconds": 1260, "finished": true}.

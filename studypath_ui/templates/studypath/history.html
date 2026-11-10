@@ -92,6 +92,7 @@
   /* Nav */
   .side { position: sticky; top: 0; padding: 28px 0; display: flex; flex-direction: column; gap: 26px; }
   .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; color: var(--green); padding-left: 8px; }
+  .topbar { display: none; }
   .nav { display: flex; flex-direction: column; gap: 6px; }
   .nav a { display: flex; align-items: center; gap: 16px; padding: 11px 16px; border: 2px solid transparent; border-radius: 14px; font-weight: 800; font-size: 15.5px; color: var(--ink-soft); }
   .nav a:hover { background: var(--green-tint); }
@@ -101,6 +102,11 @@
   .center { padding: 28px 0 90px; min-width: 0; }
   h1 { font-size: 32px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
   .sub { margin-top: 6px; color: var(--ink-soft); }
+  /* Calendar / Test scores switch; same look as .hs-tabs in studypath.css */
+  .hs-tabs { display: flex; gap: 8px; margin-top: 14px; }
+  .hs-tabs a { padding: 10px 18px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; color: var(--ink-soft); font-weight: 800; text-decoration: none; }
+  .hs-tabs a[aria-current="page"] { background: var(--blue-tint); border-color: var(--blue); color: var(--blue); }
+  .hs-tabs a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 
   .controls { margin-top: 26px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
   .tabs { display: inline-flex; gap: 8px; }
@@ -241,6 +247,17 @@
     .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
     .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 11.5px; flex: 1; align-items: center; }
     .nav a.hide-m { display: none; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg); border-bottom: 2px solid var(--line);
+      margin: 0 -16px; padding: 12px 16px;
+    }
+    .topbar .logo { font-size: 22px; padding: 0; }
+    .chips { display: flex; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 12px; }
+    .chip.pf { color: var(--ink-soft); background: var(--lock, var(--line)); }
+    .chip svg { width: 18px; height: 18px; }
     .center { padding-top: 20px; padding-bottom: 8px; }
     .widgets { position: static; padding: 16px 0 110px; }
     h1 { font-size: 28px; }
@@ -400,8 +417,22 @@
   </aside>
 
   <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url "studypath:dashboard" %}" aria-label="StudyPath home">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M4 22 C10 22 10 12 16 12 S22 6 24 6" stroke="var(--green)" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="24" cy="6" r="3.2" fill="var(--blue)"/>
+        </svg>
+        StudyPath
+      </a>
+      <div class="chips"><a class="chip pf" href="{% url "studypath:profile" %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a></div>
+    </div>
     <h1>History</h1>
     <p class="sub" id="page-sub">Your sessions and how they felt, day by day.</p>
+    <nav class="hs-tabs" aria-label="History view">
+      <a href="{% url "studypath:history" %}" aria-current="page">Calendar</a>
+      <a href="{% url "studypath:history_scores" %}">Test scores</a>
+    </nav>
 
     <div class="controls">
       <div class="tabs" role="group" aria-label="View">

@@ -1,0 +1,377 @@
+import io
+import json
+from datetime import timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from assessments import baseline
+from assessments.models import TestAttempt
+from billing.models import Plan, Subscription
+from catalog.models import Question, Topic
+from planning.models import StudyProfile
+from progress import score_history
+from support import dewey
+
+User = get_user_model()
+
+
+def give_pro(user, status=Subscription.Status.ACTIVE, ends_in=timedelta(days=30)):
+    plan, _ = Plan.objects.get_or_create(name="StudyPath Pro", defaults={"price_cents": 2999})
+    now = timezone.now()
+    return Subscription.objects.create(
+        user=user, plan=plan, status=status,
+        current_period_start=now - timedelta(days=60), current_period_end=now + ends_in,
+    )
+
+
+class AfterBaselineTestCase(TestCase):
+    """A student who has done onboarding and finished a (blank) baseline, but hasn't paid."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="paywall@example.com", password="studypath123")
+        StudyProfile.objects.create(
+            user=cls.user, exam=baseline.baseline_exam(), target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={"0": 120, "2": 120, "4": 60, "5": 120},
+        )
+        cls.attempt = baseline.start(cls.user, baseline.baseline_exam(), "short")
+        baseline.finish(cls.attempt)
+        cls.results = reverse("studypath:baseline_results", args=[cls.attempt.id])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def finish_signup(self):
+        """Paid and past "Tell us about you": the dashboard opens."""
+        give_pro(self.user)
+        self.user.about_you_done_at = timezone.now()
+        self.user.save(update_fields=["about_you_done_at"])
+
+
+class PaywallTests(AfterBaselineTestCase):
+    def test_unpaid_student_goes_to_payment_after_baseline(self):
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:payment"))
+
+    def test_results_page_links_to_payment_not_dashboard(self):
+        page = self.client.get(self.results)
+        self.assertContains(page, reverse("studypath:payment"))
+        self.assertNotContains(page, "Continue to my dashboard")
+
+    def test_paid_student_sees_dashboard_and_results_link(self):
+        self.finish_signup()
+        self.assertEqual(self.client.get(reverse("studypath:dashboard")).status_code, 200)
+        page = self.client.get(self.results)
+        self.assertContains(page, "Continue to my dashboard")
+        self.assertNotContains(page, "Unlock my plan")
+
+    def test_lapsed_subscriptions_are_blocked(self):
+        for status, ends_in in [(Subscription.Status.CANCELED, timedelta(days=30)),
+                                (Subscription.Status.PAST_DUE, timedelta(days=30)),
+                                (Subscription.Status.ACTIVE, timedelta(days=-1))]:
+            sub = give_pro(self.user, status=status, ends_in=ends_in)
+            self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:payment"),
+                                 msg_prefix=status)
+            sub.delete()
+
+    def test_other_pages_redirect_when_unpaid(self):
+        for name in ["plan", "practice", "history", "history_scores", "log", "about_you", "chat"]:
+            self.assertRedirects(self.client.get(reverse(f"studypath:{name}")), reverse("studypath:dashboard"),
+                                 fetch_redirect_response=False, msg_prefix=name)
+
+    def test_api_returns_403_subscription_required(self):
+        r = self.client.get(reverse("studypath:api_dashboard"))
+        self.assertEqual((r.status_code, r.json()), (403, {"error": "subscription_required"}))
+        for name in ["session_start", "session_answer", "session_complete"]:
+            r = self.client.post(reverse(f"studypath:{name}", args=[1]), {}, content_type="application/json")
+            self.assertEqual((r.status_code, r.json()), (403, {"error": "subscription_required"}), name)
+
+    def test_paid_student_can_use_pages_and_api(self):
+        self.finish_signup()
+        for name in ["plan", "practice", "history", "history_scores", "log", "chat"]:
+            self.assertEqual(self.client.get(reverse(f"studypath:{name}")).status_code, 200, name)
+        self.assertEqual(self.client.get(reverse("studypath:api_dashboard")).status_code, 200)
+
+    def test_profile_and_results_stay_reachable_when_unpaid(self):
+        self.assertEqual(self.client.get(reverse("studypath:profile")).status_code, 200)
+        self.assertEqual(self.client.get(self.results).status_code, 200)
+
+    def test_stripe_return_query_is_kept(self):
+        r = self.client.get(reverse("studypath:dashboard"), {"checkout": "success", "session_id": "cs_test_1"})
+        self.assertRedirects(r, reverse("studypath:payment") + "?checkout=success&session_id=cs_test_1")
+
+    def test_login_required(self):
+        self.client.logout()
+        for name in ["dashboard", "payment", "about_you", "plan", "history_scores", "api_dashboard"]:
+            url = reverse(f"studypath:{name}")
+            self.assertRedirects(self.client.get(url), reverse("login") + "?next=" + url, fetch_redirect_response=False)
+
+
+class PaymentPageTests(AfterBaselineTestCase):
+    def test_shows_plan_price_and_stripe_button_without_card_fields(self):
+        Plan.objects.create(name="StudyPath Pro", price_cents=2999)
+        page = self.client.get(reverse("studypath:payment"))
+        self.assertContains(page, "$29.99")
+        self.assertContains(page, reverse("upgrade_pro"))
+        self.assertContains(page, 'id="age"')
+        for card_field in ["cc-number", "cc-csc", "cc-exp"]:
+            self.assertNotContains(page, card_field)
+        self.assertNotContains(page, "{#")  # a template comment leaking onto the page
+
+    def test_works_before_the_plan_is_configured(self):
+        page = self.client.get(reverse("studypath:payment"))
+        self.assertContains(page, "Continue to payment")
+
+    def test_paid_student_is_sent_on(self):
+        give_pro(self.user)
+        self.assertRedirects(self.client.get(reverse("studypath:payment")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)
+
+    def test_student_without_baseline_is_sent_back(self):
+        other = User.objects.create_user(email="early@example.com", password="studypath123")
+        self.client.force_login(other)
+        self.assertRedirects(self.client.get(reverse("studypath:payment")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)
+
+
+class AboutYouTests(AfterBaselineTestCase):
+    def setUp(self):
+        super().setUp()
+        give_pro(self.user)
+
+    def test_paid_student_is_asked_once(self):
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:about_you"))
+        page = self.client.get(reverse("studypath:about_you"))
+        self.assertContains(page, "Tell us about you")
+        self.assertContains(page, 'value="11th grade"')
+
+    def test_continue_saves_answers_and_opens_dashboard(self):
+        r = self.client.post(reverse("studypath:about_you"), {"year_in_school": "11th grade", "school_name": "Central High"})
+        self.assertRedirects(r, reverse("studypath:dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.year_in_school, self.user.school_name), ("11th grade", "Central High"))
+        self.assertIsNotNone(self.user.about_you_done_at)
+
+    def test_skip_saves_nothing_but_is_not_asked_again(self):
+        r = self.client.post(reverse("studypath:about_you"), {"skip": "1", "year_in_school": "College"})
+        self.assertRedirects(r, reverse("studypath:dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.year_in_school, "")
+        self.assertIsNotNone(self.user.about_you_done_at)
+
+    def test_year_is_required_and_must_be_a_listed_choice(self):
+        for data in [{"school_name": "Central High"}, {"year_in_school": "8th grade"}, {"year_in_school": "12th grade", "school_name": "x" * 81}]:
+            r = self.client.post(reverse("studypath:about_you"), data)
+            self.assertEqual(r.status_code, 400, data)
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.about_you_done_at)
+        self.assertEqual(self.user.school_name, "")
+
+
+class HistoryScoresTests(AfterBaselineTestCase):
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+
+    def test_shows_each_finished_test_with_section_scores(self):
+        second = baseline.start(self.user, baseline.baseline_exam(), "short")
+        for q in baseline.questions_for(second):
+            correct = second.responses.get(question_id=q["id"]).question.choices.get(is_correct=True)
+            baseline.save_answer(second, q["id"], correct.id)
+        baseline.finish(second)
+
+        page = self.client.get(reverse("studypath:history_scores"))
+        h = page.context["h"]
+        self.assertEqual(len(h["tests"]), 2)
+        self.assertEqual(h["columns"], ["English", "Math", "Reading", "Science"])
+        newest, oldest = h["tests"]
+        self.assertEqual((newest["composite"], oldest["composite"]), (36, 1))  # all right, then all blank
+        self.assertEqual(newest["sections"], [36, 36, 36, 36])
+        self.assertEqual((h["latest"], h["change"]), (36, 35))
+        self.assertEqual(len(h["chart"]["points"]), 2)
+        self.assertEqual(h["chart"]["target"], 30)
+        self.assertLessEqual(len(h["weakest"]), 3)
+        self.assertContains(page, "Past tests")
+        self.assertContains(page, "+35")
+
+    def test_no_tests_yet(self):
+        other = User.objects.create_user(email="fresh@example.com", password="studypath123")
+        self.assertEqual(score_history.history(other), {"tests": []})
+        # The page itself needs onboarding and the baseline first, so a fresh student is sent there.
+        give_pro(other)
+        self.client.force_login(other)
+        self.assertRedirects(self.client.get(reverse("studypath:history_scores")), reverse("studypath:onboarding"),
+                             fetch_redirect_response=False)
+
+    def test_only_own_scores_are_shown(self):
+        other = User.objects.create_user(email="other@example.com", password="studypath123")
+        attempt = baseline.start(other, baseline.baseline_exam(), "short")
+        baseline.finish(attempt)
+        h = self.client.get(reverse("studypath:history_scores")).context["h"]
+        self.assertEqual(len(h["tests"]), 1)
+
+    def test_calendar_and_scores_tabs_link_to_each_other(self):
+        self.assertContains(self.client.get(reverse("studypath:history")), reverse("studypath:history_scores"))
+        self.assertContains(self.client.get(reverse("studypath:history_scores")), reverse("studypath:history"))
+
+
+class DrillApiTests(AfterBaselineTestCase):
+    """The practice page and its drill endpoints (start, answer, finish)."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+        self.topic = Topic.objects.get(name="Algebra")
+
+    def post(self, name, body=None, *args):
+        return self.client.post(reverse(f"studypath:{name}", args=args), body or {}, content_type="application/json")
+
+    def start(self):
+        r = self.post("drill_start", {"topic_id": self.topic.id})
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def test_page_shows_real_topics_and_no_answers(self):
+        page = self.client.get(reverse("studypath:practice"))
+        self.assertEqual([s["section"] for s in page.context["menu"]], ["English", "Math", "Reading", "Science"])
+        self.assertIsNotNone(page.context["recommended"])
+        self.assertContains(page, 'id="practice-data"')
+        self.assertContains(page, "Recommended for you")
+        for leaked in ["var DATA", "is_correct", "Table reading"]:  # old hardcoded bank and its topic names
+            self.assertNotContains(page, leaked)
+
+    def test_start_sends_questions_without_answers(self):
+        data = self.start()
+        self.assertEqual((data["topic"], data["section"], len(data["questions"])), ("Algebra", "Math", 5))
+        self.assertNotIn("is_correct", json.dumps(data))
+        self.assertEqual(TestAttempt.objects.get(id=data["drill"]).user, self.user)
+
+    def test_answer_then_finish(self):
+        data = self.start()
+        right = 0
+        for i, q in enumerate(data["questions"]):
+            correct = Question.objects.get(id=q["id"]).choices.get(is_correct=True).id
+            pick = correct if i < 3 else next(c["id"] for c in q["choices"] if c["id"] != correct)
+            r = self.post("drill_answer", {"question_id": q["id"], "choice_id": pick}, data["drill"])
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["correct_choice_id"], correct)
+            right += r.json()["correct"]
+        self.assertEqual(right, 3)
+        r = self.post("drill_finish", None, data["drill"])
+        self.assertEqual(r.json(), {"correct": 3, "total": 5, "percent": 60})
+
+    def test_bad_requests(self):
+        self.assertEqual(self.post("drill_start", {"topic_id": "7"}).status_code, 400)
+        self.assertEqual(self.post("drill_start", {"topic_id": 999999}).status_code, 404)
+        data = self.start()
+        q = data["questions"][0]
+        self.assertEqual(self.post("drill_answer", {"question_id": q["id"]}, data["drill"]).status_code, 400)
+        self.assertEqual(self.post("drill_answer", {"question_id": q["id"], "choice_id": 999999}, data["drill"]).status_code, 404)
+        self.assertEqual(self.client.get(reverse("studypath:drill_start")).status_code, 405)
+
+    def test_cannot_use_someone_elses_drill_or_a_baseline(self):
+        data = self.start()
+        other = User.objects.create_user(email="snoop@example.com", password="studypath123")
+        give_pro(other)
+        self.client.force_login(other)
+        q = data["questions"][0]
+        self.assertEqual(self.post("drill_answer", {"question_id": q["id"], "choice_id": q["choices"][0]["id"]}, data["drill"]).status_code, 404)
+        self.assertEqual(self.post("drill_finish", None, data["drill"]).status_code, 404)
+        self.client.force_login(self.user)
+        self.assertEqual(self.post("drill_finish", None, self.attempt.id).status_code, 404)  # the baseline isn't a drill
+
+    def test_unpaid_students_get_403(self):
+        Subscription.objects.filter(user=self.user).delete()
+        self.assertEqual(self.post("drill_start", {"topic_id": self.topic.id}).json(), {"error": "subscription_required"})
+        self.assertEqual(self.post("drill_finish", None, 1).status_code, 403)
+
+
+class OnboardingPageTests(TestCase):
+    def test_no_sample_plan_and_saving_leads_to_the_baseline(self):
+        user = User.objects.create_user(email="onboard-page@example.com", password="studypath123")
+        self.client.force_login(user)
+        page = self.client.get(reverse("studypath:onboarding"))
+        for gone in ['id="v-plan"', 'id="v-calc"', "Mockup", "plan is ready"]:
+            self.assertNotContains(page, gone)
+        self.assertContains(page, reverse("studypath:baseline"))
+
+
+
+class ChatPageTests(AfterBaselineTestCase):
+    """The Dewey page and its endpoints. The AI call is replaced, so nothing reaches Gemini."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+
+    def send(self, body):
+        return self.client.post(reverse("studypath:chat_send"), body, content_type="application/json")
+
+    def test_page_replaces_coming_soon(self):
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertContains(page, "Chat with Dewey")
+        self.assertNotContains(page, "has not been built yet")
+        for suggestion in dewey.SUGGESTIONS:
+            self.assertContains(page, suggestion)
+
+    def test_send_and_see_the_conversation_after_reload(self):
+        with mock.patch.object(dewey, "_generate", return_value="Reading needs the most love."):
+            r = self.send({"message": "What should I focus on?"})
+        self.assertEqual(r.json(), {"reply": "Reading needs the most love."})
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertContains(page, "What should I focus on?")
+        self.assertContains(page, "Reading needs the most love.")
+
+    def test_replies_are_escaped(self):
+        with mock.patch.object(dewey, "_generate", return_value="<script>alert(1)</script>"):
+            self.send({"message": "hi"})
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertNotContains(page, "<script>alert(1)</script>")
+        self.assertContains(page, "&lt;script&gt;")
+
+    def test_errors_come_back_as_messages(self):
+        self.assertEqual(self.send({"message": 5}).status_code, 400)
+        self.assertEqual(self.send({"message": ""}).json(), {"error": "Type a question first."})
+        with mock.patch.object(dewey, "_generate", side_effect=dewey.DeweyError(dewey.UNAVAILABLE)):
+            r = self.send({"message": "hi"})
+        self.assertEqual((r.status_code, r.json()), (503, {"error": dewey.UNAVAILABLE}))
+
+    def test_new_chat_clears_the_page(self):
+        with mock.patch.object(dewey, "_generate", return_value="Hello!"):
+            self.send({"message": "hi"})
+        self.assertEqual(self.client.post(reverse("studypath:chat_new")).json(), {"ok": True})
+        self.assertNotContains(self.client.get(reverse("studypath:chat")), "Hello!")
+
+    def test_unpaid_students_cannot_chat(self):
+        Subscription.objects.filter(user=self.user).delete()
+        self.assertEqual(self.send({"message": "hi"}).json(), {"error": "subscription_required"})
+        self.assertRedirects(self.client.get(reverse("studypath:chat")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)
+
+
+class MergedGateTests(AfterBaselineTestCase):
+    """Kendra's page guard and avatar page, combined with the paywall and about_you."""
+
+    def test_about_page_forwards_to_about_you_but_still_saves_the_avatar(self):
+        give_pro(self.user)
+        self.assertRedirects(self.client.get(reverse("studypath:about")), reverse("studypath:about_you"))
+        r = self.client.post(reverse("studypath:about"), {"avatar": "dw-calm"}, content_type="application/json")
+        self.assertEqual(r.json(), {"saved": True})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar, "dw-calm")
+        bad = self.client.post(reverse("studypath:about"), {"avatar": "not-a-dewey"}, content_type="application/json")
+        self.assertEqual(bad.status_code, 400)
+
+    def test_pro_without_onboarding_is_sent_to_onboarding_first(self):
+        other = User.objects.create_user(email="paid-early@example.com", password="studypath123")
+        give_pro(other)
+        self.client.force_login(other)
+        for name in ["plan", "practice", "history", "log", "chat", "profile", "dashboard"]:
+            self.assertRedirects(self.client.get(reverse(f"studypath:{name}")), reverse("studypath:onboarding"),
+                                 fetch_redirect_response=False, msg_prefix=name)

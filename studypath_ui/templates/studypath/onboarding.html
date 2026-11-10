@@ -512,8 +512,8 @@
           <label class="card" for="dx-nosci">
             <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
             <span><span class="cn">Free ACT diagnostic, without Science <span class="tag">Free</span></span>
-              <span class="full" style="display:block">24 questions, about 24 minutes. You can choose a shorter version when you start.</span>
-              <span class="facts" style="display:block">English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min). Your plan will not include Science. The full ACT without Science has 131 questions, so this is a shorter version.</span></span>
+              <span class="full" style="display:block">Questions from English, Math and Reading. When you start, you pick the standard length or a shorter version.</span>
+              <span class="facts" style="display:block">Your plan will not include Science. The full ACT without Science has 131 questions, so this is a shorter version.</span></span>
           </label>
           <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
@@ -540,51 +540,13 @@
 </div></div>
 </div>
 
-<div class="view" id="v-calc" hidden>
-  <div class="calc" role="status" aria-live="polite">
-    <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg>
-    <h1>Building your plan</h1>
-    <p id="calcmsg">Counting the weeks to your exam...</p>
-    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-  </div>
-</div>
-
-<div class="view" id="v-plan" hidden>
-  <div class="planwrap">
-    <div class="planhead">
-      <svg viewBox="0 0 100 100" role="img" aria-label="Dewey celebrating"><use href="#dw-confident" width="100" height="100"/></svg>
-      <div class="bubble" id="planbubble">Your plan is ready!</div>
-    </div>
-    <h1 id="plantitle" tabindex="-1">Your plan is ready!</h1>
-    <p class="sub" id="plansub"></p>
-    <div class="tiles" id="tiles"></div>
-
-    <div class="block">
-      <h2>Where your time goes each week</h2>
-      <p class="h2sub" id="barsub"></p>
-      <div class="bars" id="bars"></div>
-      <p class="why" id="why"></p>
-    </div>
-
-    <div class="block">
-      <h2>Your first week</h2>
-      <p class="h2sub">Sections rotate so you never spend too long on one topic.</p>
-      <div class="week" id="week"></div>
-    </div>
-
-    <div class="actions">
-      <a class="btn link" href="{% url "studypath:dashboard" %}" id="todash">Go to my dashboard</a>
-      <button class="btn-alt2" id="redo" type="button">Change my answers</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var SAVE_URL = '{% url "studypath:onboarding" %}', CSRF = '{{ csrf_token }}';
+  var NEXT_URL = '{% url "studypath:baseline" %}';  // the plan is shown after the baseline, from real results
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var DAYFULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   var COLORS = ['var(--green)', 'var(--blue)', 'var(--orange)', 'var(--purple)'];
@@ -596,7 +558,6 @@
     LSAT: [['Logical Reasoning', 67, 56], ['Reading Comprehension', 33, 68]],
     MCAT: [['Chem/Phys', 25, 60], ['CARS', 25, 52], ['Bio/Biochem', 25, 72], ['Psych/Soc', 25, 80]]
   };
-  var SUB = { ACT: { Math: [['Geometry', '4 of 9'], ['Coordinate geometry', '2 of 5'], ['Trigonometry', '1 of 3']] } };
   var RANGE = { ACT: [1, 36, 1, '28', '32'], SAT: [400, 1600, 10, '1300', '1450'], LSAT: [120, 180, 1, '160', '168'], MCAT: [472, 528, 1, '510', '518'] };
   var S = { step: 1, exam: null, slots: {}, goal: 6, date: null, lo: null, hi: null, diag: null, testDay: null };
   var SAY = {
@@ -784,7 +745,7 @@
     for (var i = 1; i <= 5; i++) $('p' + i).hidden = (i !== n);
     $('progfill').style.width = (n / 5 * 100) + '%'; $('prog').setAttribute('aria-valuenow', n);
     $('steplabel').textContent = 'Step ' + n + ' of 5';
-    go.textContent = n === 5 ? 'Save and continue' : 'Continue';
+    go.textContent = n === 5 ? 'Save and start my baseline' : 'Continue';
     if (n === 3) {
       var rg = RANGE[S.exam]; $('slo').min = $('shi').min = rg[0]; $('slo').max = $('shi').max = rg[1]; $('slo').step = $('shi').step = rg[2];
       $('slo').placeholder = 'e.g. ' + rg[3]; $('shi').placeholder = 'e.g. ' + rg[4];
@@ -795,8 +756,8 @@
     if (n === 4) {
       var act = S.exam === 'ACT';
       $('dx-title').innerHTML = (act ? 'Free ACT diagnostic, with Science' : 'Free ' + S.exam + ' diagnostic') + ' <span class="tag">Free</span>';
-      $('dx-sub').textContent = act ? '32 questions, about 32 minutes. You can choose a shorter version when you start.' : 'A short set of questions from each section';
-      $('dx-facts').textContent = (act ? 'English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min), Science 8 (8 min). The full ACT has 171 questions, so this is a shorter version. ' : '') + 'We use your results to give more time to weaker sections.';
+      $('dx-sub').textContent = act ? 'Questions from every section. When you start, you pick the standard length or a shorter version.' : 'A short set of questions from each section';
+      $('dx-facts').textContent = (act ? 'The full ACT has 171 questions, so this is a shorter version. ' : '') + 'We use your results to give more time to weaker sections, and show your plan right after.';
       $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. Our diagnostic is a shorter version of the real test.' : 'A short diagnostic shows which sections need the most time.';
       $('dx-nosci-opt').hidden = !act;
       if (!act && S.diag === 'nosci') { S.diag = null; $('dx-nosci').checked = false; }
@@ -808,9 +769,8 @@
   $('back').addEventListener('click', function (e) { if (S.step > 1) { e.preventDefault(); show(S.step - 1); } });
   go.addEventListener('click', function () { if (!valid()) return; if (S.step < 5) show(S.step + 1); else build(); });
 
-  /* ---------- build + plan ---------- */
-  function swap(id) { ['v-setup', 'v-calc', 'v-plan'].forEach(function (v) { $(v).hidden = (v !== id); }); window.scrollTo(0, 0); }
-  /* Save the answers as the student's study profile, then show the preview. */
+  /* ---------- save ---------- */
+  /* Save the answers as the student's study profile, then go take the baseline exam. */
   function profileData() {
     var availability = {};
     for (var d = 0; d < 7; d++) { var m = dayAvail(d) * 60; if (m) availability[d] = m; }
@@ -825,84 +785,12 @@
       body: JSON.stringify(profileData())
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { userMsg: j.error }; });
-    }).then(function () { window.location.href = '{% url "studypath:baseline" %}'; }).catch(function (e) {
+    }).then(function () { window.location.assign(NEXT_URL); }).catch(function (e) {
       validate();
       flash((e && e.userMsg) || "Couldn't save your answers. Please try again.");
       say('dw-stressed', 'Hmm, that didn\'t save.', true);
     });
   }
-  function showBuild() {
-    swap('v-calc');
-    var msgs = ['Counting the weeks to your exam...', 'Fitting sessions into your free times...', 'Weighing each section...', 'Rotating your sessions...'], k = 0, el = $('calcmsg');
-    el.textContent = msgs[0];
-    var iv = setInterval(function () { k++; if (k < msgs.length) el.textContent = msgs[k]; }, 600);
-    setTimeout(function () { clearInterval(iv); renderPlan(); swap('v-plan'); $('plantitle').focus({ preventScroll: true }); animateBars(); }, 2500);
-  }
-  function renderPlan() {
-    var noSci = S.diag === 'nosci', secs = EX[S.exam].filter(function (s) { return !(noSci && s[0] === 'Science'); }), diag = S.diag === 'sample' || noSci, total = S.goal, weeks = weeksTo(S.date), days = activeDays();
-    var raw = secs.map(function (s) { return s[1] * (diag ? (100 - s[2]) : 100); });
-    var sum = raw.reduce(function (a, b) { return a + b; }, 0);
-    var share = raw.map(function (r) { return r / sum; });
-    var qs = share.map(function (s) { return s * total * 4; }), fl = qs.map(Math.floor), left = Math.round(total * 4) - fl.reduce(function (x, y) { return x + y; }, 0);
-    qs.map(function (q, i) { return [q - fl[i], i]; }).sort(function (x, y) { return y[0] - x[0]; }).slice(0, Math.max(0, left)).forEach(function (p) { fl[p[1]]++; });
-    var hrs = fl.map(function (q) { return q / 4; });
-    var top = share.indexOf(Math.max.apply(null, share));
-    var scale = total / avail();
-    var dayHrs = {}; days.forEach(function (d) { dayHrs[d] = Math.max(0.5, Math.round(dayAvail(d) * scale * 4) / 4); });
-
-    $('plantitle').textContent = 'Your ' + S.exam + ' plan is ready!';
-    $('planbubble').textContent = "You've got " + weeks + (weeks === 1 ? ' week' : ' weeks') + '. Let\'s go!';
-    $('plansub').textContent = 'Built from your free times and goals. It adjusts as you log your sessions.' + (noSci ? ' Science is not included.' : '');
-    $('tiles').innerHTML = '';
-    [['Exam date', longDate(S.date).replace(/, \d{4}$/, ''), weeks + (weeks === 1 ? ' week to go' : ' weeks to go')],
-     ['Study time', fmtH(total) + ' / week', days.length + (days.length === 1 ? ' study day' : ' study days')],
-     ['Target score', S.lo + ' to ' + S.hi, S.exam + ' score range'],
-     ['Timed test', DAYFULL[S.testDay], 'Every week']].forEach(function (t) {
-      var d = document.createElement('div'); d.className = 'tile';
-      d.innerHTML = '<div class="k"></div><div class="v"></div><div class="s"></div>';
-      d.children[0].textContent = t[0]; d.children[1].textContent = t[1]; d.children[2].textContent = t[2]; $('tiles').appendChild(d);
-    });
-    $('barsub').textContent = diag ? 'Based on your latest diagnostic, weaker sections get more time. Weekly hours by section:' : 'No diagnostic yet, so time is split by section weight:';
-    $('bars').innerHTML = '';
-    var maxh = Math.max.apply(null, hrs);
-    secs.forEach(function (s, i) {
-      var b = document.createElement('div'); b.className = 'bar'; b.style.setProperty('--bc', COLORS[i % 4]);
-      var t = document.createElement('div'); t.className = 'top2';
-      var l = document.createElement('span'); l.textContent = s[0];
-      if (diag && i === top) { var f = document.createElement('span'); f.className = 'flag'; f.textContent = 'Biggest focus'; l.appendChild(f); }
-      var r = document.createElement('span'); r.textContent = fmtH(hrs[i]) + ' / week' + (diag ? '  (' + (s[3] ? s[3] + ' of ' + s[4] + ' correct' : s[2] + '% correct') + ')' : '');
-      t.appendChild(l); t.appendChild(r);
-      var tr = document.createElement('div'); tr.className = 'track'; var fill = document.createElement('i'); fill.dataset.w = Math.round(hrs[i] / maxh * 100); tr.appendChild(fill);
-      b.appendChild(t); b.appendChild(tr); $('bars').appendChild(b);
-    });
-    $('why').textContent = diag
-      ? 'Why: ' + secs[top][0] + ' had your lowest sample score (' + secs[top][2] + '% correct), so it gets the largest share. When you log sessions or take new practice tests, the plan shifts time toward whichever section is falling behind.'
-      : 'Why: each section gets time in proportion to its weight on the exam. When you log sessions or take practice tests, the plan shifts time toward whichever section is falling behind.';
-
-    var subs = diag && SUB[S.exam] && SUB[S.exam][secs[top][0]];
-    if (subs) $('why').textContent += ' Inside ' + secs[top][0] + ', start with these question types (sample): ' + subs.map(function (x) { return x[0] + ' (' + x[1] + ' correct)'; }).join(', ') + '.';
-    var subN = 0;
-    var assigned = secs.map(function () { return 0; }), prev = -1, k = 0;
-    $('week').innerHTML = '';
-    days.forEach(function (di) {
-      var row = document.createElement('div'), label, test = di === S.testDay;
-      if (test) label = 'Timed practice test';
-      else {
-        k++;
-        var order = secs.map(function (s, i) { return i; }).sort(function (a, b) { return (share[b] * k - assigned[b]) - (share[a] * k - assigned[a]); });
-        var pick = order[0] === prev && order.length > 1 ? order[1] : order[0];
-        assigned[pick]++; prev = pick; label = secs[pick][0];
-        if (subs && pick === top) { label += ': ' + subs[subN % subs.length][0]; subN++; }
-      }
-      row.className = 'day' + (test ? ' test' : '');
-      row.innerHTML = '<b></b><span></span><span class="len"></span>';
-      row.children[0].textContent = DAYS[di]; row.children[1].textContent = label;
-      row.children[2].textContent = fmtTime(firstRow(di)) + ', ' + fmtLen(dayHrs[di]) + (test ? ', timed' : '');
-      $('week').appendChild(row);
-    });
-  }
-  function animateBars() { setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.track i'), function (f) { f.style.width = f.dataset.w + '%'; }); }, 80); }
-  $('redo').addEventListener('click', function () { swap('v-setup'); show(1); });
 
   summary(); validate();
 })();

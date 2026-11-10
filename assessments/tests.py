@@ -10,10 +10,13 @@ from django.urls import reverse
 
 from django.utils import timezone
 
+from catalog.models import Question, Topic
+from planning import weekly_plan
 from planning.models import StudyPlan, StudyProfile
+from progress import score_history
 from progress.models import PracticeScore
 
-from . import baseline
+from . import baseline, practice
 from .models import TestAttempt
 
 User = get_user_model()
@@ -55,7 +58,9 @@ class BaselineExamTests(TestCase):
         exam = baseline.baseline_exam()
         standard = baseline.plan(exam, "standard")
         short = baseline.plan(exam, "short")
-        self.assertEqual(standard["questions"], 32)  # all 8 seeded questions in each section
+        # Full ACT counts, or the whole section when the bank is smaller: 8 English, 45 of the 50 Math,
+        # 8 Reading, 40 of the 48 Science.
+        self.assertEqual([s["questions"] for s in standard["sections"]], [8, 45, 8, 40])
         self.assertLess(short["questions"], standard["questions"])
         self.assertLess(short["seconds"], standard["seconds"])
 
@@ -68,7 +73,37 @@ class BaselineExamTests(TestCase):
         standard = {s["name"]: s for s in baseline.plan(exam, "standard")["sections"]}
         short = {s["name"]: s for s in baseline.plan(exam, "short")["sections"]}
         self.assertEqual((standard["English"]["questions"], standard["English"]["minutes"]), (50, 35))
-        self.assertEqual(short["English"]["questions"], 17)
+        self.assertEqual(short["English"]["questions"], 4)  # a bigger bank doesn't grow the short exam
+
+    def test_short_exam_is_at_most_15_split_evenly(self):
+        short = baseline.plan(baseline.baseline_exam(), "short")
+        self.assertEqual(short["questions"], baseline.SHORT_MAX_QUESTIONS)
+        counts = [s["questions"] for s in short["sections"]]
+        self.assertEqual(len(counts), 4)
+        self.assertLessEqual(max(counts) - min(counts), 1)  # 4, 4, 4, 3
+
+    def test_questions_are_spread_evenly_over_topics(self):
+        exam = baseline.baseline_exam()
+        math = exam.sections.get(name="Math")
+        # Make one topic much bigger than the rest: an even spread must not follow the bank's skew.
+        big = math.topics.create(name="Big topic")
+        for n in range(40):
+            q = math.questions.create(prompt_text=f"Big {n}", topic=big)
+            q.choices.create(choice_text="a", is_correct=True, display_order=0)
+        topics = math.questions.filter(is_active=True).values_list("topic_id", flat=True).distinct().count()
+        for _ in range(5):
+            picked = baseline._pick(math, topics)  # the seeded Geometry topic has only 1 question
+            per_topic = {}
+            for topic_id in math.questions.filter(id__in=picked).values_list("topic_id", flat=True):
+                per_topic[topic_id] = per_topic.get(topic_id, 0) + 1
+            self.assertEqual(len(picked), len(set(picked)))
+            self.assertEqual(set(per_topic.values()), {1}, per_topic)  # one from every topic, big one included
+
+    def test_small_topics_running_out_are_filled_from_others(self):
+        math = baseline.baseline_exam().sections.get(name="Math")
+        total = math.questions.filter(is_active=True).count()
+        self.assertEqual(sorted(baseline._pick(math, total)),
+                         sorted(math.questions.filter(is_active=True).values_list("id", flat=True)))
 
     def test_exam_page_never_includes_answers(self):
         attempt = self.start("short")
@@ -94,24 +129,31 @@ class BaselineExamTests(TestCase):
         self.assertRedirects(response, reverse("studypath:baseline_results", args=[attempt.id]))
         attempt.refresh_from_db()
         result = baseline.results(attempt)
-        self.assertEqual(result["correct"], 16)
+        asked = {s["name"]: s["questions"] for s in baseline.plan(attempt.exam, "standard")["sections"]}
+        right = asked["English"] + asked["Math"]
+        self.assertEqual(result["correct"], right)
         scaled = {s["name"]: s["scaled"] for s in result["sections"]}
         self.assertEqual(scaled, {"English": 36, "Math": 36, "Reading": 1, "Science": 1})
         self.assertEqual(attempt.score, 19)  # (36 + 36 + 1 + 1) / 4 = 18.5, rounded up
-        # Finished students go straight to the dashboard from now on.
-        self.assertEqual(self.client.get(reverse("studypath:dashboard")).status_code, 200)
+        # Finished students who haven't paid land on the payment page, not the baseline again.
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")),
+                             reverse("studypath:payment"))
 
         # Scores are saved: whole exam, each section, each topic.
         scores = PracticeScore.objects.filter(test_attempt=attempt)
         whole = scores.get(exam_section__isnull=True)
-        self.assertEqual((whole.score, whole.max_score), (16, 32))
+        self.assertEqual((whole.score, whole.max_score), (right, sum(asked.values())))
         section = {s.exam_section.name: s.percentage for s in scores.filter(exam_section__isnull=False, topic__isnull=True)}
         self.assertEqual(section, {"English": 100, "Math": 100, "Reading": 0, "Science": 0})
         topic = {t.topic.name: (t.exam_section.name, int(t.score), int(t.max_score), t.percentage)
                  for t in scores.filter(topic__isnull=False)}
         self.assertEqual(len(topic), 14)
         self.assertEqual(topic["Grammar and usage"], ("English", 4, 4, 100))
-        self.assertEqual(topic["Data interpretation"], ("Science", 0, 5, 0))
+        # Science asks 40 of 48: every Experimental design (4) and Conflicting viewpoints (9) question,
+        # and the other 27 from Data interpretation, since topics are spread as evenly as possible.
+        self.assertEqual(topic["Experimental design"], ("Science", 0, 4, 0))
+        self.assertEqual(topic["Conflicting viewpoints"], ("Science", 0, 9, 0))
+        self.assertEqual(topic["Data interpretation"], ("Science", 0, 27, 0))
         page = self.client.get(reverse("studypath:baseline_results", args=[attempt.id]))
         self.assertContains(page, "Grammar and usage <b>100%</b>", html=False)
 
@@ -122,7 +164,17 @@ class BaselineExamTests(TestCase):
             minutes[t.exam_section.name] = minutes.get(t.exam_section.name, 0) + t.planned_duration_minutes
         self.assertEqual(sum(minutes.values()), 360)
         self.assertGreater(min(minutes["Reading"], minutes["Science"]), max(minutes["English"], minutes["Math"]))
-        self.assertContains(page, "Your study plan for this week")
+        # The plan screen (moved here from onboarding) uses this exam and the real plan.
+        self.assertContains(page, "Your ACT plan is ready!")
+        overview = page.context["overview"]
+        self.assertEqual(sum(s["minutes"] for s in overview["sections"]), 360)
+        by_name = {s["name"]: s for s in overview["sections"]}
+        self.assertEqual((by_name["English"]["correct"], by_name["English"]["total"]), (asked["English"], asked["English"]))
+        self.assertIn(overview["focus"], ("Reading", "Science"))  # an all-wrong section gets the most time
+        self.assertEqual(sum(s["focus"] for s in overview["sections"]), 1)
+        self.assertEqual(overview["weakest"]["name"], result["weakest"]["name"])
+        self.assertContains(page, "Biggest focus")
+        self.assertContains(page, "Your first week")
 
     def test_finishing_twice_saves_scores_once(self):
         attempt = self.start("short")
@@ -179,3 +231,132 @@ class BaselineExamTests(TestCase):
         self.client.logout()
         r = self.client.get(reverse("studypath:baseline"))
         self.assertRedirects(r, reverse("login") + "?next=" + reverse("studypath:baseline"), fetch_redirect_response=False)
+
+    def test_questions_sharing_a_passage_stay_together_and_show_it(self):
+        attempt = self.start("standard")
+        data = self.exam_data(attempt)
+        order = [q["passage"] for q in data["questions"] if q["section"] == "Science"]
+        for passage in set(order) - {None}:  # each passage's questions form one unbroken block
+            spots = [i for i, p in enumerate(order) if p == passage]
+            self.assertEqual(spots, list(range(spots[0], spots[-1] + 1)))
+        self.assertEqual({str(p) for p in order if p}, set(data["passages"]))
+        first = next(q for q in data["questions"] if q["passage"])
+        self.assertTrue(data["passages"][str(first["passage"])]["title"].startswith("Passage"))
+        self.assertIn("<table>", "".join(p["content"] for p in data["passages"].values()))
+
+
+
+class PracticeDrillTests(TestCase):
+    """assessments/practice.py: the drill menu, picking questions, grading and saving scores."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.exam = baseline.baseline_exam()
+        cls.user = User.objects.create_user(email="drills@example.com", password="studypath123")
+        StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={"0": 120, "2": 120, "4": 60, "5": 120},
+        )
+        # A standard baseline with every Math question right and everything else blank.
+        attempt = baseline.start(cls.user, cls.exam, "standard")
+        for q in baseline.questions_for(attempt):
+            if q["section"] == "Math":
+                right = attempt.responses.get(question_id=q["id"]).question.choices.get(is_correct=True)
+                baseline.save_answer(attempt, q["id"], right.id)
+        baseline.finish(attempt)
+        cls.topics = {t.name: t for t in Topic.objects.filter(exam_section__exam=cls.exam)}
+
+    def drill(self, topic_name, **kw):
+        return practice.start_drill(self.user, self.topics[topic_name], **kw)
+
+    def answer_all(self, attempt, correct=True):
+        for r in attempt.responses.select_related("question"):
+            choice = r.question.choices.get(is_correct=correct) if correct else r.question.choices.filter(is_correct=False).first()
+            practice.answer(attempt, r.question_id, choice.id)
+
+    def test_menu_lists_sections_in_order_with_weakest_topics_first(self):
+        menu = practice.drill_menu(self.user, self.exam)
+        self.assertEqual([s["section"] for s in menu], ["English", "Math", "Reading", "Science"])
+        math = {d["name"]: d["percent"] for d in menu[1]["drills"]}
+        self.assertEqual(set(math.values()), {100})  # all Math right on the baseline
+        for section in menu:
+            percents = [d["percent"] for d in section["drills"] if d["percent"] is not None]
+            self.assertEqual(percents, sorted(percents))
+            self.assertTrue(all(d["available"] > 0 for d in section["drills"]))
+
+    def test_untested_topics_come_last_and_other_students_dont_count(self):
+        other = User.objects.create_user(email="other-drills@example.com", password="studypath123")
+        menu = practice.drill_menu(other, self.exam)
+        self.assertTrue(all(d["percent"] is None and d["total"] == 0 for s in menu for d in s["drills"]))
+        self.assertIsNone(practice.recommended(menu)["percent"])
+        self.assertEqual(practice.recommended(practice.drill_menu(self.user, self.exam))["percent"], 0)
+
+    def test_drill_is_untimed_and_from_one_topic(self):
+        attempt = self.drill("Algebra")
+        self.assertEqual((attempt.attempt_type, attempt.time_limit_seconds), (TestAttempt.AttemptType.SAMPLE_SET, None))
+        topics = list(attempt.responses.values_list("question__topic__name", flat=True))
+        self.assertEqual(topics, ["Algebra"] * practice.DRILL_SIZE)
+        self.assertEqual(attempt.question_count, practice.DRILL_SIZE)
+
+    def test_next_drill_avoids_recent_questions(self):
+        first = set(self.drill("Algebra").responses.values_list("question_id", flat=True))
+        second = set(self.drill("Algebra").responses.values_list("question_id", flat=True))
+        self.assertFalse(first & second)  # 16 Algebra questions, so 10 fresh ones are available
+
+    def test_small_and_empty_topics(self):
+        self.assertEqual(self.drill("Word meaning").question_count, 1)
+        empty = self.topics["Algebra"].exam_section.topics.create(name="Nothing here")
+        self.assertIsNone(practice.start_drill(self.user, empty))
+
+    def test_passage_questions_stay_together(self):
+        for _ in range(5):
+            order = list(self.drill("Data interpretation").responses.order_by("id").values_list("question__passage_id", flat=True))
+            for passage in set(order) - {None}:
+                spots = [i for i, p in enumerate(order) if p == passage]
+                self.assertEqual(spots, list(range(spots[0], spots[-1] + 1)))
+
+    def test_answer_gives_feedback_and_cannot_be_changed(self):
+        attempt = self.drill("Geometry")
+        response = attempt.responses.select_related("question").first()
+        right = response.question.choices.get(is_correct=True)
+        wrong = response.question.choices.filter(is_correct=False).first()
+        result = practice.answer(attempt, response.question_id, wrong.id)
+        self.assertEqual(result, {"correct": False, "correct_choice_id": right.id, "explanation": response.question.explanation})
+        # Now that the answer is known, picking it doesn't change the result.
+        self.assertFalse(practice.answer(attempt, response.question_id, right.id)["correct"])
+        response.refresh_from_db()
+        self.assertEqual(response.selected_answer_choice_id, wrong.id)
+
+    def test_answer_rejects_questions_and_choices_from_elsewhere(self):
+        attempt = self.drill("Geometry")
+        response = attempt.responses.first()
+        outside = Question.objects.exclude(id__in=attempt.responses.values("question_id")).first()
+        self.assertIsNone(practice.answer(attempt, outside.id, outside.choices.first().id))
+        self.assertIsNone(practice.answer(attempt, response.question_id, outside.choices.first().id))
+
+    def test_finish_saves_drill_scores_once(self):
+        attempt = self.drill("Geometry")
+        self.answer_all(attempt)
+        self.assertEqual(practice.finish(attempt), {"correct": 5, "total": 5, "percent": 100})
+        practice.finish(attempt)
+        rows = PracticeScore.objects.filter(test_attempt=attempt)
+        self.assertEqual(rows.count(), 3)  # whole drill, its section, its topic
+        self.assertEqual(set(rows.values_list("source", flat=True)), {PracticeScore.Source.SAMPLE_SET})
+        self.assertEqual(rows.get(topic__isnull=False).topic.name, "Geometry")
+
+    def test_drills_move_topic_accuracy_but_not_the_plan(self):
+        before = list(weekly_plan.latest_scores(self.user, self.exam))
+        attempt = self.drill("Inference")
+        self.answer_all(attempt)
+        practice.finish(attempt)
+        # The plan still reads the baseline, not the 2-question drill.
+        self.assertEqual(list(weekly_plan.latest_scores(self.user, self.exam)), before)
+        # But the menu counts it: Inference went from 0 of 2 to 2 of 4.
+        reading = practice.drill_menu(self.user, self.exam)[2]["drills"]
+        self.assertEqual(next(d for d in reading if d["name"] == "Inference")["percent"], 50)
+        # And Test scores lists only the baseline as a test, while weakest topics include drills.
+        h = score_history.history(self.user)
+        self.assertEqual(len(h["tests"]), 1)
+        self.assertNotIn("Inference", [t["name"] for t in h["weakest"] if t["percent"] == 0])

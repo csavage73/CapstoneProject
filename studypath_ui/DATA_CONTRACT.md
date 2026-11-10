@@ -95,11 +95,13 @@ Returns the dashboard state.
 
 ## Access gate (who can see the dashboard)
 Only paying students use the app. The flow is: sign up, onboarding questions, diagnostic,
-scores, payment, then the site. So every page and API in this app (dashboard, sessions,
-profile and the rest) requires an ACTIVE Pro subscription.
+scores, payment (`/studypath/payment/`), "Tell us about you" (`/studypath/about-you/`, asked
+once, can be skipped), then the site. So every page and API in this app (dashboard, sessions,
+history and the rest) requires an ACTIVE Pro subscription. The profile page only needs a login,
+so a student whose subscription lapsed can still manage billing there.
 
 - A student who has a diagnostic result but no active subscription should be sent to the
-  results and payment screen, not the dashboard.
+  payment screen, not the dashboard. Their results page links there too.
 - A student with no diagnostic yet should be sent back into onboarding and the diagnostic.
 - API calls from an unpaid student should return `403` with `{"error": "subscription_required"}`.
   The page will treat that as "send them to the payment screen".
