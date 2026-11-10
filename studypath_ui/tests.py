@@ -14,6 +14,7 @@ from assessments.models import TestAttempt
 from billing.models import Plan, Subscription
 from catalog.models import Question, Topic
 from planning.models import StudyProfile
+from progress import score_history
 from support import dewey
 
 User = get_user_model()
@@ -201,10 +202,12 @@ class HistoryScoresTests(AfterBaselineTestCase):
 
     def test_no_tests_yet(self):
         other = User.objects.create_user(email="fresh@example.com", password="studypath123")
+        self.assertEqual(score_history.history(other), {"tests": []})
+        # The page itself needs onboarding and the baseline first, so a fresh student is sent there.
         give_pro(other)
         self.client.force_login(other)
-        page = self.client.get(reverse("studypath:history_scores"))
-        self.assertContains(page, "No test scores yet")
+        self.assertRedirects(self.client.get(reverse("studypath:history_scores")), reverse("studypath:onboarding"),
+                             fetch_redirect_response=False)
 
     def test_only_own_scores_are_shown(self):
         other = User.objects.create_user(email="other@example.com", password="studypath123")
@@ -350,3 +353,25 @@ class ChatPageTests(AfterBaselineTestCase):
         self.assertEqual(self.send({"message": "hi"}).json(), {"error": "subscription_required"})
         self.assertRedirects(self.client.get(reverse("studypath:chat")), reverse("studypath:dashboard"),
                              fetch_redirect_response=False)
+
+
+class MergedGateTests(AfterBaselineTestCase):
+    """Kendra's page guard and avatar page, combined with the paywall and about_you."""
+
+    def test_about_page_forwards_to_about_you_but_still_saves_the_avatar(self):
+        give_pro(self.user)
+        self.assertRedirects(self.client.get(reverse("studypath:about")), reverse("studypath:about_you"))
+        r = self.client.post(reverse("studypath:about"), {"avatar": "dw-calm"}, content_type="application/json")
+        self.assertEqual(r.json(), {"saved": True})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.avatar, "dw-calm")
+        bad = self.client.post(reverse("studypath:about"), {"avatar": "not-a-dewey"}, content_type="application/json")
+        self.assertEqual(bad.status_code, 400)
+
+    def test_pro_without_onboarding_is_sent_to_onboarding_first(self):
+        other = User.objects.create_user(email="paid-early@example.com", password="studypath123")
+        give_pro(other)
+        self.client.force_login(other)
+        for name in ["plan", "practice", "history", "log", "chat", "profile", "dashboard"]:
+            self.assertRedirects(self.client.get(reverse(f"studypath:{name}")), reverse("studypath:onboarding"),
+                                 fetch_redirect_response=False, msg_prefix=name)

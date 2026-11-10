@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.models import AVATAR_CHOICES
 from assessments import baseline as baseline_exam
 from assessments import practice as drills
 from assessments.models import TestAttempt
@@ -41,15 +42,31 @@ from . import mock_backend as backend  # TODO(backend): swap for real queries
 # Access gate (see DATA_CONTRACT.md): onboarding and the baseline only need a login; everything
 # after them also needs an ACTIVE Pro subscription. Unpaid students go to the payment screen.
 
+def _onboarding_redirect(request):
+    """New students do onboarding, then the baseline exam, before they see anything else.
+    Returns a redirect if the student isn't ready for the main app yet, else None."""
+    if not StudyProfile.objects.filter(user=request.user, is_active=True).exists():
+        return redirect("studypath:onboarding")
+    if not baseline_exam.has_baseline(request.user):
+        return redirect("studypath:baseline")
+    return None
+
+
 def pro_required(view):
-    """Pages send unpaid students to the dashboard, which routes them; API calls get a 403."""
+    """Pages need onboarding and the baseline done (else they redirect there) and an active Pro
+    subscription (else they go to the dashboard, which routes to payment). API calls get a 403."""
     @wraps(view)
     def wrapper(request, *args, **kwargs):
+        is_api = request.path.startswith(reverse("studypath:api_dashboard").rsplit("dashboard/", 1)[0])
+        if not is_api:
+            guard = _onboarding_redirect(request)
+            if guard:
+                return guard
         if has_active_pro(request.user):
             return view(request, *args, **kwargs)
-        if request.path.startswith(reverse("studypath:api_dashboard").rsplit("dashboard/", 1)[0]):
+        if is_api:
             return JsonResponse({"error": "subscription_required"}, status=403)
-        return redirect("studypath:dashboard")  # dashboard decides: onboarding, baseline, or paywall
+        return redirect("studypath:dashboard")  # dashboard decides: payment or "about you"
     return login_required(wrapper)
 
 
@@ -58,10 +75,9 @@ def pro_required(view):
 def dashboard(request):
     # New students do onboarding, the baseline exam, payment and "about you", in that order,
     # before they see anything else.
-    if not StudyProfile.objects.filter(user=request.user, is_active=True).exists():
-        return redirect("studypath:onboarding")
-    if not baseline_exam.has_baseline(request.user):
-        return redirect("studypath:baseline")
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     if not has_active_pro(request.user):
         url = reverse("studypath:payment")
         if request.GET:  # keep ?checkout=success&session_id=... from the Stripe redirect
@@ -168,8 +184,22 @@ def onboarding(request):
     return JsonResponse({"saved": True, "plan_built": plan is not None})
 
 
+@login_required
 def about(request):
-    return render(request, "studypath/about.html")
+    # GET: "Tell us about you" is about_you now (it also saves year and school).
+    # POST (JSON) saves the Dewey picture the student picked; the Profile page uses it.
+    if request.method != "POST":
+        return redirect("studypath:about_you")
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    avatar = data.get("avatar")
+    if avatar not in dict(AVATAR_CHOICES):
+        return _bad("Pick one of the Dewey pictures.")
+    request.user.avatar = avatar
+    request.user.save(update_fields=["avatar"])
+    return JsonResponse({"saved": True})
 
 
 @pro_required
@@ -222,6 +252,9 @@ def log(request):
 
 @login_required  # not paywalled: unpaid or lapsed students manage billing here
 def profile(request):
+    guard = _onboarding_redirect(request)
+    if guard:
+        return guard
     return render(request, "studypath/profile.html")
 
 

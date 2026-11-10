@@ -10,6 +10,16 @@ from django.db import models
 from django.utils import timezone
 
 
+# ADDED - Dewey profile pictures a student can pick on "Tell us about you".
+AVATAR_CHOICES = [
+    ("dw-happy", "Happy"),
+    ("dw-confident", "Confident"),
+    ("dw-focused", "Focused"),
+    ("dw-calm", "Calm"),
+    ("dw-okay", "Okay"),
+]
+
+
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
@@ -48,6 +58,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     about_you_done_at = models.DateTimeField(null=True, blank=True)
     stripe_customer_id = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
     timezone_name = models.CharField(max_length=255, default="UTC")
+    avatar = models.CharField(max_length=20, choices=AVATAR_CHOICES, default="dw-happy")  # ADDED
     email_verified_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     is_admin = models.BooleanField(default=False)  # UC-30

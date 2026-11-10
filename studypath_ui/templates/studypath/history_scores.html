@@ -6,7 +6,7 @@
   <main class="center">
     <div class="topbar">
       <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
-      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg><use href="#i-user"/></svg></a></div>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a></div>
     </div>
 
     <h1 class="hs-title">History</h1>

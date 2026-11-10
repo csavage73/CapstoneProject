@@ -512,8 +512,8 @@
           <label class="card" for="dx-nosci">
             <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
             <span><span class="cn">Free ACT diagnostic, without Science <span class="tag">Free</span></span>
-              <span class="full" style="display:block">131 questions, about 2 hrs 5 min. Take it all at once or one section at a time.</span>
-              <span class="facts" style="display:block">English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min). Your plan will not include Science.</span></span>
+              <span class="full" style="display:block">Questions from English, Math and Reading. When you start, you pick the standard length or a shorter version.</span>
+              <span class="facts" style="display:block">Your plan will not include Science. The full ACT without Science has 131 questions, so this is a shorter version.</span></span>
           </label>
           <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
@@ -739,7 +739,7 @@
     if (S.step === 4) return !!S.diag;
     if (S.step === 5) return S.testDay !== null;
   }
-  function validate() { go.disabled = !valid(); $('hint').textContent = valid() ? (S.step === 5 ? 'Ready to build your plan.' : 'Looks good.') : HINT[S.step]; }
+  function validate() { go.disabled = !valid(); $('hint').textContent = valid() ? (S.step === 5 ? 'Ready for your diagnostic.' : 'Looks good.') : HINT[S.step]; }
   function show(n) {
     S.step = n;
     for (var i = 1; i <= 5; i++) $('p' + i).hidden = (i !== n);
@@ -756,9 +756,9 @@
     if (n === 4) {
       var act = S.exam === 'ACT';
       $('dx-title').innerHTML = (act ? 'Free ACT diagnostic, with Science' : 'Free ' + S.exam + ' diagnostic') + ' <span class="tag">Free</span>';
-      $('dx-sub').textContent = act ? '171 questions, about 2 hrs 45 min. Take it all at once or one section at a time.' : 'A short set of questions from each section';
-      $('dx-facts').textContent = (act ? 'English 50 questions (35 min), Math 45 (50 min), Reading 36 (40 min), Science 40 (40 min). ' : '') + 'We use your results to give more time to weaker sections, and show your plan right after.';
-      $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. The diagnostic shows which sections need the most time.' : 'A short diagnostic shows which sections need the most time.';
+      $('dx-sub').textContent = act ? 'Questions from every section. When you start, you pick the standard length or a shorter version.' : 'A short set of questions from each section';
+      $('dx-facts').textContent = (act ? 'The full ACT has 171 questions, so this is a shorter version. ' : '') + 'We use your results to give more time to weaker sections, and show your plan right after.';
+      $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. Our diagnostic is a shorter version of the real test.' : 'A short diagnostic shows which sections need the most time.';
       $('dx-nosci-opt').hidden = !act;
       if (!act && S.diag === 'nosci') { S.diag = null; $('dx-nosci').checked = false; }
     }

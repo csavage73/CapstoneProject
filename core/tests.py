@@ -4,8 +4,20 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
 from datetime import timedelta
+from assessments.models import TestAttempt
 from billing.models import Plan, Subscription, Transaction
-from planning.models import Note
+from catalog.models import Exam
+from planning.models import Note, StudyProfile
+
+
+def finish_onboarding_and_baseline(user):
+    """The Profile page needs onboarding and the baseline done first (the page guard), so
+    give the student a study profile and a finished baseline attempt."""
+    exam, _ = Exam.objects.get_or_create(code='ACT', defaults={'name': 'ACT', 'min_score': 1, 'max_score': 36})
+    StudyProfile.objects.create(user=user, exam=exam, target_score=30, weekly_study_hours=6,
+                                exam_date=timezone.localdate() + timedelta(days=60))
+    TestAttempt.objects.create(user=user, exam=exam, attempt_type=TestAttempt.AttemptType.DIAGNOSTIC,
+                               question_count=0, completed_at=timezone.now(), score=1)
 
 
 class SignupTests(TestCase):
@@ -136,6 +148,7 @@ class LogoutTests(TestCase):
         cls.user = get_user_model().objects.create_user(
             email='student@example.com', password='Cedar!River42Moon',
         )
+        finish_onboarding_and_baseline(cls.user)
 
     def test_logout_clears_session_and_redirects_to_login(self):
         self.client.force_login(self.user)
@@ -181,6 +194,7 @@ class DeleteAccountTests(TestCase):
         cls.password = 'Cedar!River42Moon'
         cls.user = get_user_model().objects.create_user(email='delete@example.com', password=cls.password)
         cls.other = get_user_model().objects.create_user(email='other@example.com', password=cls.password)
+        finish_onboarding_and_baseline(cls.user)
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -252,6 +266,7 @@ class EditProfileTests(TestCase):
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(email='profile@example.com', display_name='Original')
         cls.other = get_user_model().objects.create_user(email='other@example.com', display_name='Other')
+        finish_onboarding_and_baseline(cls.user)
 
     def setUp(self):
         self.client.force_login(self.user)
