@@ -268,5 +268,14 @@ class PlanOverviewTests(TestCase):
         self.assertEqual(tests[0]["sessions"], ["Timed practice test"])
         self.assertEqual(sum(d["minutes"] for d in days), 360)
 
+    def test_a_tie_has_no_biggest_focus(self):
+        plan = wp.active_plan(self.user)
+        plan.tasks.all().delete()
+        for i, section in enumerate(plan.study_profile.exam.sections.order_by("display_order")):
+            plan.tasks.create(exam_section=section, scheduled_date=plan.start_date, planned_duration_minutes=60, sequence_order=i)
+        o = wp.plan_overview(plan, self.results)
+        self.assertIsNone(o["focus"])
+        self.assertFalse(any(s["focus"] for s in o["sections"]))
+
     def test_length_format(self):
         self.assertEqual([wp.length(m) for m in (30, 60, 90, 360)], ["30m", "1 hr", "1h 30m", "6 hrs"])

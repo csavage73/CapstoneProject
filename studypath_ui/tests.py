@@ -1,6 +1,7 @@
 import io
 import json
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -13,6 +14,7 @@ from assessments.models import TestAttempt
 from billing.models import Plan, Subscription
 from catalog.models import Question, Topic
 from planning.models import StudyProfile
+from support import dewey
 
 User = get_user_model()
 
@@ -296,3 +298,55 @@ class OnboardingPageTests(TestCase):
             self.assertNotContains(page, gone)
         self.assertContains(page, reverse("studypath:baseline"))
 
+
+
+class ChatPageTests(AfterBaselineTestCase):
+    """The Dewey page and its endpoints. The AI call is replaced, so nothing reaches Gemini."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+
+    def send(self, body):
+        return self.client.post(reverse("studypath:chat_send"), body, content_type="application/json")
+
+    def test_page_replaces_coming_soon(self):
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertContains(page, "Chat with Dewey")
+        self.assertNotContains(page, "has not been built yet")
+        for suggestion in dewey.SUGGESTIONS:
+            self.assertContains(page, suggestion)
+
+    def test_send_and_see_the_conversation_after_reload(self):
+        with mock.patch.object(dewey, "_generate", return_value="Reading needs the most love."):
+            r = self.send({"message": "What should I focus on?"})
+        self.assertEqual(r.json(), {"reply": "Reading needs the most love."})
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertContains(page, "What should I focus on?")
+        self.assertContains(page, "Reading needs the most love.")
+
+    def test_replies_are_escaped(self):
+        with mock.patch.object(dewey, "_generate", return_value="<script>alert(1)</script>"):
+            self.send({"message": "hi"})
+        page = self.client.get(reverse("studypath:chat"))
+        self.assertNotContains(page, "<script>alert(1)</script>")
+        self.assertContains(page, "&lt;script&gt;")
+
+    def test_errors_come_back_as_messages(self):
+        self.assertEqual(self.send({"message": 5}).status_code, 400)
+        self.assertEqual(self.send({"message": ""}).json(), {"error": "Type a question first."})
+        with mock.patch.object(dewey, "_generate", side_effect=dewey.DeweyError(dewey.UNAVAILABLE)):
+            r = self.send({"message": "hi"})
+        self.assertEqual((r.status_code, r.json()), (503, {"error": dewey.UNAVAILABLE}))
+
+    def test_new_chat_clears_the_page(self):
+        with mock.patch.object(dewey, "_generate", return_value="Hello!"):
+            self.send({"message": "hi"})
+        self.assertEqual(self.client.post(reverse("studypath:chat_new")).json(), {"ok": True})
+        self.assertNotContains(self.client.get(reverse("studypath:chat")), "Hello!")
+
+    def test_unpaid_students_cannot_chat(self):
+        Subscription.objects.filter(user=self.user).delete()
+        self.assertEqual(self.send({"message": "hi"}).json(), {"error": "subscription_required"})
+        self.assertRedirects(self.client.get(reverse("studypath:chat")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)

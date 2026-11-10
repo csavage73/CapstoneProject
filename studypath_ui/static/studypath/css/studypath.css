@@ -555,3 +555,24 @@
   .pr-day { grid-template-columns: 44px 1fr; }
   .pr-day .len { grid-column: 2; }
 }
+
+/* ---- Chat with Dewey (chat.html, from Kirubel's wireframe) ---- */
+.dw-sub { color: var(--ink-soft); margin: 6px 0 16px; }
+.dw-ask { display: flex; align-items: center; gap: 12px; }
+.dw-ask svg { width: 64px; height: 64px; flex: none; }
+.dw-ask .bubble { margin: 0; }
+.dw-log { display: flex; flex-direction: column; gap: 10px; min-height: 220px; max-height: 60vh; overflow-y: auto; margin: 16px 0 12px; padding-right: 4px; }
+.dw-msg { max-width: 85%; padding: 12px 16px; border-radius: 18px; border: 2px solid var(--line); border-bottom-width: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.dw-msg.me { align-self: flex-end; background: var(--blue-tint); border-color: var(--blue); }
+.dw-msg.ai { align-self: flex-start; background: var(--card); }
+.dw-msg.wait { color: var(--ink-soft); font-style: italic; }
+.dw-sug { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.dw-sug[hidden] { display: none; }
+.dw-sug button { font: inherit; font-weight: 800; color: var(--blue); background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 14px; cursor: pointer; text-align: left; }
+.dw-sug button:hover { background: var(--blue-tint); }
+.dw-send { display: flex; gap: 10px; }
+.dw-send input { flex: 1; min-width: 0; font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 16px; padding: 13px 16px; min-height: 54px; }
+.dw-send input:focus { outline: none; border-color: var(--blue); background: var(--blue-tint); }
+.dw-send .l-btn { width: auto; }
+.dw-status { min-height: 1.4em; margin-top: 8px; color: var(--red); font-size: 14px; font-weight: 800; }
+.dw-new { margin-top: 12px; width: 100%; font-family: inherit; cursor: pointer; }

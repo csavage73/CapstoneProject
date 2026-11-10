@@ -297,7 +297,8 @@ def plan_overview(plan, results):
     for t in tasks:
         minutes[t.exam_section.name] = minutes.get(t.exam_section.name, 0) + t.planned_duration_minutes
     most = max(minutes.values(), default=0)
-    focus = next((name for name, m in minutes.items() if m == most), None) if most else None
+    leaders = [name for name, m in minutes.items() if m == most]
+    focus = leaders[0] if most and len(leaders) == 1 else None  # a tie has no biggest focus
     sections = [
         {
             "name": s["name"], "minutes": minutes.get(s["name"], 0), "length": length(minutes.get(s["name"], 0)),

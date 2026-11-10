@@ -137,3 +137,9 @@ STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
 STRIPE_PRO_PAYMENT_LINK = 'https://buy.stripe.com/test_bJe00ccnZf2O3T500y4F200'
 STRIPE_PRO_PAYMENT_LINK_ID = 'plink_1UWM1O5cujzjGOGiRPzH3OAs'
 STRIPE_PRO_PAYMENT_LINK_PRICE_ID = 'price_1UWLdk5cujzjGOGiwllf9hg0'
+
+# Dewey, the study chat (support/dewey.py). Only "gemini" is supported for now.
+AI_PROVIDER = env('AI_PROVIDER', default='gemini')
+GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
+# Tried in order: when one is overloaded, rate-limited or retired, Dewey moves to the next.
+GEMINI_MODELS = env.list('GEMINI_MODELS', default=['gemini-3.5-flash', 'gemini-3.1-flash-lite'])

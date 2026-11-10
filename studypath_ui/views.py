@@ -33,6 +33,7 @@ from catalog.models import Topic
 from planning import weekly_plan
 from planning.models import StudyProfile
 from progress import score_history
+from support import dewey
 
 from . import mock_backend as backend  # TODO(backend): swap for real queries
 
@@ -198,6 +199,18 @@ def history(request):
 
 
 @pro_required
+@ensure_csrf_cookie
+def chat(request):
+    """Chat with Dewey (support/dewey.py): the ongoing conversation plus suggested questions."""
+    return render(request, "studypath/chat.html", {
+        "messages_so_far": dewey.messages(request.user),
+        "suggestions": dewey.SUGGESTIONS,
+        "max_length": dewey.MAX_MESSAGE_LENGTH,
+        "config": {"urls": {"send": reverse("studypath:chat_send"), "new": reverse("studypath:chat_new")}},
+    })
+
+
+@pro_required
 def history_scores(request):
     return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
 
@@ -336,6 +349,33 @@ class _BadRequest(Exception):
 
 def _bad(message, status=400):
     return JsonResponse({"error": message}, status=status)
+
+
+# ---- Dewey chat (see support/dewey.py) ----
+
+@pro_required
+@require_POST
+def api_chat_send(request):
+    """Body: {"message": "..."}. Returns {"reply": "..."}; errors carry a message to show."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    message = data.get("message")
+    if not isinstance(message, str):
+        return _bad("message (string) is required.")
+    try:
+        return JsonResponse({"reply": dewey.ask(request.user, message)})
+    except dewey.DeweyError as e:
+        return _bad(str(e), e.status)
+
+
+@pro_required
+@require_POST
+def api_chat_new(request):
+    """Start a fresh conversation. Earlier chats are kept, just no longer shown."""
+    dewey.new_chat(request.user)
+    return JsonResponse({"ok": True})
 
 
 # ---- practice drills (see assessments/practice.py) ----

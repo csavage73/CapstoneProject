@@ -22,14 +22,15 @@ urlpatterns = [
     path("history/scores/", views.history_scores, name="history_scores"),
     path("log/", views.log, name="log"),
     path("profile/", views.profile, name="profile"),
-    # Not built yet: shows a "coming soon" page. Replace the view when the page exists.
-    path("chat/", views.coming_soon, {"page_title": "Dewey"}, name="chat"),
+    path("chat/", views.chat, name="chat"),
 
     # ---- JSON API used by the dashboard (see DATA_CONTRACT.md) ----
     path("api/dashboard/", views.api_dashboard, name="api_dashboard"),
     path("api/sessions/<int:session_id>/start/", views.api_session_start, name="session_start"),
     path("api/sessions/<int:session_id>/answer/", views.api_session_answer, name="session_answer"),
     path("api/sessions/<int:session_id>/complete/", views.api_session_complete, name="session_complete"),
+    path("api/chat/send/", views.api_chat_send, name="chat_send"),
+    path("api/chat/new/", views.api_chat_new, name="chat_new"),
     path("api/drills/start/", views.api_drill_start, name="drill_start"),
     path("api/drills/<int:drill_id>/answer/", views.api_drill_answer, name="drill_answer"),
     path("api/drills/<int:drill_id>/finish/", views.api_drill_finish, name="drill_finish"),

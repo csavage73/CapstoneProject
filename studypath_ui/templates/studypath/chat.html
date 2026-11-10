@@ -1,0 +1,114 @@
+{% extends "studypath/base.html" %}
+{% block title %}Chat with Dewey{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include "studypath/_nav.html" with current="chat" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg><use href="#i-user"/></svg></a></div>
+    </div>
+
+    <h1 class="hs-title">Chat with Dewey</h1>
+    <p class="dw-sub">Ask about your plan, your scores or how to study. Dewey can’t change your plan; it updates from your practice tests.</p>
+
+    <section class="card dw-card" aria-label="Chat with Dewey">
+      <div class="dw-ask">
+        <svg viewBox="0 0 100 100" role="img" aria-label="Dewey"><use id="dw-face" href="#dw-happy" width="100" height="100"/></svg>
+        <p class="bubble" id="dw-bubble">What would you like to know?</p>
+      </div>
+
+      <div class="dw-log" id="dw-log" aria-live="polite">
+        {% for m in messages_so_far %}
+          <div class="dw-msg {% if m.from == 'me' %}me{% else %}ai{% endif %}">{{ m.text }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="dw-sug" id="dw-sug"{% if messages_so_far %} hidden{% endif %}>
+        {% for s in suggestions %}<button type="button">{{ s }}</button>{% endfor %}
+      </div>
+
+      <form class="dw-send" id="dw-form">
+        {% csrf_token %}
+        <input id="dw-q" type="text" maxlength="{{ max_length }}" autocomplete="off" aria-label="Your question" placeholder="Type a question">
+        <button class="l-btn" id="dw-go" type="submit">Send</button>
+      </form>
+      <p class="dw-status" id="dw-status" role="status"></p>
+    </section>
+  </main>
+
+  <aside class="widgets" aria-label="About Dewey">
+    <section class="card">
+      <h2>What Dewey knows</h2>
+      <p class="goal-note">Your exam date and target, your baseline scores, your topic accuracy and this week’s plan. Dewey uses an AI model, so double-check anything important.</p>
+    </section>
+    <section class="card">
+      <h2>Start fresh</h2>
+      <p class="goal-note">Clear this conversation and start a new one.</p>
+      <button type="button" class="btn-out dw-new" id="dw-new">New chat</button>
+    </section>
+  </aside>
+</div>
+{{ config|json_script:"chat-config" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var CFG = JSON.parse($('chat-config').textContent);
+  var form = $('dw-form'), input = $('dw-q'), go = $('dw-go'), log = $('dw-log'), status = $('dw-status');
+  var CSRF = form.querySelector('[name="csrfmiddlewaretoken"]').value, busy = false;
+
+  function mood(face, text) { $('dw-face').setAttribute('href', '#' + face); $('dw-bubble').textContent = text; }
+  function add(text, who) {
+    var d = document.createElement('div');
+    d.className = 'dw-msg ' + who; d.textContent = text;  // replies are shown as plain text
+    log.appendChild(d); d.scrollIntoView({ block: 'nearest' });
+    return d;
+  }
+  async function post(url, body) {
+    var r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(body || {}) });
+    if (r.redirected) throw new Error('Please log in again.');
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true; go.disabled = true; status.textContent = '';
+    $('dw-sug').hidden = true;
+    var mine = add(text, 'me'); input.value = '';
+    var thinking = add('Dewey is thinking…', 'ai wait');
+    mood('dw-focused', 'Hmm, let me think…');
+    try {
+      var data = await post(CFG.urls.send, { message: text });
+      thinking.textContent = data.reply; thinking.className = 'dw-msg ai';
+      mood('dw-happy', 'Anything else?');
+    } catch (e) {
+      // Nothing was saved, so take the question back out and let them try again.
+      thinking.remove(); mine.remove(); input.value = text;
+      status.textContent = e.message; mood('dw-stressed', 'Oops, try that again?');
+      if (!log.children.length) $('dw-sug').hidden = false;
+    } finally {
+      busy = false; go.disabled = false; input.focus();
+    }
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+  Array.prototype.forEach.call($('dw-sug').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { ask(b.textContent); });
+  });
+  $('dw-new').addEventListener('click', async function () {
+    if (busy) return;
+    try { await post(CFG.urls.new); } catch (e) { status.textContent = e.message; return; }
+    log.textContent = ''; $('dw-sug').hidden = false; status.textContent = '';
+    mood('dw-happy', 'What would you like to know?'); input.focus();
+  });
+  if (log.lastElementChild) log.lastElementChild.scrollIntoView({ block: 'nearest' });
+})();
+</script>
+{% endblock %}
