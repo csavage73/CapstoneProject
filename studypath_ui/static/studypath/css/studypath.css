@@ -500,3 +500,8 @@
   .bx-hero h1 { font-size: 23px; }
   .l-foot .bx-back { width: auto; flex: 1; } .l-foot .l-btn { flex: 1; width: auto; }
 }
+
+/* big screens */
+@media (min-width: 1500px) { .layout { zoom: 1.2; } }
+@media (min-width: 1800px) { .layout { zoom: 1.4; } }
+@media (min-width: 2200px) { .layout { zoom: 1.6; } }
