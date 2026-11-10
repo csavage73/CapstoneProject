@@ -441,7 +441,7 @@
   (function () {
     'use strict';
 
-    var TODAY = '2026-10-14';
+    var _n = new Date(); var TODAY = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
     var MOODS = ['confident', 'focused', 'calm', 'okay', 'tired', 'stressed', 'frustrated', 'discouraged'];
     var LABEL = { confident: 'Confident', focused: 'Focused', calm: 'Calm', okay: 'Okay', tired: 'Tired', stressed: 'Stressed', frustrated: 'Frustrated', discouraged: 'Discouraged' };
     var HARD = { tired: 1, stressed: 1, frustrated: 1, discouraged: 1 };
@@ -450,13 +450,15 @@
     var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     var DAYS_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
     var DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    var MIN_DATE = '2026-10-01', MAX_DATE = '2026-10-31';
+    function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function ago(n) { var d = new Date(); d.setDate(d.getDate() - n); return fmt(d); }
+    var MIN_DATE = ago(4).slice(0, 8) + '01', MAX_DATE = fmt(new Date(_n.getFullYear(), _n.getMonth() + 1, 0));
 
     /* date, mood, sessions [section, title, minutes, status], practice [correct, total], note */
     var RAW = [
-      ['2026-10-10','calm',[['AL','Free diagnostic test, all sections',175,'done']],[112,171],'Took the diagnostic. Math was the hardest part.'],
-      ['2026-10-12','confident',[['MA','Geometry set',40,'done'],['MA','Coordinate geometry set',35,'done'],['MA','Review missed questions',30,'done']],null,'Geometry finally clicked.'],
-      ['2026-10-14',null,[['SC','Table reading set',40,'done']],[8,11],'']
+      [ago(4),'calm',[['AL','Free diagnostic test, all sections',32,'done']],[21,32],'Took the diagnostic. Math was the hardest part.'],
+      [ago(2),'confident',[['MA','Geometry set',40,'done'],['MA','Coordinate geometry set',35,'done'],['MA','Review missed questions',30,'done']],null,'Geometry finally clicked.'],
+      [ago(0),null,[['SC','Table reading set',40,'done']],[8,11],'']
     ];
     var DATA = {};
     RAW.forEach(function (r) {
@@ -620,11 +622,11 @@
       if (id === TODAY) dateLine.appendChild(el('span', 'tag', 'Today'));
       info.appendChild(dateLine);
       var mood = el('div', 'd-mood');
-      if (!state.showMood) { mood.textContent = id > TODAY ? 'Coming up' : (e ? 'Study day' : (id < '2026-10-10' ? 'Before you started' : 'Rest day')); }
+      if (!state.showMood) { mood.textContent = id > TODAY ? 'Coming up' : (e ? 'Study day' : (id < ago(4) ? 'Before you started' : 'Rest day')); }
       else if (id > TODAY) { mood.textContent = 'Coming up'; }
       else if (e && e.mood) { mood.appendChild(document.createTextNode('Feeling ')); mood.appendChild(el('b', null, LABEL[e.mood].toLowerCase())); }
       else if (e) { mood.textContent = 'No mood logged yet'; }
-      else if (id < '2026-10-10') { mood.textContent = 'Before you started'; }
+      else if (id < ago(4)) { mood.textContent = 'Before you started'; }
       else { mood.textContent = 'Rest day'; }
       info.appendChild(mood);
       if (state.showMood && e && !e.mood && id === TODAY) (function(){ var l = el('a', 'd-link', 'Log how you are feeling'); l.setAttribute('href', '{% url "studypath:log" %}'); info.appendChild(l); })();
@@ -636,7 +638,7 @@
         return;
       }
       if (!e) {
-        var msg = id < '2026-10-10'
+        var msg = id < ago(4)
           ? 'This was before you set up your study plan, so there is nothing to show yet.'
           : 'Nothing was logged for this day. Rest days are part of a good plan, and one quiet day does not undo your progress.';
         box.appendChild(el('p', 'empty', msg));

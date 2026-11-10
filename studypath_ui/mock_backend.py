@@ -71,7 +71,7 @@ def _build(ms):
 
     items = [
         {"type": "divider", "label": "Monday: all 3 sessions done"},
-        {"type": "divider", "label": "Wednesday, today", "today": True},
+        {"type": "divider", "label": __import__("datetime").date.today().strftime("%A") + ", today", "today": True},
     ]
     for s in sessions:
         if s["done"]:
@@ -93,7 +93,7 @@ def _build(ms):
 
     return {
         "student": {"first_name": "Tester"},
-        "exam": {"name": "ACT", "date": "2026-12-05", "days_left": 52},
+        "exam": {"name": "ACT", "date": "2026-12-05", "days_left": (__import__("datetime").date(2026, 12, 5) - __import__("datetime").date.today()).days},
         "week": {
             "sessions_done": EARLIER_SESSIONS + done_main,
             "sessions_total": WEEK_SESSIONS,
@@ -108,22 +108,14 @@ def _build(ms):
         },
         "streak": {
             "days": 2 if ms["bumped"] else 1,
-            "week": [
-                {"letter": "M", "day": "Monday", "state": "done"},
-                {"letter": "T", "day": "Tuesday", "state": "rest"},
-                {"letter": "W", "day": "Wednesday", "state": "done" if ms["bumped"] else "today"},
-                {"letter": "T", "day": "Thursday", "state": "future"},
-                {"letter": "F", "day": "Friday", "state": "future"},
-                {"letter": "S", "day": "Saturday", "state": "future"},
-                {"letter": "S", "day": "Sunday", "state": "future"},
-            ],
+            "week": [{"letter": l, "day": d, "state": (("done" if ms["bumped"] else "today") if i == __import__("datetime").date.today().weekday() else ("future" if i > __import__("datetime").date.today().weekday() else ("rest" if i == 1 else "done")))} for i, (l, d) in enumerate([("M","Monday"),("T","Tuesday"),("W","Wednesday"),("T","Thursday"),("F","Friday"),("S","Saturday"),("S","Sunday")])],
         },
         "mascot": ms["mascot"],
         "next_test": {"label": "Saturday, 9:00 AM", "duration_minutes": 150},
         "score": {
             "estimate": 24, "scale_min": 1, "scale_max": 36,
             "target_low": 28, "target_high": 32,
-            "diagnostic_correct": 112, "diagnostic_total": 171,
+            "diagnostic_correct": 21, "diagnostic_total": 32,
             "weakest_section": "Math",
             "label": "Estimated score",
         },
