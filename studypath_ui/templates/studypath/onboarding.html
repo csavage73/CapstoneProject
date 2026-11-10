@@ -503,7 +503,7 @@
             <span class="badge" aria-hidden="true" style="font-size:13px">FREE</span>
             <span><span class="cn" id="dx-title">Free diagnostic <span class="tag">Free</span></span>
               <span class="full" style="display:block" id="dx-sub">A short set of questions from each section</span>
-              <span class="facts" style="display:block" id="dx-facts">We use your results to give more time to your weaker sections. (Mockup: sample results are used.)</span></span>
+              <span class="facts" style="display:block" id="dx-facts">We use your results to give more time to your weaker sections.</span></span>
           </label>
           <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
@@ -796,7 +796,7 @@
       var act = S.exam === 'ACT';
       $('dx-title').innerHTML = (act ? 'Free ACT diagnostic, with Science' : 'Free ' + S.exam + ' diagnostic') + ' <span class="tag">Free</span>';
       $('dx-sub').textContent = act ? '32 questions, about 32 minutes. You can choose a shorter version when you start.' : 'A short set of questions from each section';
-      $('dx-facts').textContent = (act ? 'English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min), Science 8 (8 min). The full ACT has 171 questions, so this is a shorter version. ' : '') + 'We use your results to give more time to weaker sections. (Mockup: sample results are used.)';
+      $('dx-facts').textContent = (act ? 'English 8 questions (6 min), Math 8 (9 min), Reading 8 (9 min), Science 8 (8 min). The full ACT has 171 questions, so this is a shorter version. ' : '') + 'We use your results to give more time to weaker sections.';
       $('dx-lead').textContent = act ? 'Science is optional on the ACT, so pick the version you plan to take. Our diagnostic is a shorter version of the real test.' : 'A short diagnostic shows which sections need the most time.';
       $('dx-nosci-opt').hidden = !act;
       if (!act && S.diag === 'nosci') { S.diag = null; $('dx-nosci').checked = false; }
