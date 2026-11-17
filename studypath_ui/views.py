@@ -69,6 +69,47 @@ def pro_required(view):
         return redirect("studypath:dashboard")  # dashboard decides: payment or "about you"
     return login_required(wrapper)
 
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+TARGET_BAND = 2  # dashboard shows target +/- this many points until a real range is stored
+
+
+def _real_dashboard(request):
+    """The mock dashboard with the student's real account, exam and score data swapped in.
+    Study-path sessions are still mock. If the student has no plan yet, the mock is returned as is."""
+    data = backend.get_dashboard(request)
+    user = request.user
+    plan = weekly_plan.active_plan(user)
+    if plan is None:
+        return data
+    profile = plan.study_profile
+
+    name = (user.display_name or "").split()
+    data["student"]["first_name"] = name[0] if name else "there"
+
+    data["exam"] = {
+        "name": profile.exam.code,
+        "date": profile.exam_date.isoformat(),
+        "days_left": max(profile.days_until_exam, 0),
+    }
+
+    if profile.practice_test_weekday is not None:
+        data["next_test"]["label"] = DAY_NAMES[profile.practice_test_weekday]
+
+    target = int(profile.target_score)
+    attempt = baseline_exam.latest_completed(user)
+    score = data["score"]
+    score["target_low"] = target - TARGET_BAND
+    score["target_high"] = target + TARGET_BAND
+    if attempt:
+        results = baseline_exam.results(attempt)
+        score["estimate"] = results["composite"]
+        score["scale_min"] = results["low"]
+        score["scale_max"] = results["high"]
+        score["diagnostic_correct"] = results["correct"]
+        score["diagnostic_total"] = results["total"]
+        if results["weakest"]:
+            score["weakest_section"] = results["weakest"]["name"]
+    return data
 
 @login_required
 @ensure_csrf_cookie
@@ -86,7 +127,7 @@ def dashboard(request):
     if request.user.about_you_done_at is None:
         return redirect("studypath:about_you")
     context = {
-        "dashboard": backend.get_dashboard(request),
+        "dashboard": _real_dashboard(request),
         "config": {
             # URLs contain a 0 where the session id goes; dashboard.js swaps it for the real id.
             "urls": {
@@ -472,7 +513,7 @@ def api_drill_finish(request, drill_id):
 @pro_required
 @require_GET
 def api_dashboard(request):
-    return JsonResponse(backend.get_dashboard(request))
+    return JsonResponse(_real_dashboard(request))
 
 
 @pro_required
