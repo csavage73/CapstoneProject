@@ -243,9 +243,107 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
+SECTION_COLORS = {
+    "English": "var(--green)", "Math": "var(--blue)",
+    "Reading": "var(--orange)", "Science": "var(--purple)",
+}
+SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _plan_data(study_plan):
+    """Everything the Study plan page shows, built from the student's saved plan:
+    `header` for the template, `data` for the page script (via json_script)."""
+    from datetime import timedelta
+    profile = study_plan.study_profile
+    today = timezone.localdate()
+    start = study_plan.start_date
+    last = max(study_plan.end_date, profile.exam_date)
+    n_weeks = (last - start).days // 7 + 1
+    tasks = list(study_plan.tasks.select_related("exam_section", "topic"))
+
+    def week_of(day):
+        return min(max((day - start).days // 7, 0), n_weeks - 1)
+
+    def status_of(task):
+        if task.status == "completed":
+            return "Done"
+        if task.status == "skipped":
+            return "Skipped"
+        if task.scheduled_date == today:
+            return "Today"
+        return "Missed" if task.scheduled_date < today else "Upcoming"
+
+    weeks = []
+    for i in range(n_weeks):
+        ws = start + timedelta(days=7 * i)
+        weeks.append({"start": ws.isoformat(), "end": (ws + timedelta(days=6)).isoformat(), "rows": [], "note": ""})
+
+    minutes = {}
+    study_weekdays = set()
+    task_days = set()
+    for t in tasks:
+        name = t.exam_section.name
+        minutes[name] = minutes.get(name, 0) + t.planned_duration_minutes
+        study_weekdays.add(t.scheduled_date.weekday())
+        task_days.add(t.scheduled_date)
+        weeks[week_of(t.scheduled_date)]["rows"].append({
+            "date": t.scheduled_date.isoformat(), "dow": t.scheduled_date.weekday(),
+            "label": name + (f": {t.topic.name}" if t.topic else ""),
+            "color": SECTION_COLORS.get(name, "var(--blue)"),
+            "len": weekly_plan.length(t.planned_duration_minutes),
+            "status": status_of(t), "test": False,
+        })
+
+    # The weekly timed test has no task row, so add its days (and exam day) here.
+    day = start
+    while day <= last:
+        is_test = (profile.practice_test_weekday is not None and day.weekday() == profile.practice_test_weekday
+                   and day not in task_days and day < profile.exam_date)
+        if is_test or day == profile.exam_date:
+            weeks[week_of(day)]["rows"].append({
+                "date": day.isoformat(), "dow": day.weekday(),
+                "label": "Timed practice test" if day != profile.exam_date else f"{profile.exam.code} exam day",
+                "color": "", "len": "timed" if day != profile.exam_date else "",
+                "status": "Done" if day < today else ("Today" if day == today else "Upcoming"), "test": True,
+            })
+        day += timedelta(days=1)
+    for w in weeks:
+        w["rows"].sort(key=lambda r: (r["date"], r["test"]))
+        if w["start"] <= profile.exam_date.isoformat() <= w["end"]:
+            w["note"] = f"Exam week. The {profile.exam.code} is on {profile.exam_date:%A, %B} {profile.exam_date.day}."
+
+    study_weeks = max(sum(1 for w in weeks if any(not r["test"] for r in w["rows"])), 1)
+    ordered = sorted(minutes, key=lambda n: (list(SECTION_COLORS).index(n) if n in SECTION_COLORS else 99, n))
+    sections = [{"name": n, "color": SECTION_COLORS.get(n, "var(--blue)"),
+                 "minutes": round(minutes[n] / study_weeks),
+                 "label": weekly_plan.length(round(minutes[n] / study_weeks))} for n in ordered]
+    top = max(minutes.values(), default=0)
+    leaders = [n for n, m in minutes.items() if m == top]
+    focus = leaders[0] if top and len(leaders) == 1 else None
+
+    header = {
+        "exam_code": profile.exam.code,
+        "exam_date": profile.exam_date,
+        "days_left": max(profile.days_until_exam, 0),
+        "weeks": n_weeks,
+        "weekly": weekly_plan.length(int(profile.weekly_study_hours * 60)),
+        "study_days": ", ".join(SHORT_DAYS[d] for d in sorted(study_weekdays)),
+        "target": int(profile.target_score),
+        "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else "Not set",
+        "bubble": (f"{focus} is your biggest focus, so it shows up most often. I'll keep adjusting as you log."
+                   if focus else "I'll keep adjusting your plan as you log your sessions."),
+    }
+    current = min(max((today - start).days // 7, 0), n_weeks - 1)
+    return header, {"weeks": weeks, "sections": sections, "current": current}
+
+
 @pro_required
 def plan(request):
-    return render(request, "studypath/plan.html")
+    study_plan = weekly_plan.active_plan(request.user)
+    if study_plan is None:
+        return redirect("studypath:onboarding")
+    header, data = _plan_data(study_plan)
+    return render(request, "studypath/plan.html", {"header": header, "plan_json": data})
 
 
 @pro_required

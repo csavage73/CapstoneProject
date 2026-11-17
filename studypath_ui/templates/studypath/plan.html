@@ -642,20 +642,20 @@
       </a>
       <div class="chips">
         <span class="chip s"><svg><use href="#i-flame"/></svg>1</span>
-        <span class="chip c"><svg><use href="#i-cal"/></svg>52 days</span>
+        <span class="chip c"><svg><use href="#i-cal"/></svg>{{ header.days_left }} day{{ header.days_left|pluralize }}</span>
         <a class="chip pf" href="{% url "studypath:profile" %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a>
       </div>
     </div>
 
     <a href="{% url "studypath:dashboard" %}" class="backlink"><svg class="ico"><use href="#i-back"/></svg> Back to dashboard</a>
     <h1 class="pg-h">Study plan</h1>
-    <p class="pg-sub">ACT on Saturday, December 5. 52 days to go.</p>
+    <p class="pg-sub">{{ header.exam_code }} on {{ header.exam_date|date:"l, F j" }}. {{ header.days_left }} day{{ header.days_left|pluralize }} to go.</p>
 
     <div class="ptiles">
-      <div class="ptile"><div class="k">Exam date</div><div class="v">Dec 5</div><div class="s">8 weeks</div></div>
-      <div class="ptile"><div class="k">Study time</div><div class="v">6 hrs</div><div class="s">per week: Mon, Wed, Sat</div></div>
-      <div class="ptile"><div class="k">Target score</div><div class="v">28 to 32</div><div class="s">ACT range</div></div>
-      <div class="ptile"><div class="k">Timed test</div><div class="v">Saturday</div><div class="s">Every week, 9:00 AM</div></div>
+      <div class="ptile"><div class="k">Exam date</div><div class="v">{{ header.exam_date|date:"M j" }}</div><div class="s">{{ header.weeks }} week{{ header.weeks|pluralize }}</div></div>
+      <div class="ptile"><div class="k">Study time</div><div class="v">{{ header.weekly }}</div><div class="s">per week: {{ header.study_days }}</div></div>
+      <div class="ptile"><div class="k">Target score</div><div class="v">{{ header.target }}</div><div class="s">{{ header.exam_code }} score</div></div>
+      <div class="ptile"><div class="k">Timed test</div><div class="v">{{ header.test_day }}</div><div class="s">{% if header.test_day != "Not set" %}Every week{% else %}Pick a day in setup{% endif %}</div></div>
     </div>
 
     <div class="weeks" id="weeks" role="group" aria-label="Choose a week"></div>
@@ -680,13 +680,13 @@
   <aside class="widgets" aria-label="Plan summary">
     <section class="card mascot" aria-label="Message from Dewey">
       <svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use href="#dw-focused" width="100" height="100"/></svg>
-      <div class="bubble">Math is your biggest focus, so it shows up most often. I'll keep adjusting as you log.</div>
+      <div class="bubble">{{ header.bubble }}</div>
     </section>
 
     <section class="card" aria-labelledby="hrs-h">
       <h2 id="hrs-h">Hours per week by section</h2>
       <div class="bars2" id="bars2"></div>
-      <p class="goal-note">Based on your diagnostic. Total: 6 hours.</p>
+      <p class="goal-note">Based on your diagnostic. Total: {{ header.weekly }} per week.</p>
     </section>
 
     <section class="card">
@@ -698,100 +698,64 @@
 
 </div>
 
+{{ plan_json|json_script:"sp-plan" }}
 <script>
 (function () {
   'use strict';
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var SECS = [
-    { n: 'English', c: 'var(--green)', w: 25, pct: 72, sub: ['Punctuation', 'Transitions', 'Organization', 'Concision'] },
-    { n: 'Math', c: 'var(--blue)', w: 25, pct: 51, sub: ['Geometry', 'Coordinate geometry', 'Trigonometry', 'Statistics'] },
-    { n: 'Reading', c: 'var(--orange)', w: 25, pct: 78, sub: ['Inference', 'Detail', 'Function and purpose', 'Main idea'] },
-    { n: 'Science', c: 'var(--purple)', w: 25, pct: 63, sub: ['Table reading', 'Comparing viewpoints', 'Calculation', 'Trend'] }
-  ];
-  var HRS = [1.25, 2.25, 1, 1.5];
-  var START = new Date(2026, 9, 12); /* Monday, Oct 12 */
-  var TODAY = new Date(2026, 9, 14);
-  var WEEKS = 8;
+  var DATA = JSON.parse(document.getElementById('sp-plan').textContent);
+  var WEEKS = DATA.weeks.length;
 
-  /* weights x room to grow, same idea as the plan generator */
-  var raw = SECS.map(function (s) { return s.w * (100 - s.pct); });
-  var sum = raw.reduce(function (a, b) { return a + b; }, 0);
-  var share = raw.map(function (r) { return r / sum; });
-
-  /* rotate sessions across all weeks with a running deficit, never the same section twice in a row */
-  var assigned = [0, 0, 0, 0], subCount = [0, 0, 0, 0], prev = -1, k = 0, plan = [];
-  for (var w = 0; w < WEEKS; w++) {
-    var wk = [];
-    for (var d = 0; d < 2; d++) {
-      if (w === WEEKS - 1) { wk.push(d === 0 ? { t: 'Final review: Math', i: 1 } : { t: 'Light review: all sections', i: -1 }); continue; }
-      k++;
-      var order = [0, 1, 2, 3].sort(function (a, b) { return (share[b] * k - assigned[b]) - (share[a] * k - assigned[a]); });
-      var pick = order[0] === prev ? order[1] : order[0];
-      assigned[pick]++; prev = pick;
-      var sb = SECS[pick].sub[subCount[pick]++ % SECS[pick].sub.length];
-      wk.push({ t: SECS[pick].n + ': ' + sb, i: pick });
-    }
-    plan.push(wk);
-  }
-
+  function parse(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function fmtDate(d) { return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
-  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 
-  var weeksEl = document.getElementById('weeks'), sched = document.getElementById('sched'), cur = 0;
-  for (var i = 0; i < WEEKS; i++) {
-    (function (i) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'wbtn'; b.setAttribute('aria-pressed', 'false');
-      var ws = addDays(START, i * 7);
-      b.innerHTML = 'Week ' + (i + 1) + '<small>' + fmtDate(ws) + '</small>';
-      b.addEventListener('click', function () { show(i); });
-      weeksEl.appendChild(b);
-    })(i);
-  }
+  var weeksEl = document.getElementById('weeks'), sched = document.getElementById('sched');
+  DATA.weeks.forEach(function (w, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'wbtn'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = 'Week ' + (i + 1) + '<small>' + fmtDate(parse(w.start)) + '</small>';
+    b.addEventListener('click', function () { show(i); });
+    weeksEl.appendChild(b);
+  });
 
-  function row(day, date, time, label, len, status, dot, test) {
-    var li = document.createElement('li'); li.className = 'srow' + (test ? ' test' : '') + (status === 'Today' ? ' today' : '');
+  function row(r) {
+    var d = parse(r.date);
+    var li = document.createElement('li'); li.className = 'srow' + (r.test ? ' test' : '') + (r.status === 'Today' ? ' today' : '');
     li.innerHTML = '<div class="dd"><b></b><span></span></div><div class="what"><i class="dot"></i><span class="lab"></span><span class="tm"></span></div><span class="st"></span>';
-    li.querySelector('.dd b').textContent = day; li.querySelector('.dd span').textContent = date;
-    var dt = li.querySelector('.dot'); if (dot) dt.style.background = dot; else dt.style.display = 'none';
-    li.querySelector('.lab').textContent = label; li.querySelector('.tm').textContent = time + ', ' + len;
-    var st = li.querySelector('.st'); st.textContent = status; st.className = 'st ' + status.toLowerCase().replace(/\s/g, '');
+    li.querySelector('.dd b').textContent = DAYS[r.dow]; li.querySelector('.dd span').textContent = fmtDate(d);
+    var dt = li.querySelector('.dot'); if (r.color) dt.style.background = r.color; else dt.style.display = 'none';
+    li.querySelector('.lab').textContent = r.label; li.querySelector('.tm').textContent = r.len;
+    var st = li.querySelector('.st'); st.textContent = r.status; st.className = 'st ' + r.status.toLowerCase().replace(/\s/g, '');
     return li;
   }
 
   function show(n) {
-    cur = n;
-    Array.prototype.forEach.call(weeksEl.children, function (b, i) { b.setAttribute('aria-pressed', String(i === n)); b.classList.toggle('now', i === 0); });
-    var ws = addDays(START, n * 7), we = addDays(ws, 6);
-    document.getElementById('wk-title').textContent = 'Week ' + (n + 1) + ': ' + fmtDate(ws) + ' to ' + fmtDate(we);
+    var w = DATA.weeks[n];
+    Array.prototype.forEach.call(weeksEl.children, function (b, i) { b.setAttribute('aria-pressed', String(i === n)); });
+    document.getElementById('wk-title').textContent = 'Week ' + (n + 1) + ': ' + fmtDate(parse(w.start)) + ' to ' + fmtDate(parse(w.end));
     var pill = document.getElementById('wk-pill');
-    pill.hidden = false; pill.className = 'pill ' + (n === 0 ? 'now' : 'up'); pill.textContent = n === 0 ? 'This week' : (n === WEEKS - 1 ? 'Exam week' : 'Upcoming');
+    pill.hidden = false;
+    pill.className = 'pill ' + (n === DATA.current ? 'now' : 'up');
+    pill.textContent = n === DATA.current ? 'This week' : (n === WEEKS - 1 ? 'Exam week' : (n < DATA.current ? 'Past' : 'Upcoming'));
     var adj = document.getElementById('wk-adj');
-    if (n >= 3 && n < WEEKS - 1) { adj.hidden = false; adj.textContent = 'Sample adjustment: after Week ' + n + "'s timed test, 30 minutes moved to Math from Reading."; }
-    else if (n === WEEKS - 1) { adj.hidden = false; adj.textContent = 'Lighter week so you arrive rested. The ACT is on Saturday.'; }
-    else adj.hidden = true;
+    if (w.note) { adj.hidden = false; adj.textContent = w.note; } else adj.hidden = true;
     sched.innerHTML = '';
-    var days = [0, 2];
-    days.forEach(function (di, j) {
-      var date = addDays(ws, di), s = plan[n][j];
-      var status = n === 0 ? (di === 0 ? 'Done' : 'Today') : 'Upcoming';
-      var dot = s.i >= 0 ? SECS[s.i].c : null;
-      sched.appendChild(row(DAYS[di], fmtDate(date), '6:00 PM', s.t, '1h 45m', status, dot, false));
-    });
-    var sat = addDays(ws, 5);
-    if (n === WEEKS - 1) sched.appendChild(row('Sat', fmtDate(sat), '8:00 AM', 'ACT exam day', 'about 3 hrs', 'Upcoming', null, true));
-    else sched.appendChild(row('Sat', fmtDate(sat), '9:00 AM', 'Timed practice test', '2h 30m', 'Upcoming', null, true));
+    if (!w.rows.length) {
+      var li = document.createElement('li'); li.className = 'goal-note'; li.textContent = 'No sessions this week. Add free times in your setup to get some.';
+      sched.appendChild(li);
+    }
+    w.rows.forEach(function (r) { sched.appendChild(row(r)); });
   }
 
-  var b2 = document.getElementById('bars2'), max = Math.max.apply(null, HRS);
-  SECS.forEach(function (s, i) {
+  var b2 = document.getElementById('bars2'), max = Math.max.apply(null, DATA.sections.map(function (s) { return s.minutes; }).concat([1]));
+  DATA.sections.forEach(function (s) {
     var d = document.createElement('div'); d.className = 'b2';
     d.innerHTML = '<div class="t"><span></span><span></span></div><div class="trk"><i></i></div>';
-    d.querySelector('.t span:first-child').textContent = s.n; d.querySelector('.t span:last-child').textContent = HRS[i] + (HRS[i] === 1 ? ' hr' : ' hrs');
-    var f = d.querySelector('.trk i'); f.style.width = Math.round(HRS[i] / max * 100) + '%'; f.style.background = s.c;
+    d.querySelector('.t span:first-child').textContent = s.name; d.querySelector('.t span:last-child').textContent = s.label;
+    var f = d.querySelector('.trk i'); f.style.width = Math.round(s.minutes / max * 100) + '%'; f.style.background = s.color;
     b2.appendChild(d);
   });
-  show(0);
+  show(DATA.current);
 })();
 </script>
 
