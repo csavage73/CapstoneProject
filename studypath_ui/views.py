@@ -17,6 +17,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -32,8 +33,9 @@ from billing.access import has_active_pro
 from billing.models import Plan
 from catalog.models import Topic
 from planning import weekly_plan
-from planning.models import StudyProfile
+from planning.models import StudyProfile, StudyTask
 from progress import score_history
+from progress.models import StudyLog
 from support import dewey
 
 from . import mock_backend as backend  # TODO(backend): swap for real queries
@@ -384,9 +386,120 @@ def history_scores(request):
     return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
 
 
+# The page has eight named moods; StudyLog.mood_rating is 1 (rough) to 5 (great).
+MOOD_RATING = {
+    "discouraged": 1, "frustrated": 2, "stressed": 2, "tired": 2,
+    "okay": 3, "calm": 4, "focused": 4, "confident": 5,
+}
+SECTION_DOTS = {"English": "en", "Math": "ma", "Reading": "re", "Science": "sc"}
+OFF_PLAN_WEIGHT = 30  # minutes used to size an off-plan session's share of the total
+
+
+def _split_minutes(weights, minutes):
+    """Split `minutes` across sessions in proportion to `weights`, at least 1 each, summing exactly."""
+    total, left, out = sum(weights), minutes, []
+    for i, w in enumerate(weights):
+        rows_after = len(weights) - i - 1
+        m = left if rows_after == 0 else min(max(1, round(minutes * w / total)), left - rows_after)
+        out.append(m)
+        left -= m
+    return out
+
+
 @pro_required
+@ensure_csrf_cookie
 def log(request):
-    return render(request, "studypath/log.html")
+    study_plan = weekly_plan.active_plan(request.user)
+    today = timezone.localdate()
+    tasks, sections = [], []
+    if study_plan:
+        every = list(study_plan.tasks.select_related("exam_section", "topic"))
+        for t in every:
+            if t.scheduled_date == today and t.status != "completed":
+                tasks.append({
+                    "id": t.id, "title": t.topic.name if t.topic else t.exam_section.name,
+                    "section": t.exam_section.name, "dot": SECTION_DOTS.get(t.exam_section.name, "en"),
+                    "minutes": t.planned_duration_minutes,
+                })
+        seen = {}
+        for t in every:
+            seen.setdefault(t.exam_section_id, t.exam_section.name)
+        sections = [{"id": i, "name": n} for i, n in seen.items()]
+    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today})
+
+
+@pro_required
+@require_POST
+def log_save(request):
+    def bad(message):
+        return JsonResponse({"error": message}, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return bad("Something went wrong. Please try again.")
+    study_plan = weekly_plan.active_plan(request.user)
+    if study_plan is None:
+        return bad("You don't have a plan yet.")
+
+    status = data.get("status")
+    if status not in ("done", "part", "skip"):
+        return bad("Pick how it went.")
+    try:
+        task_ids = [int(i) for i in (data.get("tasks") or [])]
+    except (TypeError, ValueError):
+        return bad("Something went wrong. Please try again.")
+    tasks = list(study_plan.tasks.select_related("exam_section").filter(id__in=task_ids))
+    if len(tasks) != len(set(task_ids)):
+        return bad("One of those sessions isn't in your plan.")
+
+    if status == "skip":
+        if not tasks:
+            return bad("Pick a session to skip.")
+        for t in tasks:
+            t.status = "skipped"
+            t.save(update_fields=["status"])
+        return JsonResponse({"ok": True})
+
+    section = None
+    if data.get("off_plan"):
+        wanted = {t.exam_section_id: t.exam_section for t in study_plan.tasks.select_related("exam_section")}
+        try:
+            section = wanted[int(data.get("section"))]
+        except (KeyError, TypeError, ValueError):
+            return bad("Pick which section you studied.")
+    rows = len(tasks) + (1 if section else 0)
+    if not rows:
+        return bad("Pick at least one session.")
+    try:
+        minutes = int(data.get("minutes") or 0)
+    except (TypeError, ValueError):
+        minutes = 0
+    if minutes < rows or minutes > 600:
+        return bad("Enter how long you studied.")
+
+    mood = MOOD_RATING.get(data.get("mood"))
+    notes = str(data.get("notes") or "")[:2000]
+    weights = [t.planned_duration_minutes for t in tasks] + ([OFF_PLAN_WEIGHT] if section else [])
+    shares = _split_minutes(weights, minutes)
+    now = timezone.now()
+    with transaction.atomic():
+        for i, t in enumerate(tasks):
+            StudyLog.objects.create(
+                user=request.user, study_task=t, exam_section=t.exam_section, completed_at=now,
+                actual_duration_minutes=shares[i],
+                mood_rating=mood if i == 0 else None, notes_text=notes if i == 0 else "",
+            )
+            t.status = "completed" if status == "done" else "incomplete"
+            t.save(update_fields=["status"])
+        if section:
+            first = not tasks
+            StudyLog.objects.create(
+                user=request.user, study_task=None, exam_section=section, completed_at=now,
+                actual_duration_minutes=shares[-1],
+                mood_rating=mood if first else None, notes_text=notes if first else "",
+            )
+    return JsonResponse({"ok": True})
 
 
 @login_required  # not paywalled: unpaid or lapsed students manage billing here

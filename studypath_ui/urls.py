@@ -21,6 +21,7 @@ urlpatterns = [
     path("history/", views.history, name="history"),
     path("history/scores/", views.history_scores, name="history_scores"),
     path("log/", views.log, name="log"),
+    path("log/save/", views.log_save, name="log_save"),
     path("profile/", views.profile, name="profile"),
     path("chat/", views.chat, name="chat"),
 
