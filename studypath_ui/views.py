@@ -181,6 +181,8 @@ def demo_skip_payment(request):
     if not settings.DEBUG or not request.user.is_authenticated:
         return redirect("studypath:dashboard")
     plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first() or Plan.objects.first()
+    if plan is None:
+        return redirect("studypath:payment")  # no Plan row yet; nothing to subscribe to
     now = timezone.now()
     sub = Subscription.objects.filter(user=request.user, status="active").first()
     if sub is None:

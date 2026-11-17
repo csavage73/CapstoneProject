@@ -5,7 +5,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -59,16 +59,18 @@ class PaywallTests(AfterBaselineTestCase):
     def test_unpaid_student_goes_to_payment_after_baseline(self):
         self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:payment"))
 
-    def test_results_page_links_to_payment_not_dashboard(self):
-        page = self.client.get(self.results)
-        self.assertContains(page, reverse("studypath:payment"))
+    def test_unpaid_results_redirect_to_payment_page(self):
+        # The full results are what Pro unlocks, so unpaid students are sent to the Pro page.
+        self.assertRedirects(self.client.get(self.results), reverse("studypath:payment"))
+        page = self.client.get(reverse("studypath:payment"))
+        self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, "Continue to my dashboard")
 
     def test_paid_student_sees_dashboard_and_results_link(self):
         self.finish_signup()
         self.assertEqual(self.client.get(reverse("studypath:dashboard")).status_code, 200)
         page = self.client.get(self.results)
-        self.assertContains(page, "Continue to my dashboard")
+        self.assertContains(page, 'href="%s"' % reverse("studypath:dashboard"))
         self.assertNotContains(page, "Unlock my plan")
 
     def test_lapsed_subscriptions_are_blocked(self):
@@ -98,9 +100,10 @@ class PaywallTests(AfterBaselineTestCase):
             self.assertEqual(self.client.get(reverse(f"studypath:{name}")).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("studypath:api_dashboard")).status_code, 200)
 
-    def test_profile_and_results_stay_reachable_when_unpaid(self):
+    def test_profile_reachable_but_results_need_pro_when_unpaid(self):
         self.assertEqual(self.client.get(reverse("studypath:profile")).status_code, 200)
-        self.assertEqual(self.client.get(self.results).status_code, 200)
+        self.assertRedirects(self.client.get(self.results), reverse("studypath:payment"),
+                             fetch_redirect_response=False)
 
     def test_stripe_return_query_is_kept(self):
         r = self.client.get(reverse("studypath:dashboard"), {"checkout": "success", "session_id": "cs_test_1"})
@@ -111,6 +114,24 @@ class PaywallTests(AfterBaselineTestCase):
         for name in ["dashboard", "payment", "about_you", "plan", "history_scores", "api_dashboard"]:
             url = reverse(f"studypath:{name}")
             self.assertRedirects(self.client.get(url), reverse("login") + "?next=" + url, fetch_redirect_response=False)
+
+    @override_settings(DEBUG=False)
+    def test_demo_skip_does_nothing_when_debug_is_off(self):
+        self.client.post(reverse("studypath:demo_skip_payment"))
+        self.assertFalse(Subscription.objects.filter(user=self.user).exists())
+
+    @override_settings(DEBUG=True)
+    def test_demo_skip_grants_pro_in_debug(self):
+        Plan.objects.get_or_create(name="StudyPath Pro", defaults={"price_cents": 2999})
+        r = self.client.post(reverse("studypath:demo_skip_payment"))
+        self.assertRedirects(r, self.results + "?welcome=1", fetch_redirect_response=False)
+        self.assertTrue(Subscription.objects.filter(user=self.user, status="active").exists())
+
+    @override_settings(DEBUG=True)
+    def test_demo_skip_bails_out_with_no_plan(self):
+        r = self.client.post(reverse("studypath:demo_skip_payment"))
+        self.assertRedirects(r, reverse("studypath:payment"), fetch_redirect_response=False)
+        self.assertFalse(Subscription.objects.filter(user=self.user).exists())
 
 
 class PaymentPageTests(AfterBaselineTestCase):
