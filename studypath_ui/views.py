@@ -364,9 +364,43 @@ def practice(request):
     })
 
 
+SECTION_CODES = {"English": "EN", "Math": "MA", "Reading": "RE", "Science": "SC"}
+# StudyLog stores mood as 1 (rough) to 5 (great), so the History face is the closest of the eight.
+MOOD_NAMES = {1: "discouraged", 2: "stressed", 3: "okay", 4: "calm", 5: "confident"}
+
+
 @pro_required
 def history(request):
-    return render(request, "studypath/history.html")
+    """The History calendar, built from the student's saved study logs."""
+    from datetime import date
+    today = timezone.localdate()
+    logs = (StudyLog.objects.filter(user=request.user)
+            .select_related("exam_section", "study_task__topic").order_by("completed_at"))
+    days = {}
+    for log in logs:
+        key = timezone.localtime(log.completed_at).date().isoformat()
+        entry = days.setdefault(key, {"mood": None, "sessions": [], "practice": None, "note": "", "mins": 0})
+        task = log.study_task
+        if task is None:
+            title = "Extra study"
+        else:
+            title = task.topic.name if task.topic else log.exam_section.name
+        entry["sessions"].append({
+            "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
+            "mins": log.actual_duration_minutes,
+            "status": "part" if task is not None and task.status == "incomplete" else "done",
+        })
+        entry["mins"] += log.actual_duration_minutes
+        if log.mood_rating and not entry["mood"]:
+            entry["mood"] = MOOD_NAMES.get(log.mood_rating)
+        if log.notes_text:
+            entry["note"] = (entry["note"] + " " + log.notes_text).strip()
+
+    study_plan = weekly_plan.active_plan(request.user)
+    start = study_plan.start_date if study_plan else today
+    if days and date.fromisoformat(min(days)) < start:
+        start = date.fromisoformat(min(days))
+    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days})
 
 
 @pro_required
