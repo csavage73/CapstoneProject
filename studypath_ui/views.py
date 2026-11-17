@@ -35,7 +35,7 @@ from billing.models import Plan, Subscription
 from catalog.models import Topic
 from planning import weekly_plan
 from planning.models import StudyProfile, StudyTask
-from progress import score_history
+from progress import score_history, test_review
 from progress.models import StudyLog
 from support import dewey
 
@@ -476,6 +476,19 @@ def chat(request):
 @pro_required
 def history_scores(request):
     return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
+
+
+@login_required
+def test_results(request, attempt_id):
+    """The detailed results for one finished test (diagnostic or weekly practice test)."""
+    attempt = get_object_or_404(
+        TestAttempt.objects.select_related("exam"), id=attempt_id, user=request.user, completed_at__isnull=False
+    )
+    if attempt.attempt_type == TestAttempt.AttemptType.SAMPLE_SET:
+        raise Http404
+    if not has_active_pro(request.user):
+        return redirect("studypath:payment")
+    return render(request, "studypath/test_results.html", {"r": test_review.review(request.user, attempt)})
 
 
 # The page has eight named moods; StudyLog.mood_rating is 1 (rough) to 5 (great).
