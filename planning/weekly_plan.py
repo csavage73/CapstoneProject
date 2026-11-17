@@ -191,13 +191,11 @@ def plan_week(sections, weekly_minutes, days):
     sessions = []
     for day in sorted(placed):
         blocks = sorted(placed[day], key=lambda b: (-shares[b[0]], -topic_need.get(b, 0)))
-        merged = []
+        merged = {}  # (section, topic) -> minutes; the same topic on one day becomes one session
         for key, topic in blocks:
-            if merged and merged[-1][:2] == (key, topic):
-                merged[-1][2] += BLOCK_MINUTES
-            else:
-                merged.append([key, topic, BLOCK_MINUTES])
-        sessions += [Session(day, key, topic, minutes, n) for n, (key, topic, minutes) in enumerate(merged)]
+            merged[(key, topic)] = merged.get((key, topic), 0) + BLOCK_MINUTES
+        sessions += [Session(day, key, topic, minutes, n)
+                     for n, ((key, topic), minutes) in enumerate(merged.items())]
     return sessions
 
 
