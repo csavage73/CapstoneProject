@@ -30,13 +30,14 @@
         <div class="pr-tiles">
           <div class="pr-tile"><div class="k">Exam date</div><div class="v">{{ overview.exam_date|date:"M j" }}</div><div class="s">{{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }} to go</div></div>
           <div class="pr-tile"><div class="k">Study time</div><div class="v">{{ overview.weekly }} / week</div><div class="s">{{ overview.study_days }} study day{{ overview.study_days|pluralize }}</div></div>
-          <div class="pr-tile"><div class="k">Target score</div><div class="v">{{ overview.target }}</div><div class="s">You scored about {{ results.composite }}</div></div>
+          <div class="pr-tile"><div class="k">Target score</div><div class="v">{{ overview.target }}</div><div class="s">You scored about {{ results.composite }} of {{ results.high }}</div></div>
           <div class="pr-tile"><div class="k">Timed test</div><div class="v">{{ overview.test_day|default:"Not set" }}</div><div class="s">{% if overview.test_day %}Every week{% else %}Pick a day in onboarding{% endif %}</div></div>
         </div>
 
         <div class="card bx-break">
           <h2>Where your time goes this week</h2>
           <p class="goal-note">Weaker sections on your baseline get more time.</p>
+          <p class="goal-note"><b>{{ overview.scheduled }}</b> scheduled this week, out of your {{ overview.weekly }} goal.{% if overview.short_of_goal %} Your free times only fit that much. Add more free times in your <a href="{% url 'studypath:profile' %}#plan-h">Profile</a> to reach your goal.{% endif %}</p>
           <div class="pr-bars">
             {% for s in overview.sections %}
               <div class="pr-bar" style="--bc: var(--{% if s.name == 'English' %}green{% elif s.name == 'Math' %}blue{% elif s.name == 'Reading' %}orange{% else %}purple{% endif %})">
@@ -81,7 +82,7 @@
       <ul>
         {% for s in results.sections %}
           <li>
-            <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.correct }} of {{ s.total }} correct &middot; about {{ s.scaled }}</span></div>
+            <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.correct }} of {{ s.total }} correct &middot; about {{ s.scaled }} of {{ results.high }}</span></div>
             <div class="bar"><i style="width: {{ s.percent }}%; background: var(--{% if s.name == 'English' %}green{% elif s.name == 'Math' %}blue{% elif s.name == 'Reading' %}orange{% else %}purple{% endif %})"></i></div>
             {% if s.topics %}
               <p class="bx-topics">{% for t in s.topics %}<span>{{ t.name }} <b>{{ t.percent }}%</b></span>{% endfor %}</p>
