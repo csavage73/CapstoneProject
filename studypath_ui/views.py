@@ -76,6 +76,29 @@ DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 TARGET_BAND = 2  # dashboard shows target +/- this many points until a real range is stored
 
 
+def _real_week(user, plan, profile):
+    """The dashboard's "This week" numbers from the real plan and the student's saved logs
+    (Monday to Sunday, Eastern time)."""
+    from datetime import timedelta
+    from django.db.models import Sum
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    week = (monday, monday + timedelta(days=6))
+    tasks = StudyTask.objects.filter(study_plan=plan, scheduled_date__range=week)
+    logs = StudyLog.objects.filter(user=user, completed_at__date__range=week)
+
+    def minutes(qs):
+        return qs.aggregate(m=Sum("actual_duration_minutes"))["m"] or 0
+
+    return {
+        "goal_minutes": int(profile.weekly_study_hours * 60),
+        "sessions_total": tasks.count(),
+        "sessions_done": tasks.filter(status="completed").count(),
+        "minutes_planned": minutes(logs.filter(study_task__isnull=False)),
+        "minutes_extra": minutes(logs.filter(study_task__isnull=True)),
+    }
+
+
 def _real_dashboard(request):
     """The mock dashboard with the student's real account, exam and score data swapped in.
     Study-path sessions are still mock. If the student has no plan yet, the mock is returned as is."""
@@ -112,6 +135,7 @@ def _real_dashboard(request):
         score["diagnostic_total"] = results["total"]
         if results["weakest"]:
             score["weakest_section"] = results["weakest"]["name"]
+    data["week"].update(_real_week(user, plan, profile))
     return data
 
 @login_required
@@ -379,9 +403,16 @@ def plan(request):
 @ensure_csrf_cookie
 def practice(request):
     menu = drills.drill_menu(request.user, baseline_exam.baseline_exam())
+    study_plan = weekly_plan.active_plan(request.user)
+    week = (_real_week(request.user, study_plan, study_plan.study_profile) if study_plan
+            else {"goal_minutes": 360, "minutes_planned": 0})
     return render(request, "studypath/practice.html", {
         "menu": menu,
         "recommended": drills.recommended(menu),
+        "week_goal": week["goal_minutes"],
+        "week_planned": week["minutes_planned"],
+        "week_goal_label": weekly_plan.length(week["goal_minutes"]),
+        "week_planned_label": weekly_plan.length(week["minutes_planned"]),
         "config": {"size": drills.DRILL_SIZE, "urls": {
             # URLs contain a 0 where the id goes; the page swaps it for the real drill id.
             "start": reverse("studypath:drill_start"),
