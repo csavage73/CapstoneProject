@@ -14,6 +14,7 @@ urlpatterns = [
     path("baseline/<int:attempt_id>/finish/", views.baseline_finish, name="baseline_finish"),
     path("baseline/<int:attempt_id>/results/", views.baseline_results, name="baseline_results"),
     path("payment/", views.payment, name="payment"),
+    path("payment/skip/", views.demo_skip_payment, name="demo_skip_payment"),
     path("about-you/", views.about_you, name="about_you"),
     path("about/", views.about, name="about"),
     path("plan/", views.plan, name="plan"),

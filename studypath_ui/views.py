@@ -11,6 +11,7 @@ JSON shapes (documented in DATA_CONTRACT.md). You should not need to touch the t
 CSS or JS. Look for the TODO(backend) markers.
 """
 import json
+from datetime import timedelta
 from functools import wraps
 
 from django import forms
@@ -30,7 +31,7 @@ from assessments import baseline as baseline_exam
 from assessments import practice as drills
 from assessments.models import TestAttempt
 from billing.access import has_active_pro
-from billing.models import Plan
+from billing.models import Plan, Subscription
 from catalog.models import Topic
 from planning import weekly_plan
 from planning.models import StudyProfile, StudyTask
@@ -159,14 +160,38 @@ INTERVALS = {Plan.BillingInterval.MONTHLY: "month", Plan.BillingInterval.YEARLY:
 def payment(request):
     """The paywall. The Pay button gets a Stripe Checkout link from billing's upgrade_pro, and
     the page checks back with it when Stripe sends the student here (see payment.html)."""
+    attempt = baseline_exam.latest_completed(request.user)
     if has_active_pro(request.user) or not baseline_exam.has_baseline(request.user):
-        return redirect("studypath:dashboard")  # nothing to pay for (yet): dashboard routes them
+        if attempt and has_active_pro(request.user) and request.GET.get("checkout") == "success":
+            return redirect(reverse("studypath:baseline_results", args=[attempt.id]) + "?welcome=1")
+        return redirect("studypath:dashboard")
     plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first()
     return render(request, "studypath/payment.html", {
         "price": f"${plan.price_cents / 100:.2f}" if plan else None,
         "interval": INTERVALS.get(plan.billing_interval, plan.billing_interval) if plan else None,
-        "attempt": baseline_exam.latest_completed(request.user),
+        "attempt": attempt,
+        "results": baseline_exam.results(attempt) if attempt else None,
+        "debug": settings.DEBUG,
     })
+
+
+@require_POST
+def demo_skip_payment(request):
+    """DEMO ONLY: grants Pro without paying so the flow can be tested. Does nothing unless DEBUG."""
+    if not settings.DEBUG or not request.user.is_authenticated:
+        return redirect("studypath:dashboard")
+    plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first() or Plan.objects.first()
+    now = timezone.now()
+    sub = Subscription.objects.filter(user=request.user, status="active").first()
+    if sub is None:
+        Subscription.objects.create(
+            user=request.user, plan=plan, status="active",
+            current_period_start=now, current_period_end=now + timedelta(days=30),
+        )
+    attempt = baseline_exam.latest_completed(request.user)
+    if attempt:
+        return redirect(reverse("studypath:baseline_results", args=[attempt.id]) + "?welcome=1")
+    return redirect("studypath:dashboard")
 
 
 class AboutYouForm(forms.ModelForm):
@@ -641,6 +666,8 @@ def baseline_results(request, attempt_id):
     attempt = _own_baseline(request, attempt_id)
     if not attempt.is_complete:
         return redirect("studypath:baseline_exam", attempt.id)
+    if not has_active_pro(request.user):
+        return redirect("studypath:payment")  # the full results are what Pro unlocks
     results = baseline_exam.results(attempt)
     plan = weekly_plan.active_plan(request.user)
     return render(request, "studypath/baseline_results.html", {
