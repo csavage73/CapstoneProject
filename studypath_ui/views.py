@@ -568,7 +568,19 @@ def profile(request):
     guard = _onboarding_redirect(request)
     if guard:
         return guard
-    return render(request, "studypath/profile.html")
+    sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
+    ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}}}
+    if sp:
+        target = int(sp.target_score)
+        hours = f"{sp.weekly_study_hours.normalize():f}"
+        ctx.update({
+            "plan_exam_date": sp.exam_date.isoformat(),
+            "plan_lo": max(1, target - TARGET_BAND), "plan_hi": min(36, target + TARGET_BAND),
+            "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
+            "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {}},
+        })
+    return render(request, "studypath/profile.html", ctx)
 
 
 # --------------------------------------------------------------------------- baseline exam
