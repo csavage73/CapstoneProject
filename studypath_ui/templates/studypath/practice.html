@@ -625,7 +625,6 @@
       <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
       <a href="{% url "studypath:practice" %}" aria-current="page"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
       <a href="{% url "studypath:profile" %}" class="hide-m"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
@@ -901,5 +900,6 @@
 })();
 </script>
 
+{% include "studypath/_dewey_popup.html" with page_zoom=True %}
 </body>
 </html>

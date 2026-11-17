@@ -769,6 +769,17 @@ def api_chat_new(request):
     return JsonResponse({"ok": True})
 
 
+@pro_required
+def api_chat_messages(request):
+    """What the Dewey pop-up needs when it opens: the ongoing chat, the suggested questions,
+    and the longest message allowed."""
+    return JsonResponse({
+        "messages": dewey.messages(request.user),
+        "suggestions": list(dewey.SUGGESTIONS),
+        "max_length": dewey.MAX_MESSAGE_LENGTH,
+    })
+
+
 # ---- practice drills (see assessments/practice.py) ----
 
 def _own_drill(request, drill_id):

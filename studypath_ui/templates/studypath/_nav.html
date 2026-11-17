@@ -12,8 +12,8 @@
     <a href="{% url 'studypath:plan' %}"{% if current == 'plan' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
     <a href="{% url 'studypath:practice' %}"{% if current == 'practice' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
     <a href="{% url 'studypath:history' %}"{% if current == 'history' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-    <a href="{% url 'studypath:chat' %}"{% if current == 'chat' %} aria-current="page"{% endif %}><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
     <a href="{% url 'studypath:profile' %}" class="hide-m"{% if current == 'profile' %} aria-current="page"{% endif %}>{% if request.user.is_authenticated and request.user.avatar %}<svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{{ request.user.avatar }}"/></svg>{% else %}<svg class="ico"><use href="#i-user"/></svg>{% endif %}<span>Profile</span></a>
   </nav>
 </aside>
 <style>.ico-av{width:28px;height:28px;margin:-2px;border-radius:50%;background:var(--green-tint)}</style>
+{% if current != 'chat' %}{% include "studypath/_dewey_popup.html" %}{% endif %}
