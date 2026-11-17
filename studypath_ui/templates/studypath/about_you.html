@@ -8,53 +8,180 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'studypath/css/account-flow.css' %}">
+<style>
+  /* About you, single-card layout. Everything is scoped to .ay so it cannot leak into other pages. */
+  .ay, .ay * { box-sizing: border-box; }
+  body { background: #F3F8F6; }
+  .ay { --ink: #243532; --soft: #5F716D; --line: #DCE6E3; --green: #38BF70; --green-d: #2B9C55;
+        --blue: #2E9BE8; --blue-bg: #E1F0FC; --tint: #E3F6EA; --card: #fff;
+        min-height: 100vh; padding: 28px 16px 48px; color: var(--ink); font-family: 'Nunito', Arial, sans-serif; }
+  .ay-wrap { max-width: 600px; margin: 0 auto; }
+  .ay-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .ay-logo { display: inline-flex; align-items: center; gap: 8px; color: var(--green); font-weight: 900; font-size: 24px; text-decoration: none; }
+  .ay-logo svg { width: 30px; height: 30px; }
+  .ay-step { font-weight: 800; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  .ay-hero { display: flex; align-items: flex-end; gap: 14px; margin: 6px 0 8px; }
+  .ay-dewey { width: 104px; height: 104px; flex: none; background: var(--tint); border-radius: 50%; display: grid; place-items: center; }
+  .ay-dewey svg { width: 88px; height: 88px; display: block; }
+  .ay-bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 18px;
+               padding: 10px 16px; font-weight: 800; font-size: 17px; margin-bottom: 22px; }
+  .ay-bubble::before { content: ""; position: absolute; left: -9px; bottom: 14px; width: 14px; height: 14px; background: var(--card);
+               border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); transform: rotate(45deg); }
+  .ay h1 { font-size: 34px; line-height: 1.1; font-weight: 900; margin: 14px 0 4px; }
+  .ay-sub { color: var(--soft); font-weight: 700; font-size: 16px; line-height: 1.35; margin: 0 0 20px; }
+  .ay-card { background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 22px; padding: 20px 20px 22px; margin: 0 0 16px; min-width: 0; }
+  .ay-card .ay-lbl { font-weight: 900; font-size: 17px; padding: 0; margin: 0 0 3px; display: block; }
+  .ay-card .ay-note { color: var(--soft); font-weight: 700; font-size: 14.5px; line-height: 1.35; margin: 0 0 14px; }
+  .ay .opt { color: var(--soft); font-weight: 700; }
+
+  /* five Dewey faces */
+  .ay-faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .ay-face { position: relative; cursor: pointer; text-align: center; }
+  .ay-face input, .ay-year input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .ay-face .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 7px; border: 2px solid var(--line);
+                   border-bottom-width: 4px; border-radius: 16px; background: #fff; transition: transform .12s; }
+  .ay-face .tile svg { width: 100%; max-width: 58px; aspect-ratio: 1; background: var(--tint); border-radius: 50%; }
+  .ay-face .nm { font-weight: 800; font-size: 12.5px; }
+  .ay-face:hover .tile { transform: translateY(-2px); }
+  .ay-face input:checked + .tile { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+  .ay-face input:focus-visible + .tile, .ay-year input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .ay-saved:empty { display: none; }
+  .ay-saved { margin: 10px 0 0; font-weight: 800; font-size: 14px; color: var(--green-d); }
+  .ay-saved.bad { color: #C0392B; }
+
+  /* year in school */
+  .ay-years { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ay-year { position: relative; cursor: pointer; }
+  .ay-year span { display: flex; align-items: center; justify-content: center; min-height: 52px; border: 2px solid var(--line); border-bottom-width: 4px;
+                  border-radius: 14px; background: #fff; font-weight: 800; font-size: 16px; transition: transform .12s; }
+  .ay-year:hover span { transform: translateY(-2px); }
+  .ay-year input:checked + span { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+  .has-err .ay-year span { border-color: #E88C84; }
+  .ay .err { color: #C0392B; font-weight: 800; font-size: 14px; margin: 8px 0 0; min-height: 0; }
+  .ay .err:empty { display: none; }
+
+  .ay input[type=text] { width: 100%; height: 52px; padding: 0 16px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px;
+                         font: 700 16px 'Nunito', Arial, sans-serif; color: var(--ink); background: #fff; }
+  .ay input[type=text]:focus { outline: none; border-color: var(--blue); }
+  .ay .hint { color: var(--soft); font-weight: 700; font-size: 13.5px; margin: 10px 0 0; }
+
+  .ay-actions { display: grid; gap: 10px; margin-top: 4px; }
+  .ay-btn, .ay-btn-alt { width: 100%; height: 54px; border-radius: 16px; font: 900 16px 'Nunito', Arial, sans-serif; letter-spacing: .06em;
+                         text-transform: uppercase; cursor: pointer; }
+  .ay-btn { border: 0; border-bottom: 5px solid var(--green-d); background: var(--green); color: #fff; }
+  .ay-btn:active { transform: translateY(2px); border-bottom-width: 3px; }
+  .ay-btn[disabled] { opacity: .7; cursor: default; }
+  .ay-btn-alt { border: 2px solid var(--line); border-bottom-width: 5px; background: #fff; color: var(--blue); }
+
+  .ay-dewey.hop { animation: ay-hop .5s ease; }
+  .ay-dewey.shake { animation: ay-shake .4s ease; }
+  @keyframes ay-hop { 40% { transform: translateY(-14px); } }
+  @keyframes ay-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { .ay-dewey.hop, .ay-dewey.shake { animation: none; } }
+
+  @media (max-width: 480px) {
+    .ay h1 { font-size: 28px; }
+    .ay-dewey { width: 84px; height: 84px; } .ay-dewey svg { width: 70px; height: 70px; }
+    .ay-card { padding: 16px 14px 18px; }
+    .ay-face .nm { font-size: 11px; }
+    .ay-face .tile { padding: 7px 0 6px; }
+  }
+</style>
 </head>
 <body>
 {% include "studypath/_symbols.html" %}
-<div class="page">
-  {% if form.errors %}
-    {% include "studypath/_stage.html" with bubble="One tap and you’re done!" face="dw-stressed" tagline="Nearly there." tagline_sub="Two quick answers help Dewey tune your plan." %}
-  {% else %}
-    {% include "studypath/_stage.html" with bubble="You’re in!" face="dw-happy" tagline="Nearly there." tagline_sub="Two quick answers help Dewey tune your plan." %}
-  {% endif %}
-  <section class="formside"><div class="formwrap">
-    <h1>Tell us about you</h1>
-    <p class="sub">It takes ten seconds.</p>
-    <form method="post" id="form" novalidate>
-      {% csrf_token %}
-      <div class="field{% if form.year_in_school.errors %} has-err{% endif %}" id="f-yr">
-        <span class="lbl" id="yl">Year in school</span>
-        <div class="chips" role="radiogroup" aria-labelledby="yl">
-          {% for value, label in years %}
-            <label><input type="radio" name="year_in_school" value="{{ value }}"{% if value == selected %} checked{% endif %}><span>{{ label }}</span></label>
-          {% endfor %}
-        </div>
-        <p class="err" id="e-yr">{{ form.year_in_school.errors.0 }}</p>
+<main class="ay"><div class="ay-wrap">
+  <div class="ay-top">
+    <a class="ay-logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="M9 19c2 6 14 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="11" r="3" fill="#fff"/></svg>StudyPath</a>
+    <span class="ay-step">Almost there</span>
+  </div>
+
+  <div class="ay-hero">
+    <div class="ay-dewey" id="hero"><svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="hero-face" href="#{% if form.errors %}dw-stressed{% else %}{{ request.user.avatar|default:'dw-happy' }}{% endif %}" width="100" height="100"/></svg></div>
+    <div class="ay-bubble" id="bubble" aria-live="polite">{% if form.errors %}One tap and you’re done!{% else %}You’re in!{% endif %}</div>
+  </div>
+
+  <h1>Tell us about you</h1>
+  <p class="ay-sub">Pick your Dewey and your year. It takes ten seconds.</p>
+
+  <form method="post" id="form" novalidate>
+    {% csrf_token %}
+
+    <div class="ay-card" id="avs" role="group" aria-labelledby="avl">
+      <span class="ay-lbl" id="avl">Pick your Dewey</span>
+      <p class="ay-note">This is the face you will see next to Profile. You can change it any time.</p>
+      <div class="ay-faces" role="radiogroup" aria-label="Pick your Dewey">
+        {% with current=request.user.avatar|default:'dw-happy' %}
+        <label class="ay-face"><input type="radio" name="avatar_choice" value="dw-happy"{% if current == 'dw-happy' %} checked{% endif %}><span class="tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-happy" width="100" height="100"/></svg><span class="nm">Happy</span></span></label>
+        <label class="ay-face"><input type="radio" name="avatar_choice" value="dw-confident"{% if current == 'dw-confident' %} checked{% endif %}><span class="tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-confident" width="100" height="100"/></svg><span class="nm">Confident</span></span></label>
+        <label class="ay-face"><input type="radio" name="avatar_choice" value="dw-focused"{% if current == 'dw-focused' %} checked{% endif %}><span class="tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-focused" width="100" height="100"/></svg><span class="nm">Focused</span></span></label>
+        <label class="ay-face"><input type="radio" name="avatar_choice" value="dw-calm"{% if current == 'dw-calm' %} checked{% endif %}><span class="tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-calm" width="100" height="100"/></svg><span class="nm">Calm</span></span></label>
+        <label class="ay-face"><input type="radio" name="avatar_choice" value="dw-okay"{% if current == 'dw-okay' %} checked{% endif %}><span class="tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-okay" width="100" height="100"/></svg><span class="nm">Okay</span></span></label>
+        {% endwith %}
       </div>
-      <div class="field{% if form.school_name.errors %} has-err{% endif %}">
-        <label for="sc">School name <span class="opt">(optional)</span></label>
-        <input id="sc" name="school_name" type="text" maxlength="80" autocomplete="organization" placeholder="Your school" value="{{ form.school_name.value|default_if_none:'' }}"{% if form.school_name.errors %} aria-invalid="true"{% endif %}>
-        <p class="err">{{ form.school_name.errors.0 }}</p>
-        <p class="hint">We ask for year in school instead of a birthday, so we store less personal info.</p>
+      <p class="ay-saved" id="av-status" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="ay-card{% if form.year_in_school.errors %} has-err{% endif %}" id="f-yr">
+      <span class="ay-lbl" id="yl">Year in school</span>
+      <p class="ay-note">We ask for this instead of a birthday, so we store less personal info.</p>
+      <div class="ay-years" role="radiogroup" aria-labelledby="yl">
+        {% for value, label in years %}
+          <label class="ay-year"><input type="radio" name="year_in_school" value="{{ value }}"{% if value == selected %} checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
       </div>
-      <button class="btn" id="submit" type="submit">Continue</button>
-      <button class="btn-alt gap" type="submit" name="skip" value="1" formnovalidate>Skip for now</button>
-    </form>
-  </div></section>
-</div>
+      <p class="err" id="e-yr">{{ form.year_in_school.errors.0 }}</p>
+    </div>
+
+    <div class="ay-card{% if form.school_name.errors %} has-err{% endif %}">
+      <label class="ay-lbl" for="sc">School name <span class="opt">(optional)</span></label>
+      <input id="sc" name="school_name" type="text" maxlength="80" autocomplete="organization" placeholder="Your school" value="{{ form.school_name.value|default_if_none:'' }}"{% if form.school_name.errors %} aria-invalid="true"{% endif %}>
+      <p class="err">{{ form.school_name.errors.0 }}</p>
+    </div>
+
+    <div class="ay-actions">
+      <button class="ay-btn" id="submit" type="submit">Continue</button>
+      <button class="ay-btn-alt" type="submit" name="skip" value="1" formnovalidate>Skip for now</button>
+    </div>
+  </form>
+</div></main>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var SAVE_URL = '{% url "studypath:about" %}';       /* the page that saves the Dewey picture (JSON POST) */
+  var CSRF = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+
   function mood(face, text, anim) {
-    $('hero-face').setAttribute('href', '#' + face); $('bubble').textContent = text;
+    if (face) $('hero-face').setAttribute('href', '#' + face);
+    if (text) $('bubble').textContent = text;
     $('hero').classList.remove('hop', 'shake');
     if (anim) { void $('hero').offsetWidth; $('hero').classList.add(anim); }
   }
-  document.querySelectorAll('input[name=year_in_school]').forEach(function (radio) {
-    radio.addEventListener('change', function () { $('f-yr').classList.remove('has-err'); $('e-yr').textContent = ''; mood('dw-happy', 'Got it!'); });
+
+  /* Picking a Dewey saves right away, so it sticks even if the student taps Skip. */
+  document.querySelectorAll('input[name=avatar_choice]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      var status = $('av-status'); status.className = 'ay-saved'; status.textContent = 'Saving...';
+      fetch(SAVE_URL, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify({ avatar: radio.value })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('save failed');
+        mood(radio.value, 'Nice to meet you!', 'hop');
+        status.textContent = 'Saved.';
+      }).catch(function () {
+        status.className = 'ay-saved bad'; status.textContent = 'Could not save that one. Try again.';
+      });
+    });
   });
-  // Quick check before sending; the server checks again.
+
+  document.querySelectorAll('input[name=year_in_school]').forEach(function (radio) {
+    radio.addEventListener('change', function () { $('f-yr').classList.remove('has-err'); $('e-yr').textContent = ''; mood(null, 'Got it!'); });
+  });
+
+  /* Quick check before sending; the server checks again. */
   $('form').addEventListener('submit', function (event) {
     if (event.submitter && event.submitter.name === 'skip') return;
     if (!document.querySelector('input[name=year_in_school]:checked')) {
@@ -62,7 +189,7 @@
       $('f-yr').classList.add('has-err'); $('e-yr').textContent = 'Pick your year in school.';
       mood('dw-stressed', 'One tap and you’re done!', 'shake'); return;
     }
-    mood('dw-confident', 'All set! Let’s study!', 'hop');
+    mood(null, 'All set! Let’s study!', 'hop');
     $('submit').disabled = true; $('submit').textContent = 'Saving…';
   });
 })();
