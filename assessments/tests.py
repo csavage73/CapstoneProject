@@ -15,6 +15,7 @@ from planning import weekly_plan
 from planning.models import StudyPlan, StudyProfile
 from progress import score_history
 from progress.models import PracticeScore
+from studypath_ui.tests import give_pro
 
 from . import baseline, practice
 from .models import TestAttempt
@@ -126,7 +127,8 @@ class BaselineExamTests(TestCase):
                 r = self.client.post(url, {"question_id": q["id"], "choice_id": correct_ids[q["id"]]}, content_type="application/json")
                 self.assertEqual(r.json(), {"saved": True})
         response = self.client.post(reverse("studypath:baseline_finish", args=[attempt.id]), {"answers": "{}"})
-        self.assertRedirects(response, reverse("studypath:baseline_results", args=[attempt.id]))
+        self.assertRedirects(response, reverse("studypath:baseline_results", args=[attempt.id]),
+                             fetch_redirect_response=False)
         attempt.refresh_from_db()
         result = baseline.results(attempt)
         asked = {s["name"]: s["questions"] for s in baseline.plan(attempt.exam, "standard")["sections"]}
@@ -154,6 +156,7 @@ class BaselineExamTests(TestCase):
         self.assertEqual(topic["Experimental design"], ("Science", 0, 4, 0))
         self.assertEqual(topic["Conflicting viewpoints"], ("Science", 0, 9, 0))
         self.assertEqual(topic["Data interpretation"], ("Science", 0, 27, 0))
+        give_pro(self.user)
         page = self.client.get(reverse("studypath:baseline_results", args=[attempt.id]))
         self.assertContains(page, "Grammar and usage <b>100%</b>", html=False)
 
@@ -212,7 +215,8 @@ class BaselineExamTests(TestCase):
         self.assertEqual(r.status_code, 409)
         # Opening the exam again grades it and shows the results.
         r = self.client.get(reverse("studypath:baseline_exam", args=[attempt.id]))
-        self.assertRedirects(r, reverse("studypath:baseline_results", args=[attempt.id]))
+        self.assertRedirects(r, reverse("studypath:baseline_results", args=[attempt.id]),
+                             fetch_redirect_response=False)
 
     def test_resume_instead_of_starting_twice(self):
         attempt = self.start("short")

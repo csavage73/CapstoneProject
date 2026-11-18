@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: Log your day</title>
@@ -271,6 +272,13 @@
   @media (min-width: 1500px) { .layout { zoom: 1.2; } }
   @media (min-width: 1800px) { .layout { zoom: 1.4; } }
   @media (min-width: 2200px) { .layout { zoom: 1.6; } }
+  .opt input[type="checkbox"] + label .radio { border-radius: 7px; }
+  .opt input[type="checkbox"]:checked + label .radio { border-color: var(--blue); }
+  .opt input[type="checkbox"]:checked + label .radio::after { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--blue); }
+  .off-sec { margin: 8px 0 0 4px; display: none; }
+  .off-sec.show { display: block; }
+  .off-sec select { font: inherit; font-weight: 800; padding: 10px 12px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 12px; background: var(--card); color: var(--ink); }
+  .no-tasks { color: var(--ink-soft); font-size: 14.5px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
@@ -404,7 +412,6 @@
       <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
       <a href="{% url "studypath:practice" %}"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
       <a href="{% url "studypath:profile" %}" class="hide-m"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
@@ -423,24 +430,30 @@
 
     <a href="{% url "studypath:dashboard" %}" class="back"><svg><use href="#i-back"/></svg> Back to dashboard</a>
     <h1>Log your session</h1>
-    <p class="sub">Thursday. Takes about a minute, and everything after the time is optional.</p>
+    <p class="sub">{{ today|date:"l" }}. Takes about a minute, and everything after the time is optional.</p>
 
     <form id="log-form" onsubmit="return false;">
 
       <fieldset class="field">
-        <legend>Which session was it?</legend>
+        <legend>Which sessions did you do?</legend>
+        <p class="hint">Pick every one you did today.</p>
+        {% if not tasks %}<p class="no-tasks">You have nothing left on your plan for today. You can still log extra study below.</p>{% endif %}
         <div class="stack">
+          {% for t in tasks %}
           <div class="opt">
-            <input type="radio" name="session" id="s1" value="sc1" data-planned="40" checked>
-            <label for="s1"><span class="radio"></span><span class="t"><b>Table reading set</b><span><i class="dot sc"></i> Science</span></span><span class="m">40 min planned</span></label>
+            <input type="checkbox" name="session" id="s{{ t.id }}" value="{{ t.id }}" data-planned="{{ t.minutes }}"{% if tasks|length == 1 %} checked{% endif %}>
+            <label for="s{{ t.id }}"><span class="radio"></span><span class="t"><b>{{ t.title }}</b><span><i class="dot {{ t.dot }}"></i> {{ t.section }}</span></span><span class="m">{{ t.minutes }} min planned</span></label>
           </div>
+          {% endfor %}
           <div class="opt">
-            <input type="radio" name="session" id="s2" value="sc2" data-planned="35">
-            <label for="s2"><span class="radio"></span><span class="t"><b>Conflicting viewpoints passage</b><span><i class="dot sc"></i> Science</span></span><span class="m">35 min planned</span></label>
+            <input type="checkbox" name="session" id="s-off" value="off" data-planned="0">
+            <label for="s-off"><span class="radio"></span><span class="t"><b>Something that wasn't on my plan</b><span>Counts toward your streak too</span></span></label>
           </div>
-          <div class="opt">
-            <input type="radio" name="session" id="s3" value="off" data-planned="0">
-            <label for="s3"><span class="radio"></span><span class="t"><b>Something that wasn't on my plan</b><span>Counts toward your streak too</span></span></label>
+          <div class="off-sec" id="off-sec">
+            <label class="sr" for="off-section">Which section was it?</label>
+            <select id="off-section">
+              {% for sec in off_sections %}<option value="{{ sec.id }}">{{ sec.name }}</option>{% endfor %}
+            </select>
           </div>
         </div>
       </fieldset>
@@ -464,16 +477,6 @@
         </div>
         <p class="diff" id="diff">Right on plan</p>
       </div>
-
-      <fieldset class="field">
-        <legend>Practice score <span class="opt-tag">Optional</span></legend>
-        <p class="hint">Did you answer practice questions? Add how many you got right and it goes into your score trend.</p>
-        <div class="score">
-          <input class="num" type="number" inputmode="numeric" min="0" placeholder="7" aria-label="Questions correct">
-          <span>correct out of</span>
-          <input class="num" type="number" inputmode="numeric" min="1" placeholder="11" aria-label="Total questions">
-        </div>
-      </fieldset>
 
       <div class="field" id="mood-field" role="group" aria-labelledby="mood-lab">
         <div class="mood-head">
@@ -560,8 +563,8 @@
     var toast = document.getElementById('toast');
     var toastTimer;
 
-    var minutes = 40;
-    var planned = 40;
+    var minutes = 30;
+    var planned = 0;
 
     function setMinutes(n) {
       minutes = Math.max(0, Math.min(240, n));
@@ -585,12 +588,15 @@
     plus.addEventListener('click', function () { setMinutes(minutes + 5); });
     minus.addEventListener('click', function () { setMinutes(minutes - 5); });
 
-    document.querySelectorAll('input[name="session"]').forEach(function (r) {
-      r.addEventListener('change', function () {
-        planned = +r.getAttribute('data-planned');
-        setMinutes(planned || 30);
-      });
-    });
+    var offSec = document.getElementById('off-sec');
+    function recalc() {
+      planned = 0;
+      document.querySelectorAll('input[name="session"]:checked').forEach(function (r) { planned += +r.getAttribute('data-planned'); });
+      offSec.classList.toggle('show', document.getElementById('s-off').checked);
+      var skipped = document.querySelector('input[name="status"]:checked').value === 'skip';
+      if (!skipped) setMinutes(planned || 30);
+    }
+    document.querySelectorAll('input[name="session"]').forEach(function (r) { r.addEventListener('change', recalc); });
 
     document.querySelectorAll('input[name="status"]').forEach(function (r) {
       r.addEventListener('change', function () {
@@ -612,14 +618,42 @@
       });
     });
 
-    document.getElementById('save').addEventListener('click', function () {
-      face.setAttribute('href', '#dw-confident');
-      msg.textContent = "Logged! " + minutes + " minutes added and your streak is safe.";
-      toast.textContent = 'Session saved';
+    function cookie(name) {
+      var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+    function say(text) {
+      toast.textContent = text;
       toast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
-      setTimeout(function () { location.href = '{% url "studypath:history" %}'; }, 1500);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
+    }
+    var saveBtn = document.getElementById('save');
+    saveBtn.addEventListener('click', function () {
+      var ids = [];
+      document.querySelectorAll('input[name="session"]:checked').forEach(function (r) { if (r.value !== 'off') ids.push(+r.value); });
+      var offPlan = document.getElementById('s-off').checked;
+      var moodEl = document.querySelector('input[name="mood"]:checked');
+      var statusVal = document.querySelector('input[name="status"]:checked').value;
+      if (!ids.length && !offPlan) { say('Pick at least one session.'); return; }
+      saveBtn.disabled = true;
+      fetch('{% url "studypath:log_save" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') },
+        body: JSON.stringify({
+          tasks: ids, off_plan: offPlan, section: document.getElementById('off-section').value,
+          status: statusVal, minutes: minutes,
+          mood: moodEl ? moodEl.value : null, notes: document.getElementById('notes').value
+        })
+      }).then(function (res) {
+        return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+      }).then(function (r) {
+        if (!r.ok) { say(r.body.error || 'Could not save. Please try again.'); saveBtn.disabled = false; return; }
+        face.setAttribute('href', '#dw-confident');
+        msg.textContent = statusVal === 'skip' ? 'Got it. Your plan will adjust.' : 'Logged! ' + minutes + ' minutes added and your streak is safe.';
+        say('Session saved');
+        setTimeout(function () { location.href = '{% url "studypath:history" %}'; }, 1500);
+      }).catch(function () { say('Could not save. Please try again.'); saveBtn.disabled = false; });
     });
 
 
@@ -645,9 +679,10 @@
     sw.addEventListener('click', function () { setTracking(sw.getAttribute('aria-checked') !== 'true', true); });
     try { if (localStorage.getItem('sp-track-mood') === '0') setTracking(false, false); } catch (e) {}
 
-    setMinutes(30);
+    recalc();
   })();
 </script>
 
+{% include "studypath/_dewey_popup.html" with page_zoom=True %}
 </body>
 </html>

@@ -11,12 +11,14 @@ JSON shapes (documented in DATA_CONTRACT.md). You should not need to touch the t
 CSS or JS. Look for the TODO(backend) markers.
 """
 import json
+from datetime import timedelta
 from functools import wraps
 
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -29,11 +31,12 @@ from assessments import baseline as baseline_exam
 from assessments import practice as drills
 from assessments.models import TestAttempt
 from billing.access import has_active_pro
-from billing.models import Plan
+from billing.models import Plan, Subscription
 from catalog.models import Topic
 from planning import weekly_plan
-from planning.models import StudyProfile
-from progress import score_history
+from planning.models import StudyProfile, StudyTask
+from progress import score_history, test_review
+from progress.models import StudyLog
 from support import dewey
 
 from . import mock_backend as backend  # TODO(backend): swap for real queries
@@ -69,6 +72,71 @@ def pro_required(view):
         return redirect("studypath:dashboard")  # dashboard decides: payment or "about you"
     return login_required(wrapper)
 
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+TARGET_BAND = 2  # dashboard shows target +/- this many points until a real range is stored
+
+
+def _real_week(user, plan, profile):
+    """The dashboard's "This week" numbers from the real plan and the student's saved logs
+    (Monday to Sunday, Eastern time)."""
+    from datetime import timedelta
+    from django.db.models import Sum
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    week = (monday, monday + timedelta(days=6))
+    tasks = StudyTask.objects.filter(study_plan=plan, scheduled_date__range=week)
+    logs = StudyLog.objects.filter(user=user, completed_at__date__range=week)
+
+    def minutes(qs):
+        return qs.aggregate(m=Sum("actual_duration_minutes"))["m"] or 0
+
+    return {
+        "goal_minutes": int(profile.weekly_study_hours * 60),
+        "sessions_total": tasks.count(),
+        "sessions_done": tasks.filter(status="completed").count(),
+        "minutes_planned": minutes(logs.filter(study_task__isnull=False)),
+        "minutes_extra": minutes(logs.filter(study_task__isnull=True)),
+    }
+
+
+def _real_dashboard(request):
+    """The mock dashboard with the student's real account, exam and score data swapped in.
+    Study-path sessions are still mock. If the student has no plan yet, the mock is returned as is."""
+    data = backend.get_dashboard(request)
+    user = request.user
+    plan = weekly_plan.active_plan(user)
+    if plan is None:
+        return data
+    profile = plan.study_profile
+
+    name = (user.display_name or "").split()
+    data["student"]["first_name"] = name[0] if name else "there"
+
+    data["exam"] = {
+        "name": profile.exam.code,
+        "date": profile.exam_date.isoformat(),
+        "days_left": max(profile.days_until_exam, 0),
+    }
+
+    if profile.practice_test_weekday is not None:
+        data["next_test"]["label"] = DAY_NAMES[profile.practice_test_weekday]
+
+    target = int(profile.target_score)
+    attempt = baseline_exam.latest_completed(user)
+    score = data["score"]
+    score["target_low"] = target - TARGET_BAND
+    score["target_high"] = target + TARGET_BAND
+    if attempt:
+        results = baseline_exam.results(attempt)
+        score["estimate"] = results["composite"]
+        score["scale_min"] = results["low"]
+        score["scale_max"] = results["high"]
+        score["diagnostic_correct"] = results["correct"]
+        score["diagnostic_total"] = results["total"]
+        if results["weakest"]:
+            score["weakest_section"] = results["weakest"]["name"]
+    data["week"].update(_real_week(user, plan, profile))
+    return data
 
 @login_required
 @ensure_csrf_cookie
@@ -86,7 +154,7 @@ def dashboard(request):
     if request.user.about_you_done_at is None:
         return redirect("studypath:about_you")
     context = {
-        "dashboard": backend.get_dashboard(request),
+        "dashboard": _real_dashboard(request),
         "config": {
             # URLs contain a 0 where the session id goes; dashboard.js swaps it for the real id.
             "urls": {
@@ -116,14 +184,40 @@ INTERVALS = {Plan.BillingInterval.MONTHLY: "month", Plan.BillingInterval.YEARLY:
 def payment(request):
     """The paywall. The Pay button gets a Stripe Checkout link from billing's upgrade_pro, and
     the page checks back with it when Stripe sends the student here (see payment.html)."""
+    attempt = baseline_exam.latest_completed(request.user)
     if has_active_pro(request.user) or not baseline_exam.has_baseline(request.user):
-        return redirect("studypath:dashboard")  # nothing to pay for (yet): dashboard routes them
+        if attempt and has_active_pro(request.user) and request.GET.get("checkout") == "success":
+            return redirect(reverse("studypath:baseline_results", args=[attempt.id]) + "?welcome=1")
+        return redirect("studypath:dashboard")
     plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first()
     return render(request, "studypath/payment.html", {
         "price": f"${plan.price_cents / 100:.2f}" if plan else None,
         "interval": INTERVALS.get(plan.billing_interval, plan.billing_interval) if plan else None,
-        "attempt": baseline_exam.latest_completed(request.user),
+        "attempt": attempt,
+        "results": baseline_exam.results(attempt) if attempt else None,
+        "debug": settings.DEBUG,
     })
+
+
+@require_POST
+def demo_skip_payment(request):
+    """DEMO ONLY: grants Pro without paying so the flow can be tested. Does nothing unless DEBUG."""
+    if not settings.DEBUG or not request.user.is_authenticated:
+        return redirect("studypath:dashboard")
+    plan = Plan.objects.filter(name="StudyPath Pro", is_active=True).first() or Plan.objects.first()
+    if plan is None:
+        return redirect("studypath:payment")  # no Plan row yet; nothing to subscribe to
+    now = timezone.now()
+    sub = Subscription.objects.filter(user=request.user, status="active").first()
+    if sub is None:
+        Subscription.objects.create(
+            user=request.user, plan=plan, status="active",
+            current_period_start=now, current_period_end=now + timedelta(days=30),
+        )
+    attempt = baseline_exam.latest_completed(request.user)
+    if attempt:
+        return redirect(reverse("studypath:baseline_results", args=[attempt.id]) + "?welcome=1")
+    return redirect("studypath:dashboard")
 
 
 class AboutYouForm(forms.ModelForm):
@@ -202,18 +296,123 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
+SECTION_COLORS = {
+    "English": "var(--green)", "Math": "var(--blue)",
+    "Reading": "var(--orange)", "Science": "var(--purple)",
+}
+SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _plan_data(study_plan):
+    """Everything the Study plan page shows, built from the student's saved plan:
+    `header` for the template, `data` for the page script (via json_script)."""
+    from datetime import timedelta
+    profile = study_plan.study_profile
+    today = timezone.localdate()
+    start = study_plan.start_date
+    last = max(study_plan.end_date, profile.exam_date)
+    n_weeks = (last - start).days // 7 + 1
+    tasks = list(study_plan.tasks.select_related("exam_section", "topic"))
+
+    def week_of(day):
+        return min(max((day - start).days // 7, 0), n_weeks - 1)
+
+    def status_of(task):
+        if task.status == "completed":
+            return "Done"
+        if task.status == "skipped":
+            return "Skipped"
+        if task.scheduled_date == today:
+            return "Today"
+        return "Missed" if task.scheduled_date < today else "Upcoming"
+
+    weeks = []
+    for i in range(n_weeks):
+        ws = start + timedelta(days=7 * i)
+        weeks.append({"start": ws.isoformat(), "end": (ws + timedelta(days=6)).isoformat(), "rows": [], "note": ""})
+
+    minutes = {}
+    study_weekdays = set()
+    task_days = set()
+    for t in tasks:
+        name = t.exam_section.name
+        minutes[name] = minutes.get(name, 0) + t.planned_duration_minutes
+        study_weekdays.add(t.scheduled_date.weekday())
+        task_days.add(t.scheduled_date)
+        weeks[week_of(t.scheduled_date)]["rows"].append({
+            "date": t.scheduled_date.isoformat(), "dow": t.scheduled_date.weekday(),
+            "label": name + (f": {t.topic.name}" if t.topic else ""),
+            "color": SECTION_COLORS.get(name, "var(--blue)"),
+            "len": weekly_plan.length(t.planned_duration_minutes),
+            "status": status_of(t), "test": False,
+        })
+
+    # The weekly timed test has no task row, so add its days (and exam day) here.
+    day = start
+    while day <= last:
+        is_test = (profile.practice_test_weekday is not None and day.weekday() == profile.practice_test_weekday
+                   and day not in task_days and day < profile.exam_date)
+        if is_test or day == profile.exam_date:
+            weeks[week_of(day)]["rows"].append({
+                "date": day.isoformat(), "dow": day.weekday(),
+                "label": "Timed practice test" if day != profile.exam_date else f"{profile.exam.code} exam day",
+                "color": "", "len": "timed" if day != profile.exam_date else "",
+                "status": "Done" if day < today else ("Today" if day == today else "Upcoming"), "test": True,
+            })
+        day += timedelta(days=1)
+    for w in weeks:
+        w["rows"].sort(key=lambda r: (r["date"], r["test"]))
+        if w["start"] <= profile.exam_date.isoformat() <= w["end"]:
+            w["note"] = f"Exam week. The {profile.exam.code} is on {profile.exam_date:%A, %B} {profile.exam_date.day}."
+
+    study_weeks = max(sum(1 for w in weeks if any(not r["test"] for r in w["rows"])), 1)
+    ordered = sorted(minutes, key=lambda n: (list(SECTION_COLORS).index(n) if n in SECTION_COLORS else 99, n))
+    sections = [{"name": n, "color": SECTION_COLORS.get(n, "var(--blue)"),
+                 "minutes": round(minutes[n] / study_weeks),
+                 "label": weekly_plan.length(round(minutes[n] / study_weeks))} for n in ordered]
+    top = max(minutes.values(), default=0)
+    leaders = [n for n, m in minutes.items() if m == top]
+    focus = leaders[0] if top and len(leaders) == 1 else None
+
+    header = {
+        "exam_code": profile.exam.code,
+        "exam_date": profile.exam_date,
+        "days_left": max(profile.days_until_exam, 0),
+        "weeks": n_weeks,
+        "weekly": weekly_plan.length(int(profile.weekly_study_hours * 60)),
+        "study_days": ", ".join(SHORT_DAYS[d] for d in sorted(study_weekdays)),
+        "target": int(profile.target_score),
+        "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else "Not set",
+        "bubble": (f"{focus} is your biggest focus, so it shows up most often. I'll keep adjusting as you log."
+                   if focus else "I'll keep adjusting your plan as you log your sessions."),
+    }
+    current = min(max((today - start).days // 7, 0), n_weeks - 1)
+    return header, {"weeks": weeks, "sections": sections, "current": current}
+
+
 @pro_required
 def plan(request):
-    return render(request, "studypath/plan.html")
+    study_plan = weekly_plan.active_plan(request.user)
+    if study_plan is None:
+        return redirect("studypath:onboarding")
+    header, data = _plan_data(study_plan)
+    return render(request, "studypath/plan.html", {"header": header, "plan_json": data})
 
 
 @pro_required
 @ensure_csrf_cookie
 def practice(request):
     menu = drills.drill_menu(request.user, baseline_exam.baseline_exam())
+    study_plan = weekly_plan.active_plan(request.user)
+    week = (_real_week(request.user, study_plan, study_plan.study_profile) if study_plan
+            else {"goal_minutes": 360, "minutes_planned": 0})
     return render(request, "studypath/practice.html", {
         "menu": menu,
         "recommended": drills.recommended(menu),
+        "week_goal": week["goal_minutes"],
+        "week_planned": week["minutes_planned"],
+        "week_goal_label": weekly_plan.length(week["goal_minutes"]),
+        "week_planned_label": weekly_plan.length(week["minutes_planned"]),
         "config": {"size": drills.DRILL_SIZE, "urls": {
             # URLs contain a 0 where the id goes; the page swaps it for the real drill id.
             "start": reverse("studypath:drill_start"),
@@ -223,9 +422,43 @@ def practice(request):
     })
 
 
+SECTION_CODES = {"English": "EN", "Math": "MA", "Reading": "RE", "Science": "SC"}
+# StudyLog stores mood as 1 (rough) to 5 (great), so the History face is the closest of the eight.
+MOOD_NAMES = {1: "discouraged", 2: "stressed", 3: "okay", 4: "calm", 5: "confident"}
+
+
 @pro_required
 def history(request):
-    return render(request, "studypath/history.html")
+    """The History calendar, built from the student's saved study logs."""
+    from datetime import date
+    today = timezone.localdate()
+    logs = (StudyLog.objects.filter(user=request.user)
+            .select_related("exam_section", "study_task__topic").order_by("completed_at"))
+    days = {}
+    for log in logs:
+        key = timezone.localtime(log.completed_at).date().isoformat()
+        entry = days.setdefault(key, {"mood": None, "sessions": [], "practice": None, "note": "", "mins": 0})
+        task = log.study_task
+        if task is None:
+            title = "Extra study"
+        else:
+            title = task.topic.name if task.topic else log.exam_section.name
+        entry["sessions"].append({
+            "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
+            "mins": log.actual_duration_minutes,
+            "status": "part" if task is not None and task.status == "incomplete" else "done",
+        })
+        entry["mins"] += log.actual_duration_minutes
+        if log.mood_rating and not entry["mood"]:
+            entry["mood"] = MOOD_NAMES.get(log.mood_rating)
+        if log.notes_text:
+            entry["note"] = (entry["note"] + " " + log.notes_text).strip()
+
+    study_plan = weekly_plan.active_plan(request.user)
+    start = study_plan.start_date if study_plan else today
+    if days and date.fromisoformat(min(days)) < start:
+        start = date.fromisoformat(min(days))
+    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days})
 
 
 @pro_required
@@ -245,9 +478,133 @@ def history_scores(request):
     return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
 
 
+@login_required
+def test_results(request, attempt_id):
+    """The detailed results for one finished test (diagnostic or weekly practice test)."""
+    attempt = get_object_or_404(
+        TestAttempt.objects.select_related("exam"), id=attempt_id, user=request.user, completed_at__isnull=False
+    )
+    if attempt.attempt_type == TestAttempt.AttemptType.SAMPLE_SET:
+        raise Http404
+    if not has_active_pro(request.user):
+        return redirect("studypath:payment")
+    return render(request, "studypath/test_results.html", {"r": test_review.review(request.user, attempt)})
+
+
+# The page has eight named moods; StudyLog.mood_rating is 1 (rough) to 5 (great).
+MOOD_RATING = {
+    "discouraged": 1, "frustrated": 2, "stressed": 2, "tired": 2,
+    "okay": 3, "calm": 4, "focused": 4, "confident": 5,
+}
+SECTION_DOTS = {"English": "en", "Math": "ma", "Reading": "re", "Science": "sc"}
+OFF_PLAN_WEIGHT = 30  # minutes used to size an off-plan session's share of the total
+
+
+def _split_minutes(weights, minutes):
+    """Split `minutes` across sessions in proportion to `weights`, at least 1 each, summing exactly."""
+    total, left, out = sum(weights), minutes, []
+    for i, w in enumerate(weights):
+        rows_after = len(weights) - i - 1
+        m = left if rows_after == 0 else min(max(1, round(minutes * w / total)), left - rows_after)
+        out.append(m)
+        left -= m
+    return out
+
+
 @pro_required
+@ensure_csrf_cookie
 def log(request):
-    return render(request, "studypath/log.html")
+    study_plan = weekly_plan.active_plan(request.user)
+    today = timezone.localdate()
+    tasks, sections = [], []
+    if study_plan:
+        every = list(study_plan.tasks.select_related("exam_section", "topic"))
+        for t in every:
+            if t.scheduled_date == today and t.status != "completed":
+                tasks.append({
+                    "id": t.id, "title": t.topic.name if t.topic else t.exam_section.name,
+                    "section": t.exam_section.name, "dot": SECTION_DOTS.get(t.exam_section.name, "en"),
+                    "minutes": t.planned_duration_minutes,
+                })
+        seen = {}
+        for t in every:
+            seen.setdefault(t.exam_section_id, t.exam_section.name)
+        sections = [{"id": i, "name": n} for i, n in seen.items()]
+    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today})
+
+
+@pro_required
+@require_POST
+def log_save(request):
+    def bad(message):
+        return JsonResponse({"error": message}, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return bad("Something went wrong. Please try again.")
+    study_plan = weekly_plan.active_plan(request.user)
+    if study_plan is None:
+        return bad("You don't have a plan yet.")
+
+    status = data.get("status")
+    if status not in ("done", "part", "skip"):
+        return bad("Pick how it went.")
+    try:
+        task_ids = [int(i) for i in (data.get("tasks") or [])]
+    except (TypeError, ValueError):
+        return bad("Something went wrong. Please try again.")
+    tasks = list(study_plan.tasks.select_related("exam_section").filter(id__in=task_ids))
+    if len(tasks) != len(set(task_ids)):
+        return bad("One of those sessions isn't in your plan.")
+
+    if status == "skip":
+        if not tasks:
+            return bad("Pick a session to skip.")
+        for t in tasks:
+            t.status = "skipped"
+            t.save(update_fields=["status"])
+        return JsonResponse({"ok": True})
+
+    section = None
+    if data.get("off_plan"):
+        wanted = {t.exam_section_id: t.exam_section for t in study_plan.tasks.select_related("exam_section")}
+        try:
+            section = wanted[int(data.get("section"))]
+        except (KeyError, TypeError, ValueError):
+            return bad("Pick which section you studied.")
+    rows = len(tasks) + (1 if section else 0)
+    if not rows:
+        return bad("Pick at least one session.")
+    try:
+        minutes = int(data.get("minutes") or 0)
+    except (TypeError, ValueError):
+        minutes = 0
+    if minutes < rows or minutes > 600:
+        return bad("Enter how long you studied.")
+
+    mood = MOOD_RATING.get(data.get("mood"))
+    notes = str(data.get("notes") or "")[:2000]
+    weights = [t.planned_duration_minutes for t in tasks] + ([OFF_PLAN_WEIGHT] if section else [])
+    shares = _split_minutes(weights, minutes)
+    now = timezone.now()
+    with transaction.atomic():
+        for i, t in enumerate(tasks):
+            StudyLog.objects.create(
+                user=request.user, study_task=t, exam_section=t.exam_section, completed_at=now,
+                actual_duration_minutes=shares[i],
+                mood_rating=mood if i == 0 else None, notes_text=notes if i == 0 else "",
+            )
+            t.status = "completed" if status == "done" else "incomplete"
+            t.save(update_fields=["status"])
+        if section:
+            first = not tasks
+            StudyLog.objects.create(
+                user=request.user, study_task=None, exam_section=section, completed_at=now,
+                actual_duration_minutes=shares[-1],
+                mood_rating=mood if first else None, notes_text=notes if first else "",
+            )
+    return JsonResponse({"ok": True})
 
 
 @login_required  # not paywalled: unpaid or lapsed students manage billing here
@@ -255,7 +612,19 @@ def profile(request):
     guard = _onboarding_redirect(request)
     if guard:
         return guard
-    return render(request, "studypath/profile.html")
+    sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
+    ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}}}
+    if sp:
+        target = int(sp.target_score)
+        hours = f"{sp.weekly_study_hours.normalize():f}"
+        ctx.update({
+            "plan_exam_date": sp.exam_date.isoformat(),
+            "plan_lo": max(1, target - TARGET_BAND), "plan_hi": min(36, target + TARGET_BAND),
+            "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
+            "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {}},
+        })
+    return render(request, "studypath/profile.html", ctx)
 
 
 # --------------------------------------------------------------------------- baseline exam
@@ -355,6 +724,8 @@ def baseline_results(request, attempt_id):
     attempt = _own_baseline(request, attempt_id)
     if not attempt.is_complete:
         return redirect("studypath:baseline_exam", attempt.id)
+    if not has_active_pro(request.user):
+        return redirect("studypath:payment")  # the full results are what Pro unlocks
     results = baseline_exam.results(attempt)
     plan = weekly_plan.active_plan(request.user)
     return render(request, "studypath/baseline_results.html", {
@@ -409,6 +780,17 @@ def api_chat_new(request):
     """Start a fresh conversation. Earlier chats are kept, just no longer shown."""
     dewey.new_chat(request.user)
     return JsonResponse({"ok": True})
+
+
+@pro_required
+def api_chat_messages(request):
+    """What the Dewey pop-up needs when it opens: the ongoing chat, the suggested questions,
+    and the longest message allowed."""
+    return JsonResponse({
+        "messages": dewey.messages(request.user),
+        "suggestions": list(dewey.SUGGESTIONS),
+        "max_length": dewey.MAX_MESSAGE_LENGTH,
+    })
 
 
 # ---- practice drills (see assessments/practice.py) ----
@@ -472,7 +854,7 @@ def api_drill_finish(request, drill_id):
 @pro_required
 @require_GET
 def api_dashboard(request):
-    return JsonResponse(backend.get_dashboard(request))
+    return JsonResponse(_real_dashboard(request))
 
 
 @pro_required

@@ -83,14 +83,15 @@
       <section class="card bx-break">
         <h2>Past tests</h2>
         <div class="hs-scroll">
-          <table class="hs-table">
+          <div style="overflow-x:auto"><table class="hs-table">
             <thead><tr><th>Date</th><th>Type</th>{% for name in h.columns %}<th class="c">{{ name }}</th>{% endfor %}<th class="c">Composite</th></tr></thead>
             <tbody>
               {% for t in h.tests %}
-                <tr><td>{{ t.date|date:"M j, Y" }}</td><td>{{ t.type }}</td>{% for score in t.sections %}<td class="c">{{ score|default_if_none:"–" }}</td>{% endfor %}<td class="c"><b>{{ t.composite|default_if_none:"–" }}</b></td></tr>
+                <tr data-href="{% url 'studypath:test_results' t.id %}" style="cursor:pointer"><td>{{ t.date|date:"M j, Y" }}</td><td>{{ t.type }}<br><a class="hs-link" href="{% url 'studypath:test_results' t.id %}">View results</a></td>{% for score in t.sections %}<td class="c">{{ score|default_if_none:"–" }}</td>{% endfor %}<td class="c"><b>{{ t.composite|default_if_none:"–" }}</b></td></tr>
               {% endfor %}
             </tbody>
-          </table>
+          </table></div>
+<script>document.querySelectorAll("tr[data-href]").forEach(function(r){r.addEventListener("click",function(e){if(!e.target.closest("a"))location.href=r.getAttribute("data-href");});});</script>
         </div>
         <p class="bx-note">Unofficial practice scores, estimated from your answers on the {{ h.low }} to {{ h.high }} scale.</p>
       </section>

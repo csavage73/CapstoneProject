@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: Practice</title>
@@ -625,7 +626,6 @@
       <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
       <a href="{% url "studypath:practice" %}" aria-current="page"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
       <a href="{% url "studypath:profile" %}" class="hide-m"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
@@ -651,9 +651,9 @@
     <p class="pg-sub">Extra drills on any section or question type. The time you spend counts as extra study time toward your week.</p>
 
     <section class="card meter" aria-labelledby="mt-h">
-      <div class="goal-head"><h2 id="mt-h">This week's study time</h2><span id="mt-text">1h 45m of 6 hrs</span></div>
+      <div class="goal-head"><h2 id="mt-h">This week's study time</h2><span id="mt-text">{{ week_planned_label }} of {{ week_goal_label }}</span></div>
       <div class="seg" role="img" id="mt-bar" aria-label="Study time this week"><i class="p" style="width:29%"></i><i class="x" style="width:0%"></i></div>
-      <div class="legend"><span><i class="lp"></i> Planned sessions <b id="mt-plan">1h 45m</b></span><span><i class="lx"></i> Extra practice <b id="mt-extra">0 min</b></span></div>
+      <div class="legend"><span><i class="lp"></i> Planned sessions <b id="mt-plan">{{ week_planned_label }}</b></span><span><i class="lx"></i> Extra practice <b id="mt-extra">0 min</b></span></div>
     </section>
 
     {% if recommended %}
@@ -726,7 +726,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var PLANNED_MIN = 105, GOAL_MIN = 360, KEY = 'sp_extra_sec';
+  var PLANNED_MIN = {{ week_planned }}, GOAL_MIN = {{ week_goal }}, KEY = 'sp_extra_sec';
 
   /* ---- drills: one card per section, topics weakest first (assessments/practice.py) ---- */
   var MENU = JSON.parse($('practice-data').textContent);
@@ -770,11 +770,11 @@
   function fmtMin(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + 'h ' : '') + (r || !h ? r + 'm' : '').trim(); }
   function renderMeter() {
     var ex = Math.round(getExtra() / 60), tot = PLANNED_MIN + ex;
-    $('mt-text').textContent = fmtMin(tot) + ' of 6 hrs';
+    $('mt-text').textContent = fmtMin(tot) + ' of {{ week_goal_label }}';
     $('mt-plan').textContent = fmtMin(PLANNED_MIN); $('mt-extra').textContent = ex + ' min';
     var bar = $('mt-bar'); bar.querySelector('.p').style.width = Math.min(100, PLANNED_MIN / GOAL_MIN * 100) + '%';
     bar.querySelector('.x').style.width = Math.min(100 - PLANNED_MIN / GOAL_MIN * 100, ex / GOAL_MIN * 100) + '%';
-    bar.setAttribute('aria-label', 'Planned ' + fmtMin(PLANNED_MIN) + ' plus extra ' + ex + ' minutes, out of 6 hours');
+    bar.setAttribute('aria-label', 'Planned ' + fmtMin(PLANNED_MIN) + ' plus extra ' + ex + ' minutes, out of {{ week_goal_label }}');
   }
 
   /* ---- lesson engine ---- */
@@ -901,5 +901,6 @@
 })();
 </script>
 
+{% include "studypath/_dewey_popup.html" with page_zoom=True %}
 </body>
 </html>

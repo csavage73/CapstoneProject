@@ -65,6 +65,8 @@ def history(user):
     for attempt in attempts:
         scores = by_attempt.get(attempt.id, {})
         tests.append({
+            "id": attempt.id,
+            "diagnostic": attempt.attempt_type == TestAttempt.AttemptType.DIAGNOSTIC,
             "date": attempt.completed_at,
             "type": TYPE_LABELS.get(attempt.attempt_type, attempt.get_attempt_type_display()),
             "composite": int(attempt.score) if attempt.score is not None else None,

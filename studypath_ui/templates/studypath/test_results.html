@@ -1,0 +1,136 @@
+{% extends "studypath/base.html" %}
+{% block title %}{{ r.type }} results{% endblock %}
+{% block body %}
+<style>
+  .tr-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tr-big { font-size: 64px; font-weight: 800; line-height: 1; margin: 6px 0; }
+  .tr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tr-tile b { display: block; font-size: 34px; line-height: 1.1; margin: 4px 0 8px; }
+  .tr-cols, .tr-cols > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .tr-chips button { font: inherit; font-weight: 800; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  .tr-chips button[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+  .tr-row { padding: 10px 0; border-top: 2px solid var(--line); }
+  .tr-row[hidden] { display: none; }
+  .tr-time { display: flex; justify-content: space-between; padding: 6px 0; font-weight: 800; }
+  .tr-det { border-top: 2px solid var(--line); padding: 10px 0; }
+  .tr-det summary { cursor: pointer; font-weight: 800; }
+  .tr-q { padding: 12px 0 4px; }
+  .tr-q p { margin: 4px 0; }
+  .sec-english i { background: var(--green); }
+  .sec-math i { background: var(--blue); }
+  .sec-reading i { background: var(--orange, #FF9240); }
+  .sec-science i { background: var(--purple); }
+  .tr-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--line); }
+  .tr-dot.sec-english { background: var(--green); }
+  .tr-dot.sec-math { background: var(--blue); }
+  .tr-dot.sec-reading { background: var(--orange, #FF9240); }
+  .tr-dot.sec-science { background: var(--purple); }
+  .tr-links { display: flex; flex-direction: column; gap: 10px; }
+</style>
+<div class="layout">
+  {% include "studypath/_nav.html" with current="history" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a></div>
+    </div>
+
+    <a class="hs-link" href="{% url 'studypath:history_scores' %}">&larr; Back to Test scores</a>
+    <h1 class="hs-title">{{ r.type }} results</h1>
+    <p class="goal-note">{{ r.date|date:"F j, Y" }}. Unofficial practice scores, estimated from your answers on the {{ r.low }} to {{ r.high }} scale.</p>
+
+    <div class="tr-top">
+      <section class="card">
+        <span class="goal-note">Estimated composite</span>
+        <div class="tr-big">{{ r.composite|default_if_none:"–" }}</div>
+        {% if r.target %}<p class="goal-note">Your target: {{ r.target|floatformat:0 }}</p>{% endif %}
+        {% if r.change is not None %}
+          <p class="goal-note"><b>{% if r.change > 0 %}Up {{ r.change }}{% elif r.change < 0 %}Down {{ r.change|cut:"-" }}{% else %}No change{% endif %}</b> since your last test</p>
+        {% endif %}
+      </section>
+      <div class="tr-tiles">
+        {% for s in r.sections %}
+          <section class="card tr-tile">
+            <span class="goal-note"><span class="tr-dot sec-{{ s.name|slugify }}" aria-hidden="true"></span>{{ s.name }}</span>
+            <b>{{ s.score|default_if_none:"–" }}</b>
+            <div class="bar sec-{{ s.name|slugify }}"><i style="width: {{ s.percent }}%"></i></div>
+            <span class="goal-note">{{ s.correct }} of {{ s.total }} correct</span>
+          </section>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="tr-cols">
+      <section class="card">
+        <h2>Topics, weakest first</h2>
+        {% if r.topics %}
+          <div class="tr-chips" role="group" aria-label="Filter topics by section">
+            <button type="button" data-filter="" aria-pressed="true">All</button>
+            {% for name in r.section_names %}<button type="button" data-filter="{{ name }}" aria-pressed="false">{{ name }}</button>{% endfor %}
+          </div>
+          {% for t in r.topics %}
+            <div class="tr-row" data-section="{{ t.section }}">
+              <div class="goal-head"><b>{{ t.name }}</b><span>{{ t.correct }} of {{ t.total }}</span></div>
+              <div class="goal-note"><span class="tr-dot sec-{{ t.section|slugify }}" aria-hidden="true"></span>{{ t.section }}</div>
+              <div class="bar sec-{{ t.section|slugify }}"><i style="width: {{ t.percent }}%"></i></div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="goal-note">No topic results were saved for this test.</p>
+        {% endif %}
+      </section>
+
+      <div>
+        {% if r.total_clock %}
+          <section class="card">
+            <h2>Time</h2>
+            <p class="goal-note">Total: {{ r.total_clock }}{% if r.limit_clock %} of {{ r.limit_clock }}{% endif %}</p>
+            {% for s in r.sections %}{% if s.clock %}<div class="tr-time"><span>{{ s.name }}</span><span>{{ s.clock }}</span></div>{% endif %}{% endfor %}
+          </section>
+        {% endif %}
+        <section class="card">
+          <h2>Next step</h2>
+          <div class="tr-links">
+            <a class="hs-link" href="{% url 'studypath:practice' %}">Practice your weakest topics</a>
+            <a class="hs-link" href="{% url 'studypath:history_scores' %}">Compare with other tests</a>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Review your answers</h2>
+      <p class="goal-note">{% if r.missed_total %}{{ r.missed_total }} of {{ r.question_total }} questions missed.{% else %}No missed questions.{% endif %}</p>
+      {% for s in r.sections %}
+        {% if s.missed_count %}
+          <details class="tr-det">
+            <summary>{{ s.name }}: {{ s.missed_count }} missed</summary>
+            {% for q in s.missed %}
+              <div class="tr-q">
+                {% if q.topic %}<span class="goal-note">{{ q.topic }}</span>{% endif %}
+                <p><b>{{ q.prompt }}</b></p>
+                <p>You answered: {% if q.chosen %}{{ q.chosen }}{% else %}skipped{% endif %}</p>
+                <p>Correct answer: {{ q.right }}</p>
+                {% if q.explanation %}<p class="goal-note">{{ q.explanation }}</p>{% endif %}
+              </div>
+            {% endfor %}
+          </details>
+        {% endif %}
+      {% endfor %}
+    </section>
+  </main>
+</div>
+<script>
+  (function () {
+    var chips = document.querySelectorAll(".tr-chips button"), rows = document.querySelectorAll(".tr-row");
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var f = c.getAttribute("data-filter");
+        chips.forEach(function (o) { o.setAttribute("aria-pressed", String(o === c)); });
+        rows.forEach(function (r) { r.hidden = f !== "" && r.getAttribute("data-section") !== f; });
+      });
+    });
+  })();
+</script>
+{% endblock %}

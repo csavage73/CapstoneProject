@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: History</title>
@@ -411,7 +412,6 @@
       <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
       <a href="{% url "studypath:practice" %}"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}" aria-current="page"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
       <a href="{% url "studypath:profile" %}" class="hide-m"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
@@ -468,11 +468,13 @@
 
 </div>
 
+{{ history_days|json_script:"sp-history" }}
 <script>
   (function () {
     'use strict';
 
-    var _n = new Date(); var TODAY = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
+    var TODAY = '{{ today|date:"Y-m-d" }}', START = '{{ start|date:"Y-m-d" }}';
+    var _n = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1, +TODAY.slice(8, 10));
     var MOODS = ['confident', 'focused', 'calm', 'okay', 'tired', 'stressed', 'frustrated', 'discouraged'];
     var LABEL = { confident: 'Confident', focused: 'Focused', calm: 'Calm', okay: 'Okay', tired: 'Tired', stressed: 'Stressed', frustrated: 'Frustrated', discouraged: 'Discouraged' };
     var HARD = { tired: 1, stressed: 1, frustrated: 1, discouraged: 1 };
@@ -482,20 +484,10 @@
     var DAYS_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
     var DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-    function ago(n) { var d = new Date(); d.setDate(d.getDate() - n); return fmt(d); }
-    var MIN_DATE = ago(4).slice(0, 8) + '01', MAX_DATE = fmt(new Date(_n.getFullYear(), _n.getMonth() + 1, 0));
+    var MIN_DATE = START.slice(0, 8) + '01', MAX_DATE = fmt(new Date(_n.getFullYear(), _n.getMonth() + 1, 0));
 
-    /* date, mood, sessions [section, title, minutes, status], practice [correct, total], note */
-    var RAW = [
-      [ago(4),'calm',[['AL','Free diagnostic test, all sections',32,'done']],[21,32],'Took the diagnostic. Math was the hardest part.'],
-      [ago(2),'confident',[['MA','Geometry set',40,'done'],['MA','Coordinate geometry set',35,'done'],['MA','Review missed questions',30,'done']],null,'Geometry finally clicked.'],
-      [ago(0),null,[['SC','Table reading set',40,'done']],[8,11],'']
-    ];
-    var DATA = {};
-    RAW.forEach(function (r) {
-      var mins = r[2].reduce(function (a, s) { return a + s[2]; }, 0);
-      DATA[r[0]] = { mood: r[1], sessions: r[2].map(function (s) { return { sec: s[0], title: s[1], mins: s[2], status: s[3] }; }), practice: r[3], note: r[4], mins: mins };
-    });
+    /* date -> { mood, sessions [{sec, title, mins, status}], practice, note, mins }, built by the server from the student's logs */
+    var DATA = JSON.parse(document.getElementById('sp-history').textContent);
 
     /* date helpers (local time, no timezone surprises) */
     function parse(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -504,7 +496,7 @@
     function weekStart(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
     function clampIso(s) { return s < MIN_DATE ? MIN_DATE : (s > MAX_DATE ? MAX_DATE : s); }
 
-    var state = { view: 'month', sel: '2026-10-14', showMood: true };
+    var state = { view: 'month', sel: TODAY, showMood: true };
     try { if (localStorage.getItem('sp-show-mood') === '0') state.showMood = false; } catch (e) {}
 
     var gridWrap = document.getElementById('grid-wrap');
@@ -653,11 +645,11 @@
       if (id === TODAY) dateLine.appendChild(el('span', 'tag', 'Today'));
       info.appendChild(dateLine);
       var mood = el('div', 'd-mood');
-      if (!state.showMood) { mood.textContent = id > TODAY ? 'Coming up' : (e ? 'Study day' : (id < ago(4) ? 'Before you started' : 'Rest day')); }
+      if (!state.showMood) { mood.textContent = id > TODAY ? 'Coming up' : (e ? 'Study day' : (id < START ? 'Before you started' : 'Rest day')); }
       else if (id > TODAY) { mood.textContent = 'Coming up'; }
       else if (e && e.mood) { mood.appendChild(document.createTextNode('Feeling ')); mood.appendChild(el('b', null, LABEL[e.mood].toLowerCase())); }
       else if (e) { mood.textContent = 'No mood logged yet'; }
-      else if (id < ago(4)) { mood.textContent = 'Before you started'; }
+      else if (id < START) { mood.textContent = 'Before you started'; }
       else { mood.textContent = 'Rest day'; }
       info.appendChild(mood);
       if (state.showMood && e && !e.mood && id === TODAY) (function(){ var l = el('a', 'd-link', 'Log how you are feeling'); l.setAttribute('href', '{% url "studypath:log" %}'); info.appendChild(l); })();
@@ -669,7 +661,7 @@
         return;
       }
       if (!e) {
-        var msg = id < ago(4)
+        var msg = id < START
           ? 'This was before you set up your study plan, so there is nothing to show yet.'
           : 'Nothing was logged for this day. Rest days are part of a good plan, and one quiet day does not undo your progress.';
         box.appendChild(el('p', 'empty', msg));
@@ -861,5 +853,6 @@
   })();
 </script>
 
+{% include "studypath/_dewey_popup.html" with page_zoom=True %}
 </body>
 </html>

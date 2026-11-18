@@ -634,7 +634,6 @@
     if (!a) say('dw-focused', 'Drag across the chart to block off study time!');
     else if (a < g) say('dw-okay', 'A little more room and you hit your goal!');
     else say('dw-confident', 'Nice! ' + n + (n === 1 ? ' study day' : ' study days') + ' a week.');
-    if (S.testDay !== null && activeDays().indexOf(S.testDay) < 0) S.testDay = null;
   }
   /* mouse / pen: drag to paint. touch and keyboard: tap to toggle */
   var painting = false, mode = true, skipClick = false;
@@ -692,6 +691,11 @@
       S.date = null; dateIn.setAttribute('aria-invalid', 'true'); m.className = 'msg bad'; m.textContent = 'Pick a date at least a week away.';
       say('dw-stressed', "That's a bit too soon!", true); validate(); return;
     }
+    if (d.getDay() !== 6) {
+      S.date = null; dateIn.setAttribute('aria-invalid', 'true'); m.className = 'msg bad';
+      m.textContent = 'ACT test dates are on Saturdays. Pick a Saturday.';
+      say('dw-focused', 'ACT tests are on Saturdays.', true); validate(); return;
+    }
     S.date = d;
     m.textContent = longDate(d) + ' is ' + w + (w === 1 ? ' week' : ' weeks') + ' away.' + (w < 3 ? ' Short runway, so we will pack your plan tightly.' : w > 12 ? ' Plenty of time to build habits.' : ' Good runway!');
     say(w < 3 ? 'dw-focused' : 'dw-confident', w < 3 ? "Short runway! Let's focus." : w + ' weeks. We can do a lot with that!', true); validate();
@@ -721,14 +725,13 @@
     var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = d; b.dataset.i = i;
     b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', DAYFULL[i]);
     b.addEventListener('click', function () {
-      if (activeDays().indexOf(i) < 0) return;
       S.testDay = i; paintTest(); say('dw-confident', DAYFULL[i] + ' it is! Timed and ready.', true); validate();
     });
     testChips.appendChild(b);
   });
   function paintTest() {
     var ad = activeDays();
-    Array.prototype.forEach.call(testChips.children, function (b) { var i = +b.dataset.i; b.disabled = ad.indexOf(i) < 0; b.setAttribute('aria-pressed', String(S.testDay === i)); });
+    Array.prototype.forEach.call(testChips.children, function (b) { var i = +b.dataset.i; b.setAttribute('aria-pressed', String(S.testDay === i)); });
   }
 
   /* ---------- nav ---------- */
@@ -775,7 +778,7 @@
     var availability = {};
     for (var d = 0; d < 7; d++) { var m = dayAvail(d) * 60; if (m) availability[d] = m; }
     return { exam: S.exam, weekly_hours: S.goal, availability: availability, exam_date: iso(S.date),
-             target_score: S.hi, practice_test_weekday: S.testDay };
+             target_score: Math.round((S.lo + S.hi) / 2), practice_test_weekday: S.testDay };
   }
   function build() {
     go.disabled = true;

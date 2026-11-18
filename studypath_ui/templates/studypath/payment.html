@@ -8,50 +8,202 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'studypath/css/account-flow.css' %}">
+<style>
+  /* Pro page: a locked look at the student's own first week, next to the unlock card. Scoped to .pp. */
+  .pp, .pp * { box-sizing: border-box; }
+  body { background: #F3F8F6; }
+  .pp { --ink: #243532; --soft: #5F716D; --line: #DCE6E3; --green: #38BF70; --green-d: #2B9C55;
+        --blue: #2E9BE8; --blue-bg: #E1F0FC; --tint: #E3F6EA; --card: #fff; --orange: #FF8F3F;
+        min-height: 100vh; padding: 26px 16px 48px; color: var(--ink); font-family: 'Nunito', Arial, sans-serif; }
+  .pp [hidden] { display: none !important; }
+  .pp-wrap { max-width: 1040px; margin: 0 auto; }
+  .pp-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .pp-logo { display: inline-flex; align-items: center; gap: 8px; color: var(--green); font-weight: 900; font-size: 24px; text-decoration: none; }
+  .pp-logo svg { width: 30px; height: 30px; }
+  .pp-step { font-weight: 800; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  .pp-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+  .pp-card { background: var(--card); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 24px; padding: 24px; }
+
+  /* left: the locked week */
+  .pp-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--tint); color: var(--green-d); font-weight: 900; font-size: 13px;
+             letter-spacing: .05em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px; }
+  .pp-chip svg { width: 15px; height: 15px; }
+  .pp h1 { font-size: 32px; line-height: 1.12; font-weight: 900; margin: 14px 0 6px; }
+  .pp-sub { color: var(--soft); font-weight: 700; font-size: 16px; line-height: 1.4; margin: 0 0 18px; }
+  .pp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .pp-tile { border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 16px; padding: 10px 12px; }
+  .pp-tile .k { font-weight: 800; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  .pp-tile .v { font-weight: 900; font-size: 18px; margin-top: 2px; }
+  .pp-why { background: var(--blue-bg); border-radius: 14px; padding: 11px 14px; font-weight: 700; font-size: 14.5px; line-height: 1.4; margin: 0 0 16px; }
+  .pp-days { display: grid; gap: 8px; }
+  .pp-day { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; border: 2px solid var(--line);
+            border-radius: 14px; padding: 12px 14px; }
+  .pp-day b { font-weight: 900; font-size: 16px; }
+  .pp-day .nm { font-weight: 800; font-size: 15px; filter: blur(6px); user-select: none; -webkit-user-select: none; }
+  .pp-day .len { font-weight: 800; font-size: 13.5px; color: var(--soft); background: #F1F5F4; border-radius: 999px; padding: 4px 10px; }
+  .pp-sec { font-weight: 900; font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin: 14px 0 8px; }
+  .pp-day .nm { filter: none; user-select: auto; -webkit-user-select: auto; }
+  .pp-wk { display: grid; grid-template-columns: 70px minmax(0, 1fr) 24px; align-items: center; gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #FAFCFB; }
+  .pp-wk b { font-weight: 900; font-size: 15px; }
+  .pp-wk .nm { font-weight: 800; font-size: 15px; filter: blur(6px); user-select: none; -webkit-user-select: none; }
+  .pp-wk .lk { color: #8FA19C; display: grid; place-items: center; }
+  .pp-wk .lk svg { width: 19px; height: 19px; }
+  .pp-more { margin: 2px 4px 0; font-weight: 800; font-size: 14px; color: var(--soft); }
+  .pp-day.test { border-style: dashed; border-color: #F2B27F; background: #FFF7EF; }
+  .pp-day.test .len { color: #B85B10; background: #FFE9D4; }
+  .pp-lock { display: flex; align-items: center; gap: 12px; margin-top: 12px; background: var(--blue-bg); border-radius: 16px; padding: 12px 14px;
+             font-weight: 900; font-size: 15px; line-height: 1.3; }
+  .pp-lock .ring { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #fff; color: var(--blue); display: grid; place-items: center; }
+  .pp-lock .ring svg { width: 21px; height: 21px; }
+  .pp-lock small { display: block; font-weight: 700; font-size: 13px; color: var(--soft); }
+
+  /* Blurred preview of what Pro unlocks (placeholder values, never the student's real numbers) */
+  .pp-blur { filter: blur(7px); user-select: none; -webkit-user-select: none; pointer-events: none; display: grid; gap: 10px; }
+  .pp-score { display: flex; align-items: baseline; justify-content: space-between; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 16px; padding: 12px 16px; }
+  .pp-score .k { font-weight: 800; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  .pp-score .big { font-weight: 900; font-size: 34px; color: var(--green-d); line-height: 1; }
+  .pp-bar .t { display: flex; justify-content: space-between; font-weight: 800; font-size: 14.5px; }
+  .pp-bar .t span:last-child { color: var(--soft); }
+  .pp-bar .trk { height: 12px; border-radius: 6px; background: #E6ECEA; overflow: hidden; margin-top: 6px; }
+  .pp-bar .trk i { display: block; height: 100%; border-radius: 6px; background: var(--green); }
+  .pp-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; font-weight: 800; font-size: 15px; }
+
+  /* right: unlock card */
+  .pp-buy { position: sticky; top: 20px; }
+  .pp-dw { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .pp-dewey { width: 68px; height: 68px; flex: none; border-radius: 50%; background: var(--tint); display: grid; place-items: center; }
+  .pp-dewey svg { width: 58px; height: 58px; display: block; }
+  .pp-bubble { position: relative; background: #fff; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 13px; font-weight: 800; font-size: 14.5px; line-height: 1.3; }
+  .pp-bubble::before { content: ""; position: absolute; left: -8px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: #fff;
+                       border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); transform: rotate(45deg); }
+  .pp-buy h2 { font-size: 26px; font-weight: 900; margin: 0 0 2px; }
+  .pp-price { font-size: 40px; font-weight: 900; line-height: 1.15; min-height: 46px; }
+  .pp-price small { font-size: 16px; font-weight: 800; color: var(--soft); }
+  .pp-ck { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; gap: 9px; }
+  .pp-ck li { position: relative; padding-left: 28px; font-weight: 800; font-size: 15.5px; }
+  .pp-ck li::before { content: ""; position: absolute; left: 0; top: 2px; width: 19px; height: 19px; border-radius: 50%; background: var(--green);
+                      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pp .chk { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+  .pp .chk input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--green-d); }
+  .pp .has-err .chk { color: #C0392B; }
+  .pp .err { color: #C0392B; font-weight: 800; font-size: 14px; margin: 6px 0 0; }
+  .pp .err:empty { display: none; }
+  .pp-btn { width: 100%; height: 56px; margin-top: 14px; border: 0; border-bottom: 5px solid var(--green-d); border-radius: 16px; background: var(--green);
+            color: #fff; font: 900 16px 'Nunito', Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+  .pp-btn:active { transform: translateY(2px); border-bottom-width: 3px; }
+  .pp-btn[disabled] { opacity: .7; cursor: default; }
+  .pp-status { margin: 10px 0 0; font-weight: 800; font-size: 14.5px; color: var(--ink); text-align: center; }
+  .pp-status:empty { display: none; }
+  .pp-note { margin: 12px 0 0; text-align: center; color: var(--soft); font-weight: 700; font-size: 13px; line-height: 1.4; }
+  .pp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 14px; }
+  .pp-links a, .pp-links button { background: none; border: 0; padding: 0; font: 800 13.5px 'Nunito', Arial, sans-serif; color: var(--soft); text-decoration: underline; cursor: pointer; }
+  .pp-links form { margin: 0; }
+
+  .pp-dewey.hop { animation: pp-hop .5s ease; }
+  .pp-dewey.shake { animation: pp-shake .4s ease; }
+  @keyframes pp-hop { 40% { transform: translateY(-10px); } }
+  @keyframes pp-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  @media (prefers-reduced-motion: reduce) { .pp-dewey.hop, .pp-dewey.shake { animation: none; } }
+
+  @media (max-width: 860px) {
+    .pp-grid { grid-template-columns: minmax(0, 1fr); }
+    .pp-buy { position: static; }
+  }
+  @media (max-width: 480px) {
+    .pp h1 { font-size: 26px; }
+    .pp-card { padding: 18px 16px; }
+    .pp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pp-tile:last-child { grid-column: 1 / -1; }
+    .pp-day { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px; }
+  }
+</style>
 </head>
 <body>
 {% include "studypath/_symbols.html" %}
-<div class="page">
-  {% include "studypath/_stage.html" with bubble="Great work on the diagnostic!" face="dw-confident" tagline="Unlock your plan." tagline_sub="Pro keeps your plan, drills, and practice tests going." %}
-  <section class="formside"><div class="formwrap">
-    <h1>Start StudyPath Pro</h1>
-    <p class="sub">Your free diagnostic is done. Subscribe to open your plan.</p>
+<main class="pp"><div class="pp-wrap">
+  <div class="pp-top">
+    <a class="pp-logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="M9 19c2 6 14 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="11" r="3" fill="#fff"/></svg>StudyPath</a>
+    <span class="pp-step">Last step</span>
+  </div>
 
-    <div class="card">
-      <h2>Pro plan</h2>
-      <div class="price" id="price">{% if price %}{{ price }} <small>/ {{ interval }}</small>{% else %}&nbsp;{% endif %}</div>
-      <ul class="ck">
+  <div class="pp-grid">
+    <!-- LEFT: just the total, with everything else blurred -->
+    <section class="pp-card" aria-labelledby="pp-h">
+      <span class="pp-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Your results are in</span>
+      <h1 id="pp-h">{% if results %}You got {{ results.correct }} of {{ results.total }} right.{% else %}Your results are ready.{% endif %}</h1>
+      <p class="pp-sub">Subscribe to see your estimated score, your section-by-section breakdown, and the study plan Dewey built from it.</p>
+
+      <p class="pp-sec">Your estimated score</p>
+      <div class="pp-blur" aria-hidden="true">
+        <div class="pp-score"><span class="k">Estimated score</span><span class="big">24</span></div>
+      </div>
+
+      <p class="pp-sec">By section</p>
+      <div class="pp-blur" aria-hidden="true">
+        <div class="pp-bar"><div class="t"><span>English</span><span>7 of 12 correct</span></div><div class="trk"><i style="width:58%"></i></div></div>
+        <div class="pp-bar"><div class="t"><span>Math</span><span>5 of 12 correct</span></div><div class="trk"><i style="width:42%"></i></div></div>
+        <div class="pp-bar"><div class="t"><span>Reading</span><span>9 of 12 correct</span></div><div class="trk"><i style="width:75%"></i></div></div>
+      </div>
+
+      <p class="pp-sec">Your plan</p>
+      <div class="pp-blur" aria-hidden="true">
+        <div class="pp-row"><b>Mon</b><span>Math: Algebra, English: Grammar</span></div>
+        <div class="pp-row"><b>Wed</b><span>Reading: Inference, Math: Functions</span></div>
+        <div class="pp-row"><b>Sat</b><span>Timed practice test</span></div>
+      </div>
+
+      <div class="pp-lock">
+        <span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span>Your full results and plan unlock with Pro<small>Section scores, weak topics, every week to test day, drills, and timed tests.</small></span>
+      </div>
+    </section>
+
+    <!-- RIGHT: unlock card -->
+    <section class="pp-card pp-buy" aria-label="Start StudyPath Pro">
+      <div class="pp-dw">
+        <div class="pp-dewey" id="hero"><svg viewBox="0 0 100 100" role="img" aria-label="Dewey the bookworm"><use id="hero-face" href="#dw-confident" width="100" height="100"/></svg></div>
+        <div class="pp-bubble" id="bubble" aria-live="polite">Great work on the diagnostic!</div>
+      </div>
+      <h2>StudyPath Pro</h2>
+      <div class="pp-price" id="price">{% if price %}{{ price }} <small>/ {{ interval }}</small>{% else %}&nbsp;{% endif %}</div>
+      <ul class="pp-ck">
         <li>Personalized weekly study plan</li>
         <li>Drills and weekly timed practice tests</li>
         <li>Analytics and score history</li>
         <li>AI chat assistant</li>
       </ul>
-    </div>
 
-    {# Card details are entered on Stripe's own checkout page, never here. #}
-    <form id="form" novalidate>
-      {% csrf_token %}
-      <div class="field" id="f-age">
-        <label class="chk" for="age"><input id="age" type="checkbox"><span>I’m 18 or older, or a parent or guardian is approving this payment.</span></label>
-        <p class="err" id="e-age"></p>
+      {# Card details are entered on Stripe's own checkout page, never here. #}
+      <form id="form" novalidate>
+        {% csrf_token %}
+        <div class="field" id="f-age">
+          <label class="chk" for="age"><input id="age" type="checkbox"><span>I’m 18 or older, or a parent or guardian is approving this payment.</span></label>
+          <p class="err" id="e-age"></p>
+        </div>
+        <button class="pp-btn" id="submit" type="submit">{% if price %}Pay {{ price }}{% else %}Continue to payment{% endif %}</button>
+      </form>
+      {% if debug %}
+      <form method="post" action="{% url 'studypath:demo_skip_payment' %}" style="margin-top:14px;text-align:center">
+        {% csrf_token %}
+        <button type="submit" style="background:none;border:2px dashed #b0b0b0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;color:#777;cursor:pointer">Skip payment (demo only)</button>
+      </form>
+      {% endif %}
+      <p class="pp-status" id="status" role="status"></p>
+      <p class="pp-note">You’ll enter your card on Stripe’s secure checkout. Cancel anytime from your profile.</p>
+
+      <div class="pp-links">
+        <a href="{% url 'studypath:profile' %}">My account</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
       </div>
-      <button class="btn" id="submit" type="submit">{% if price %}Pay {{ price }}{% else %}Continue to payment{% endif %}</button>
-    </form>
-    <p class="status" id="status" role="status"></p>
-    <p class="note">You’ll enter your card on Stripe’s secure checkout. Cancel anytime from your profile.</p>
-
-    <div class="links">
-      {% if attempt %}<a href="{% url 'studypath:baseline_results' attempt.id %}">See my results</a>{% endif %}
-      <a href="{% url 'studypath:profile' %}">My account</a>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
-    </div>
-  </div></section>
-</div>
+    </section>
+  </div>
+</div></main>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var url = '{% url "upgrade_pro" %}', next = '{% url "studypath:dashboard" %}';
+  var url = '{% url "upgrade_pro" %}', next = '{% if attempt %}{% url "studypath:baseline_results" attempt.id %}?welcome=1{% else %}{% url "studypath:dashboard" %}{% endif %}';
   var params = new URLSearchParams(window.location.search);
   var btn = $('submit'), status = $('status'), age = $('age');
 

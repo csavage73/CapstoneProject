@@ -1,0 +1,216 @@
+{# Dewey chat pop-up: the button (bottom left) and the panel. Included once per page; fully self-contained. #}
+{# Pages that scale their own layout (the ones with their own menu) include it `with page_zoom=True` so it scales too. #}
+<div class="dwp-root{% if page_zoom %} dwp-zoom{% endif %}">
+<style>
+.dwp-root{position:fixed;left:0;top:0;width:0;height:0;z-index:2000;--dwp-z:1}
+@media (min-width:1500px){.dwp-root{--dwp-z:1.2}.dwp-zoom{zoom:1.2}}
+@media (min-width:1800px){.dwp-root{--dwp-z:1.4}.dwp-zoom{zoom:1.4}}
+@media (min-width:2200px){.dwp-root{--dwp-z:1.6}.dwp-zoom{zoom:1.6}}
+.dwp-fab{position:fixed;left:20px;bottom:28px;z-index:900;display:flex;align-items:center;gap:10px;padding:6px 18px 6px 6px;border:2px solid #D7DEDC;border-radius:999px;background:#fff;box-shadow:0 3px 0 #D7DEDC;font:inherit;font-weight:800;color:#243532;cursor:pointer}
+.dwp-fab svg{width:48px;height:48px;flex-shrink:0}
+.dwp-fab[hidden],.dwp-panel[hidden],.dwp-sug[hidden],.dwp-empty[hidden]{display:none}
+.dwp-panel{position:fixed;left:20px;bottom:28px;z-index:1000;width:var(--dwp-w,380px);max-width:calc((100vw - 40px) / var(--dwp-z));height:var(--dwp-h,600px);max-height:calc((100vh - 56px) / var(--dwp-z));box-sizing:border-box;display:flex;flex-direction:column;background:#fff;border:2px solid #9AA8A5;border-radius:20px;overflow:hidden;font:inherit;color:#243532;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.dwp-grip{position:absolute;top:0;right:0;z-index:2;width:18px;height:18px;cursor:nesw-resize;touch-action:none;background:linear-gradient(225deg,#9AA8A5 0 2px,transparent 2px 5px,#9AA8A5 5px 7px,transparent 7px 10px,#9AA8A5 10px 12px,transparent 12px)}
+.dwp-head{display:flex;align-items:center;gap:10px;padding:12px 24px 12px 14px;border-bottom:2px solid #D7DEDC;background:#E8F6EE}
+.dwp-av{width:40px;height:40px;flex-shrink:0;border-radius:50%;background:#4FCB7C}
+.dwp-title{flex-grow:1;line-height:1.2}
+.dwp-title b{display:block;font-size:17px;font-weight:800}
+.dwp-title span{font-size:13px;font-weight:700;color:#4A5A57}
+.dwp-btn,.dwp-x{min-height:36px;border:2px solid #9AA8A5;border-radius:10px;background:#fff;font:inherit;font-weight:800;cursor:pointer}
+.dwp-btn{padding:0 10px;font-size:13px;color:#1E7A43}
+.dwp-x{width:36px;font-size:20px;color:#243532}
+.dwp-log{flex-grow:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#FBFCFB}
+.dwp-empty{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px}
+.dwp-empty svg{width:88px;height:88px;border-radius:50%;background:#4FCB7C}
+.dwp-empty b{font-size:19px;font-weight:800}
+.dwp-empty span{font-size:15px;font-weight:600;color:#4A5A57;line-height:1.4}
+.dwp-msg{max-width:85%;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.dwp-msg.me{align-self:flex-end;background:#1F7A44;color:#fff;border-radius:16px 16px 4px 16px}
+.dwp-msg.ai{align-self:flex-start;background:#E8F6EE;color:#243532;border-radius:16px 16px 16px 4px}
+.dwp-msg.wait{color:#4A5A57;font-style:italic}
+.dwp-sug{display:flex;flex-direction:column;gap:8px;padding:0 14px 12px;background:#FBFCFB}
+.dwp-sug button{padding:11px 14px;border:2px solid #9AA8A5;border-radius:12px;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#1E7A43;text-align:left;cursor:pointer}
+.dwp-status{margin:0;padding:6px 14px 0;min-height:18px;font-size:13px;font-weight:700;color:#B3261E;background:#fff}
+.dwp-send{display:flex;gap:8px;padding:10px 12px 12px;background:#fff}
+.dwp-send input{flex-grow:1;min-width:0;min-height:44px;box-sizing:border-box;padding:0 14px;border:2px solid #9AA8A5;border-radius:12px;font:inherit;font-size:16px;font-weight:600;color:#243532}
+.dwp-send button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#1F7A44;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.dwp-send button:disabled{opacity:.6;cursor:default}
+:root[data-theme="dark"] .dwp-fab,:root[data-theme="dark"] .dwp-panel,:root[data-theme="dark"] .dwp-status,:root[data-theme="dark"] .dwp-send{background:#142528;color:#E6EEEC;border-color:#2F4A4C}
+:root[data-theme="dark"] .dwp-fab{box-shadow:0 3px 0 #0E1A1B}
+:root[data-theme="dark"] .dwp-head{background:#1B3A2C;border-bottom-color:#2F4A4C}
+:root[data-theme="dark"] .dwp-title span,:root[data-theme="dark"] .dwp-empty span,:root[data-theme="dark"] .dwp-msg.wait{color:#A9BAB7}
+:root[data-theme="dark"] .dwp-btn,:root[data-theme="dark"] .dwp-x,:root[data-theme="dark"] .dwp-sug button{background:#142528;border-color:#3D5A5C;color:#6FD79A}
+:root[data-theme="dark"] .dwp-x{color:#E6EEEC}
+:root[data-theme="dark"] .dwp-log,:root[data-theme="dark"] .dwp-sug{background:#0F1E1F}
+:root[data-theme="dark"] .dwp-msg.ai{background:#1B3A2C;color:#E6EEEC}
+:root[data-theme="dark"] .dwp-send input{background:#0F1E1F;border-color:#3D5A5C;color:#E6EEEC}
+:root[data-theme="dark"] .dwp-status{color:#FF7A7F}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .dwp-fab,:root:not([data-theme="light"]) .dwp-panel,:root:not([data-theme="light"]) .dwp-status,:root:not([data-theme="light"]) .dwp-send{background:#142528;color:#E6EEEC;border-color:#2F4A4C}
+:root:not([data-theme="light"]) .dwp-fab{box-shadow:0 3px 0 #0E1A1B}
+:root:not([data-theme="light"]) .dwp-head{background:#1B3A2C;border-bottom-color:#2F4A4C}
+:root:not([data-theme="light"]) .dwp-title span,:root:not([data-theme="light"]) .dwp-empty span,:root:not([data-theme="light"]) .dwp-msg.wait{color:#A9BAB7}
+:root:not([data-theme="light"]) .dwp-btn,:root:not([data-theme="light"]) .dwp-x,:root:not([data-theme="light"]) .dwp-sug button{background:#142528;border-color:#3D5A5C;color:#6FD79A}
+:root:not([data-theme="light"]) .dwp-x{color:#E6EEEC}
+:root:not([data-theme="light"]) .dwp-log,:root:not([data-theme="light"]) .dwp-sug{background:#0F1E1F}
+:root:not([data-theme="light"]) .dwp-msg.ai{background:#1B3A2C;color:#E6EEEC}
+:root:not([data-theme="light"]) .dwp-send input{background:#0F1E1F;border-color:#3D5A5C;color:#E6EEEC}
+:root:not([data-theme="light"]) .dwp-status{color:#FF7A7F}
+}
+@media (max-width:820px){
+  .dwp-fab{bottom:92px}
+  .dwp-panel{left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;max-height:none;border-radius:0;border:0}
+  .dwp-grip,#dwp-size{display:none}
+  .dwp-head{padding-right:14px}
+}
+</style>
+
+<button type="button" class="dwp-fab" id="dwp-fab" aria-label="Chat with Dewey" aria-expanded="false" aria-controls="dwp-panel" hidden>
+  <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#4FCB7C"/><use href="#dw-happy" width="100" height="100"/></svg>
+  <span>Ask Dewey</span>
+</button>
+
+<section class="dwp-panel" id="dwp-panel" role="dialog" aria-label="Chat with Dewey" hidden>
+  <div class="dwp-grip" id="dwp-grip" title="Drag to resize" aria-hidden="true"></div>
+  <header class="dwp-head">
+    <svg class="dwp-av" viewBox="0 0 100 100" aria-hidden="true"><use id="dwp-face" href="#dw-happy" width="100" height="100"/></svg>
+    <div class="dwp-title"><b>Dewey</b><span>Your study buddy</span></div>
+    <button type="button" class="dwp-btn" id="dwp-new">New chat</button>
+    <button type="button" class="dwp-x" id="dwp-size" aria-label="Make the chat bigger or smaller" title="Bigger / smaller"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="dwp-x" id="dwp-close" aria-label="Close chat">&times;</button>
+  </header>
+  <div class="dwp-log" id="dwp-log" aria-live="polite">
+    <div class="dwp-empty" id="dwp-empty">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#dw-happy" width="100" height="100"/></svg>
+      <b>Hi, I'm Dewey!</b>
+      <span>Ask about your plan, your scores or how to study. Dewey can't change your plan; it updates from your practice tests.</span>
+    </div>
+  </div>
+  <div class="dwp-sug" id="dwp-sug" hidden></div>
+  <p class="dwp-status" id="dwp-status" role="status"></p>
+  <form class="dwp-send" id="dwp-form">
+    {% csrf_token %}
+    <input id="dwp-q" type="text" autocomplete="off" aria-label="Your question" placeholder="Type a question">
+    <button type="submit" id="dwp-go">Send</button>
+  </form>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var URLS = { send: '{% url "studypath:chat_send" %}', fresh: '{% url "studypath:chat_new" %}', messages: '{% url "studypath:chat_messages" %}' };
+  var fab = $('dwp-fab'), panel = $('dwp-panel'), log = $('dwp-log'), empty = $('dwp-empty'), sug = $('dwp-sug');
+  var status = $('dwp-status'), form = $('dwp-form'), input = $('dwp-q'), go = $('dwp-go');
+  var CSRF = form.querySelector('[name="csrfmiddlewaretoken"]').value, busy = false, suggestions = [];
+
+  function face(name) { $('dwp-face').setAttribute('href', '#' + name); }
+  function msgs() { return log.querySelectorAll('.dwp-msg'); }
+  function refreshEmpty() { empty.hidden = msgs().length > 0; sug.hidden = msgs().length > 0 || !suggestions.length; }
+  function add(text, who) {
+    var d = document.createElement('div');
+    d.className = 'dwp-msg ' + who; d.textContent = text;  // replies are shown as plain text
+    log.appendChild(d); refreshEmpty(); log.scrollTop = log.scrollHeight;
+    return d;
+  }
+  async function post(url, body) {
+    var r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(body || {}) });
+    if (r.redirected) throw new Error('Please log in again.');
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  }
+
+  /* what the panel shows: the ongoing chat and the suggested questions (Pro students only) */
+  async function load() {
+    try {
+      var r = await fetch(URLS.messages, { credentials: 'same-origin', cache: 'no-store' });
+      if (!r.ok || r.redirected) return false;
+      var data = await r.json();
+      Array.prototype.forEach.call(msgs(), function (m) { m.remove(); });
+      (data.messages || []).forEach(function (m) { add(m.text, m.from === 'me' ? 'me' : 'ai'); });
+      suggestions = data.suggestions || [];
+      sug.textContent = '';
+      suggestions.forEach(function (s) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+        b.addEventListener('click', function () { ask(s); });
+        sug.appendChild(b);
+      });
+      if (data.max_length) input.maxLength = data.max_length;
+      refreshEmpty(); log.scrollTop = log.scrollHeight;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true; go.disabled = true; status.textContent = '';
+    var mine = add(text, 'me'); input.value = '';
+    var thinking = add('Dewey is thinking…', 'ai wait');
+    face('dw-focused');
+    try {
+      var data = await post(URLS.send, { message: text });
+      thinking.textContent = data.reply; thinking.className = 'dwp-msg ai'; face('dw-happy');
+    } catch (e) {
+      // Nothing was saved, so take the question back out and let them try again.
+      thinking.remove(); mine.remove(); input.value = text; status.textContent = e.message; face('dw-stressed');
+      refreshEmpty();
+    } finally {
+      busy = false; go.disabled = false; log.scrollTop = log.scrollHeight; input.focus();
+    }
+  }
+
+  /* resizing: drag the top-right corner, or use the header button. The size is remembered. */
+  var root = panel.parentNode, SIZE_KEY = 'dwp_size', DEFAULT = [380, 600], LARGE = [520, 720];
+  function zoomFactor() { return parseFloat(getComputedStyle(root).getPropertyValue('--dwp-z')) || 1; }
+  function applySize(w, h, save) {
+    var z = zoomFactor();
+    w = Math.max(320, Math.min(w, (window.innerWidth - 40) / z));
+    h = Math.max(380, Math.min(h, (window.innerHeight - 56) / z));
+    panel.style.setProperty('--dwp-w', w + 'px'); panel.style.setProperty('--dwp-h', h + 'px');
+    if (save) { try { localStorage.setItem(SIZE_KEY, w + ',' + h); } catch (e) {} }
+  }
+  function currentSize() { var cs = getComputedStyle(panel); return [parseFloat(cs.width) || DEFAULT[0], parseFloat(cs.height) || DEFAULT[1]]; }
+  try { var saved = (localStorage.getItem(SIZE_KEY) || '').split(',').map(Number); if (saved.length === 2 && saved[0] && saved[1]) applySize(saved[0], saved[1], false); } catch (e) {}
+  var grip = $('dwp-grip'), drag = null;
+  grip.addEventListener('pointerdown', function (e) {
+    var s = currentSize(); drag = { x: e.clientX, y: e.clientY, w: s[0], h: s[1] };
+    grip.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  grip.addEventListener('pointermove', function (e) {
+    if (!drag) return; var z = zoomFactor();
+    applySize(drag.w + (e.clientX - drag.x) / z, drag.h + (drag.y - e.clientY) / z, false);
+  });
+  grip.addEventListener('pointerup', function () { if (!drag) return; drag = null; var s = currentSize(); applySize(s[0], s[1], true); });
+  $('dwp-size').addEventListener('click', function () {
+    var s = currentSize(), big = s[0] >= 450;
+    applySize(big ? DEFAULT[0] : LARGE[0], big ? DEFAULT[1] : LARGE[1], true);
+  });
+  window.addEventListener('resize', function () { var s = currentSize(); applySize(s[0], s[1], false); });
+
+  function setOpen(open) {
+    panel.hidden = !open; fab.hidden = open; fab.setAttribute('aria-expanded', String(open));
+    try { sessionStorage.setItem('dwp_open', open ? '1' : '0'); } catch (e) {}
+    if (open) { load().then(function () { input.focus(); }); } else { fab.focus(); }
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+  fab.addEventListener('click', function () { setOpen(true); });
+  $('dwp-close').addEventListener('click', function () { setOpen(false); });
+  panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+  $('dwp-new').addEventListener('click', async function () {
+    if (busy) return;
+    try { await post(URLS.fresh); } catch (e) { status.textContent = e.message; return; }
+    Array.prototype.forEach.call(msgs(), function (m) { m.remove(); });
+    status.textContent = ''; face('dw-happy'); refreshEmpty(); input.focus();
+  });
+
+  /* only Pro students get the button: the history request fails for everyone else */
+  var wasOpen = false;
+  try { wasOpen = sessionStorage.getItem('dwp_open') === '1'; } catch (e) {}
+  load().then(function (ok) { if (!ok) return; if (wasOpen) setOpen(true); else fab.hidden = false; });
+})();
+</script>
+
+</div>

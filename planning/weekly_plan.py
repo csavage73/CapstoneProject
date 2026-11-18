@@ -191,13 +191,11 @@ def plan_week(sections, weekly_minutes, days):
     sessions = []
     for day in sorted(placed):
         blocks = sorted(placed[day], key=lambda b: (-shares[b[0]], -topic_need.get(b, 0)))
-        merged = []
+        merged = {}  # (section, topic) -> minutes; the same topic on one day becomes one session
         for key, topic in blocks:
-            if merged and merged[-1][:2] == (key, topic):
-                merged[-1][2] += BLOCK_MINUTES
-            else:
-                merged.append([key, topic, BLOCK_MINUTES])
-        sessions += [Session(day, key, topic, minutes, n) for n, (key, topic, minutes) in enumerate(merged)]
+            merged[(key, topic)] = merged.get((key, topic), 0) + BLOCK_MINUTES
+        sessions += [Session(day, key, topic, minutes, n)
+                     for n, ((key, topic), minutes) in enumerate(merged.items())]
     return sessions
 
 
@@ -333,6 +331,9 @@ def plan_overview(plan, results):
         "exam_date": profile.exam_date,
         "weeks_left": max(0, -(-days_left // 7)),  # rounded up: 10 days is 2 weeks to go
         "weekly": length(profile.weekly_study_hours * 60),
+        "scheduled": length(sum(minutes.values())),
+        # the plan only fits the free time the student has, so it can be shorter than their goal
+        "short_of_goal": sum(minutes.values()) + BLOCK_MINUTES <= int(profile.weekly_study_hours * 60),
         "study_days": sum(1 for d in days.values() if not d["test"]),
         "target": int(profile.target_score),
         "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else None,

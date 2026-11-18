@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: Profile and settings</title>
@@ -703,7 +704,6 @@
       <a href="{% url "studypath:plan" %}"><svg class="ico"><use href="#i-cal"/></svg><span>Study plan</span></a>
       <a href="{% url "studypath:practice" %}"><svg class="ico"><use href="#i-target"/></svg><span>Practice</span></a>
       <a href="{% url "studypath:history" %}"><svg class="ico"><use href="#i-clock"/></svg><span>History</span></a>
-      <a href="{% url "studypath:chat" %}"><svg class="ico"><use href="#i-chat"/></svg><span>Dewey</span></a>
       <a href="{% url "studypath:profile" %}" class="hide-m" aria-current="page"><svg class="ico ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg><span>Profile</span></a>
     </nav>
   </aside>
@@ -775,21 +775,22 @@
           <select class="inp" id="exam" data-plan>
             <option selected>ACT</option><option disabled>SAT (coming soon)</option><option disabled>LSAT (coming soon)</option><option disabled>MCAT (coming soon)</option>
           </select></div>
-        <div><label class="fl" for="date">Exam date</label><input class="inp" id="date" type="date" value="2026-12-05" data-plan><p class="msg" id="date-m"></p></div>
-        <div><label class="fl" for="lo">Lowest score you'd accept</label><input class="inp" id="lo" type="number" min="1" max="36" value="28" inputmode="numeric" data-plan></div>
-        <div><label class="fl" for="hi">Dream score</label><input class="inp" id="hi" type="number" min="1" max="36" value="32" inputmode="numeric" data-plan><p class="msg" id="score-m"></p></div>
+        <div><label class="fl" for="date">Exam date</label><input class="inp" id="date" type="date" value="{{ plan_exam_date }}" data-plan><p class="msg" id="date-m"></p></div>
+        <div><label class="fl" for="lo">Lowest score you'd accept</label><input class="inp" id="lo" type="number" min="1" max="36" value="{{ plan_lo }}" inputmode="numeric" data-plan></div>
+        <div><label class="fl" for="hi">Dream score</label><input class="inp" id="hi" type="number" min="1" max="36" value="{{ plan_hi }}" inputmode="numeric" data-plan><p class="msg" id="score-m"></p></div>
         <div><span class="fl" id="goal-l">Weekly study goal</span>
-          <div class="stepper" role="group" aria-labelledby="goal-l"><button type="button" id="gm" aria-label="Less time">&minus;</button><output id="gv" aria-live="polite">6 hrs</output><button type="button" id="gp" aria-label="More time">+</button></div></div>
+          <div class="stepper" role="group" aria-labelledby="goal-l"><button type="button" id="gm" aria-label="Less time">&minus;</button><output id="gv" aria-live="polite">{{ plan_hours }} hrs</output><button type="button" id="gp" aria-label="More time">+</button></div></div>
         <div><span class="fl" id="td-l">Weekly timed test day</span>
-          <div class="tgl" id="td" role="group" aria-labelledby="td-l"><button type="button" aria-pressed="false">Mon</button><button type="button" aria-pressed="false">Wed</button><button type="button" aria-pressed="true">Sat</button></div></div>
-        <div class="full"><span class="fl">Study days and times</span><a class="btn-line" href="{% url "studypath:onboarding" %}" style="display:inline-block">Edit my free times</a></div>
+          <div class="tgl" id="td" role="group" aria-labelledby="td-l"><button type="button" data-day="0" aria-pressed="{% if plan_test_day == 0 %}true{% else %}false{% endif %}">Mon</button><button type="button" data-day="1" aria-pressed="{% if plan_test_day == 1 %}true{% else %}false{% endif %}">Tue</button><button type="button" data-day="2" aria-pressed="{% if plan_test_day == 2 %}true{% else %}false{% endif %}">Wed</button><button type="button" data-day="3" aria-pressed="{% if plan_test_day == 3 %}true{% else %}false{% endif %}">Thu</button><button type="button" data-day="4" aria-pressed="{% if plan_test_day == 4 %}true{% else %}false{% endif %}">Fri</button><button type="button" data-day="5" aria-pressed="{% if plan_test_day == 5 %}true{% else %}false{% endif %}">Sat</button><button type="button" data-day="6" aria-pressed="{% if plan_test_day == 6 %}true{% else %}false{% endif %}">Sun</button></div></div>
+        <div class="full"><span class="fl">Study days and times</span><div id="free" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:6px"></div><p class="msg" id="free-total" role="status" style="margin-top:10px"></p></div>
       </div>
       <div class="rowset" style="margin-top:14px">
         <div class="t"><b id="sci-t">Include Science in my plan</b><span id="sci-s">Science is optional on the ACT and does not count toward your composite score. Turn it on if you plan to take it.</span></div>
-        <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t" data-plan></button>
+        <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t" disabled title="Saving this choice is coming soon"></button>
       </div>
       <div class="note" id="sci-note" hidden></div>
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
+      {{ plan_init|json_script:"sp-plan-init" }}
     </section>
 
     <!-- SUBSCRIPTION -->
@@ -948,7 +949,8 @@
   });
 
   /* Plan */
-  var planSave = $('plan-save'), goal = 6;
+  var PLAN_INIT = JSON.parse(document.getElementById('sp-plan-init').textContent);
+  var planSave = $('plan-save'), goal = PLAN_INIT.hours;
   function planDirty() { planSave.disabled = !planValid(); $('plan-m').textContent = ''; }
   function planValid() {
     var ok = true, lo = $('lo'), hi = $('hi'), d = $('date');
@@ -956,6 +958,7 @@
     d.removeAttribute('aria-invalid'); lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid');
     $('date-m').textContent = ''; $('date-m').className = 'msg'; $('score-m').textContent = ''; $('score-m').className = 'msg';
     if (!d.value || d.value < iso(min)) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'Pick a date at least a week away.'; $('date-m').className = 'msg bad'; ok = false; }
+    else if (new Date(d.value + 'T12:00:00').getDay() !== 6) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'ACT test dates are on Saturdays. Pick a Saturday.'; $('date-m').className = 'msg bad'; ok = false; }
     var a = +lo.value, b = +hi.value;
     if (lo.value === '' || hi.value === '' || a < 1 || a > 36 || b < 1 || b > 36) { (lo.value === '' || a < 1 || a > 36 ? lo : hi).setAttribute('aria-invalid', 'true'); $('score-m').textContent = 'ACT scores run from 1 to 36.'; $('score-m').className = 'msg bad'; ok = false; }
     else if (a > b) { lo.setAttribute('aria-invalid', 'true'); $('score-m').textContent = 'Your lowest score should be at or below your dream score.'; $('score-m').className = 'msg bad'; ok = false; }
@@ -983,9 +986,68 @@
       : 'Science will be removed from your plan. Your weekly hours are shared across English, Math and Reading, and your composite score is not affected.';
     planChanged();
   });
-  planSave.addEventListener('click', function () {
+  /* free time per weekday, in minutes (what the plan builder uses) */
+  var DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var avail = {};
+  DAY_LABELS.forEach(function (_, i) { avail[String(i)] = +((PLAN_INIT.availability || {})[String(i)] || 0); });
+  function fmtFree(m) {
+    var h = Math.floor(m / 60), r = m % 60;
+    if (!m) return '0';
+    return h ? (r ? h + 'h ' + r + 'm' : h + (h === 1 ? ' hr' : ' hrs')) : r + 'm';
+  }
+  function freeTotal() {
+    var tot = 0; Object.keys(avail).forEach(function (k) { tot += avail[k]; });
+    var el = $('free-total');
+    el.className = 'msg';
+    el.textContent = 'You are free ' + (tot ? fmtFree(tot) : '0 hrs') + ' a week.' +
+      (tot < goal * 60 ? ' That is less than your ' + goal + ' hr goal, so your plan will fit ' + (tot ? fmtFree(tot) : 'nothing') + '.' : '');
+  }
+  DAY_LABELS.forEach(function (name, i) {
+    var key = String(i), cell = document.createElement('div');
+    var label = document.createElement('span'); label.className = 'fl'; label.textContent = name;
+    var box = document.createElement('div'); box.className = 'stepper'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', name + ' free time');
+    var less = document.createElement('button'); less.type = 'button'; less.innerHTML = '&minus;'; less.setAttribute('aria-label', 'Less time on ' + name);
+    var out = document.createElement('output'); out.setAttribute('aria-live', 'polite');
+    var more = document.createElement('button'); more.type = 'button'; more.textContent = '+'; more.setAttribute('aria-label', 'More time on ' + name);
+    function paint() { out.textContent = fmtFree(avail[key]); }
+    less.addEventListener('click', function () { avail[key] = Math.max(0, avail[key] - 30); paint(); freeTotal(); planChanged(); });
+    more.addEventListener('click', function () { avail[key] = Math.min(720, avail[key] + 30); paint(); freeTotal(); planChanged(); });
+    box.appendChild(less); box.appendChild(out); box.appendChild(more);
+    cell.appendChild(label); cell.appendChild(box); $('free').appendChild(cell);
+    paint();
+  });
+  freeTotal();
+  $('gm').addEventListener('click', freeTotal); $('gp').addEventListener('click', freeTotal);
+
+  function csrfToken() {
+    var m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+    if (m) return decodeURIComponent(m[1]);
+    var f = document.querySelector('[name=csrfmiddlewaretoken]');
+    return f ? f.value : '';
+  }
+  planSave.addEventListener('click', async function () {
     if (!planValid()) return;
-    planSave.disabled = true; $('plan-m').textContent = 'Plan updated. (Mockup)'; toast('Your plan was rebuilt.');
+    var pressed = $('td').querySelector('[aria-pressed="true"]');
+    var body = {
+      exam: PLAN_INIT.exam, exam_date: $('date').value,
+      target_score: Math.round((+$('lo').value + +$('hi').value) / 2),
+      weekly_hours: goal, availability: avail,
+      practice_test_weekday: pressed ? +pressed.getAttribute('data-day') : null
+    };
+    planSave.disabled = true; $('plan-m').textContent = 'Rebuilding your plan...';
+    try {
+      var r = await fetch('{% url "studypath:onboarding" %}', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+        body: JSON.stringify(body)
+      });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok || !j.saved) throw new Error(j.error || 'Could not update your plan.');
+      $('plan-m').textContent = 'Plan updated.'; toast('Your plan was rebuilt.');
+      setTimeout(function () { location.reload(); }, 900);
+    } catch (err) {
+      $('plan-m').textContent = err.message; planSave.disabled = false;
+    }
   });
 
   /* Subscription (mock) */
@@ -1215,5 +1277,6 @@
   [pwd, dd].forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); });
 })();
 </script>
+{% include "studypath/_dewey_popup.html" with page_zoom=True %}
 </body>
 </html>
