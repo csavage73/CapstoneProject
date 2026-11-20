@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from catalog.models import AnswerChoice, Exam, Passage, Question
-from planning.weekly_plan import apportion, build_week_plan
+from planning.weekly_plan import apportion, build_week_plan, study_sections
 from progress.models import PracticeScore
 
 from .models import QuestionResponse, TestAttempt
@@ -38,16 +38,19 @@ def baseline_exam():
     )
 
 
-def plan(exam, length):
+def plan(exam, length, user=None):
     """What an exam of this length contains: one entry per section, plus totals.
 
     The standard exam uses the full-length counts, or every question in the bank when the bank
     is smaller than that. The shortened exam splits SHORT_MAX_QUESTIONS evenly across sections.
+    With a `user`, only the sections they study are included (no Science if they chose the ACT
+    without it).
     """
     sizes = FULL_LENGTH[exam.code]
+    sections = study_sections(user, exam) if user else exam.sections.order_by("display_order")
     available = {
         section: section.questions.filter(is_active=True).count()
-        for section in exam.sections.order_by("display_order") if section.name in sizes
+        for section in sections if section.name in sizes
     }
     available = {section: n for section, n in available.items() if n}
     if length == TestAttempt.Length.SHORT:
@@ -130,7 +133,7 @@ def _pick(section, count):
 
 def start(user, exam, length):
     """Create the attempt and pick its questions at random, section by section, evenly over topics."""
-    exam_plan = plan(exam, length)
+    exam_plan = plan(exam, length, user)
     with transaction.atomic():
         attempt = TestAttempt.objects.create(
             user=user,

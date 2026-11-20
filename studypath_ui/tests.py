@@ -307,6 +307,13 @@ class DrillApiTests(AfterBaselineTestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.post("drill_finish", None, self.attempt.id).status_code, 404)  # the baseline isn't a drill
 
+    def test_science_drill_is_refused_without_science(self):
+        StudyProfile.objects.filter(user=self.user).update(include_science=False)
+        science = Topic.objects.filter(exam_section__name="Science").first()
+        self.assertEqual(self.post("drill_start", {"topic_id": science.id}).status_code, 404)
+        sections = [s["section"] for s in self.client.get(reverse("studypath:practice")).context["menu"]]
+        self.assertNotIn("Science", sections)
+
     def test_unpaid_students_get_403(self):
         Subscription.objects.filter(user=self.user).delete()
         self.assertEqual(self.post("drill_start", {"topic_id": self.topic.id}).json(), {"error": "subscription_required"})
@@ -321,6 +328,7 @@ class OnboardingPageTests(TestCase):
         for gone in ['id="v-plan"', 'id="v-calc"', "Mockup", "plan is ready"]:
             self.assertNotContains(page, gone)
         self.assertContains(page, reverse("studypath:baseline"))
+        self.assertContains(page, "include_science: S.diag !== 'nosci'")  # the Science choice is sent
 
 
 
@@ -396,3 +404,71 @@ class MergedGateTests(AfterBaselineTestCase):
         for name in ["plan", "practice", "history", "log", "chat", "profile", "dashboard"]:
             self.assertRedirects(self.client.get(reverse(f"studypath:{name}")), reverse("studypath:onboarding"),
                                  fetch_redirect_response=False, msg_prefix=name)
+
+
+class RealPlanTests(TestCase):
+    """The dashboard, study plan and profile pages show the student's own onboarding answers
+    and their real weekly plan, not the old demo student."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="realplan@example.com", password="studypath123", display_name="Jordan")
+        cls.exam_date = timezone.localdate() + timedelta(days=45)
+        StudyProfile.objects.create(
+            user=cls.user, exam=baseline.baseline_exam(), target_score=25, weekly_study_hours=4,
+            exam_date=cls.exam_date, weekly_availability={str(d): 90 for d in range(7)},
+            include_science=False,
+        )
+        baseline.finish(baseline.start(cls.user, baseline.baseline_exam(), "short"))
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def state(self):
+        return self.client.get(reverse("studypath:api_dashboard")).json()
+
+    def test_dashboard_uses_the_saved_profile(self):
+        s = self.state()
+        self.assertEqual(s["student"]["first_name"], "Jordan")
+        self.assertEqual(s["exam"]["date"], self.exam_date.isoformat())
+        self.assertEqual(s["exam"]["days_left"], 45)
+        self.assertEqual(s["week"]["goal_minutes"], 240)
+        self.assertEqual((s["score"]["target_low"], s["score"]["target_high"]), (23, 27))  # target 25 +/- TARGET_BAND
+        sessions = [i for i in s["path"] if i["type"] == "session"]
+        self.assertTrue(sessions)
+        # Science is off, so no Science sessions (the demo student only had Science).
+        self.assertNotIn("Science", {i["section_label"] for i in sessions})
+
+    def test_finishing_a_session_completes_its_task(self):
+        from planning.models import StudyTask
+        first = next(i for i in self.state()["path"] if i["type"] == "session" and i["status"] == "current")
+        session = self.client.post(reverse("studypath:session_start", args=[first["id"]]), "{}",
+                                   content_type="application/json").json()["session"]
+        q = session["questions"][0]
+        self.assertNotIn("is_correct", json.dumps(session))
+        r = self.client.post(reverse("studypath:session_answer", args=[first["id"]]),
+                             json.dumps({"question_id": q["id"], "choice": "A"}), content_type="application/json")
+        self.assertIn(r.json()["correct_choice"], "ABCD")
+        r = self.client.post(reverse("studypath:session_complete", args=[first["id"]]),
+                             json.dumps({"seconds": 600, "finished": True}), content_type="application/json")
+        self.assertEqual(StudyTask.objects.get(id=first["id"]).status, StudyTask.Status.COMPLETED)
+        self.assertEqual(r.json()["dashboard"]["week"]["sessions_done"], 1)
+
+    def test_profile_settings_are_prefilled_and_save(self):
+        page = self.client.get(reverse("studypath:profile"))
+        self.assertContains(page, f'value="{self.exam_date.isoformat()}"')
+        self.assertContains(page, 'id="sp-plan-init"')
+        new_date = timezone.localdate() + timedelta(days=30)
+        r = self.client.post(reverse("studypath:onboarding"), json.dumps({
+            "exam": "ACT", "exam_date": new_date.isoformat(), "target_score": 30, "weekly_hours": 5,
+            "availability": {str(d): 90 for d in range(7)}, "practice_test_weekday": None, "include_science": False,
+        }), content_type="application/json")
+        self.assertTrue(r.json()["plan_built"])
+        s = self.state()
+        self.assertEqual(s["exam"]["date"], new_date.isoformat())
+        self.assertEqual(s["score"]["target_low"], 28)  # target 30 - TARGET_BAND
+        self.assertEqual(s["week"]["goal_minutes"], 300)

@@ -1,14 +1,8 @@
 """Views for the StudyPath dashboard.
 
-HOW THIS FILE IS MEANT TO BE USED
----------------------------------
-The front end is finished and only talks to the four JSON endpoints below. Right now they
-are answered by `mock_backend.py`, which keeps a pretend student in the Django session so the
-page works with no database.
-
-Backend team: replace each `mock_backend.*` call with real ORM queries that return the SAME
-JSON shapes (documented in DATA_CONTRACT.md). You should not need to touch the templates,
-CSS or JS. Look for the TODO(backend) markers.
+The dashboard talks to the four JSON endpoints below (shapes in DATA_CONTRACT.md). They are
+answered by `plan_backend.py`, which reads the student's study profile, their weekly StudyPlan and
+their baseline results. `mock_backend.py` is the old demo student and is no longer used.
 """
 import json
 from datetime import timedelta
@@ -39,7 +33,7 @@ from progress import score_history, test_review
 from progress.models import StudyLog
 from support import dewey
 
-from . import mock_backend as backend  # TODO(backend): swap for real queries
+from . import plan_backend as backend  # real data; mock_backend.py is the old demo
 
 
 # Access gate (see DATA_CONTRACT.md): onboarding and the baseline only need a login; everything
@@ -137,6 +131,17 @@ def _real_dashboard(request):
             score["weakest_section"] = results["weakest"]["name"]
     data["week"].update(_real_week(user, plan, profile))
     return data
+
+def profile_required(view):
+    """Dashboard and session APIs are built from the student's study profile; without one
+    (onboarding not finished) they answer 409 instead of crashing."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not StudyProfile.objects.filter(user=request.user, is_active=True).exists():
+            return JsonResponse({"error": "onboarding_required"}, status=409)
+        return view(request, *args, **kwargs)
+    return wrapper
+
 
 @login_required
 @ensure_csrf_cookie
@@ -614,7 +619,7 @@ def profile(request):
         return guard
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
-           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}}}
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "include_science": True}}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
@@ -622,7 +627,8 @@ def profile(request):
             "plan_exam_date": sp.exam_date.isoformat(),
             "plan_lo": max(1, target - TARGET_BAND), "plan_hi": min(36, target + TARGET_BAND),
             "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
-            "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {}},
+            "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {},
+                          "include_science": sp.include_science},
         })
     return render(request, "studypath/profile.html", ctx)
 
@@ -658,7 +664,7 @@ def baseline(request):
         context["answered"] = attempt.responses.filter(selected_answer_choice__isnull=False).count()
         context["minutes_left"] = baseline_exam.seconds_left(attempt) // 60
     elif exam:
-        context["options"] = [baseline_exam.plan(exam, length) for length in TestAttempt.Length.values]
+        context["options"] = [baseline_exam.plan(exam, length, request.user) for length in TestAttempt.Length.values]
     return render(request, "studypath/baseline_start.html", context)
 
 
@@ -853,12 +859,14 @@ def api_drill_finish(request, drill_id):
 
 @pro_required
 @require_GET
+@profile_required
 def api_dashboard(request):
     return JsonResponse(_real_dashboard(request))
 
 
 @pro_required
 @require_POST
+@profile_required
 def api_session_start(request, session_id):
     """Begin (or restart) a session. Returns its questions WITHOUT the answers."""
     session = backend.start_session(request, session_id)
@@ -871,6 +879,7 @@ def api_session_start(request, session_id):
 
 @pro_required
 @require_POST
+@profile_required
 def api_session_answer(request, session_id):
     """Grade one answer. Body: {"question_id": 3, "choice": "A"}."""
     try:
@@ -888,6 +897,7 @@ def api_session_answer(request, session_id):
 
 @pro_required
 @require_POST
+@profile_required
 def api_session_complete(request, session_id):
     """Save study time. Body: {"seconds": 1260, "finished": true}.
 

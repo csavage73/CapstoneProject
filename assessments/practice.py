@@ -13,6 +13,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from catalog.models import Topic
+from planning.weekly_plan import study_sections
 from progress.models import PracticeScore
 
 from . import baseline
@@ -27,14 +28,15 @@ SAMPLE_SET = TestAttempt.AttemptType.SAMPLE_SET
 
 def drill_menu(user, exam):
     """Each section's topics with the student's accuracy across all their tests, weakest first.
-    Topics they've never been tested on come last; topics with no active questions are left out."""
+    Topics they've never been tested on come last; topics with no active questions are left out,
+    and so is Science for students taking the ACT without it."""
     scores = {
         row["topic_id"]: row
         for row in PracticeScore.objects.filter(user=user, topic__isnull=False, exam_section__exam=exam)
         .values("topic_id").annotate(correct=Sum("score"), total=Sum("max_score"))
     }
     topics = (
-        Topic.objects.filter(exam_section__exam=exam)
+        Topic.objects.filter(exam_section__in=study_sections(user, exam))
         .annotate(available=Count("questions", filter=Q(questions__is_active=True)))
         .filter(available__gt=0)
         .select_related("exam_section")
@@ -60,7 +62,10 @@ def drill_menu(user, exam):
 def start_drill(user, topic, size=DRILL_SIZE):
     """A SAMPLE_SET attempt with up to `size` random active questions from `topic`. Questions
     the student saw in their last few drills are used only if there aren't enough others, and
-    questions that share a passage are kept together. None if the topic has no questions."""
+    questions that share a passage are kept together. None if the topic has no questions, or
+    is in a section the student doesn't study (Science, when they skip it)."""
+    if not study_sections(user, topic.exam_section.exam).filter(id=topic.exam_section_id).exists():
+        return None
     pool = list(topic.questions.filter(is_active=True).values_list("id", "passage_id"))
     if not pool:
         return None

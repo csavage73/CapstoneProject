@@ -364,3 +364,46 @@ class PracticeDrillTests(TestCase):
         h = score_history.history(self.user)
         self.assertEqual(len(h["tests"]), 1)
         self.assertNotIn("Inference", [t["name"] for t in h["weakest"] if t["percent"] == 0])
+
+
+class WithoutScienceTests(TestCase):
+    """Students who choose the ACT without Science get no Science anywhere."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.exam = baseline.baseline_exam()
+        cls.user = User.objects.create_user(email="no-science@example.com", password="studypath123")
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=30, weekly_study_hours=6, include_science=False,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={"0": 120, "2": 120, "4": 60, "5": 120},
+        )
+        cls.science = cls.exam.sections.get(name="Science")
+
+    def test_baseline_has_no_science(self):
+        standard = baseline.plan(self.exam, "standard", self.user)
+        self.assertEqual([s["name"] for s in standard["sections"]], ["English", "Math", "Reading"])
+        short = baseline.plan(self.exam, "short", self.user)
+        self.assertEqual([s["questions"] for s in short["sections"]], [5, 5, 5])  # 15 over 3 sections
+        attempt = baseline.start(self.user, self.exam, "standard")
+        self.assertFalse(attempt.responses.filter(question__exam_section=self.science).exists())
+        self.assertEqual(attempt.question_count, standard["questions"])
+
+    def test_students_with_science_still_get_it(self):
+        other = User.objects.create_user(email="with-science@example.com", password="studypath123")
+        names = [s["name"] for s in baseline.plan(self.exam, "standard", other)["sections"]]
+        self.assertIn("Science", names)
+
+    def test_plan_gives_no_time_to_science(self):
+        attempt = baseline.start(self.user, self.exam, "short")
+        baseline.finish(attempt)  # builds the week
+        plan = weekly_plan.active_plan(self.user)
+        self.assertTrue(plan.tasks.exists())
+        self.assertFalse(plan.tasks.filter(exam_section=self.science).exists())
+
+    def test_drills_leave_out_science(self):
+        menu = practice.drill_menu(self.user, self.exam)
+        self.assertEqual([s["section"] for s in menu], ["English", "Math", "Reading"])
+        science_topic = self.science.topics.first()
+        self.assertIsNone(practice.start_drill(self.user, science_topic))

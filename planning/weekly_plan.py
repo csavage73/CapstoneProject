@@ -214,12 +214,20 @@ def latest_scores(user, exam):
     return list(PracticeScore.objects.filter(user=user, test_attempt_id=latest, exam_section__isnull=False))
 
 
+def study_sections(user, exam):
+    """The sections of `exam` this student studies (StudyProfile.sections): all of them,
+    without Science for students taking the ACT without it. Every section when they have no
+    profile for that exam yet."""
+    profile = StudyProfile.objects.filter(user=user, is_active=True, exam=exam).first()
+    return profile.sections() if profile else exam.sections.order_by("display_order")
+
+
 def _inputs(profile):
     scores = latest_scores(profile.user, profile.exam)
     section_rows = {s.exam_section_id: s for s in scores if s.topic_id is None}
     topic_rows = {s.topic_id: s for s in scores if s.topic_id is not None}
     sections = []
-    for section in profile.exam.sections.order_by("display_order").prefetch_related("topics"):
+    for section in profile.sections().prefetch_related("topics"):
         row = section_rows.get(section.id)
         topics = tuple(
             TopicInput(t.id, int(topic_rows[t.id].score), int(topic_rows[t.id].max_score))
@@ -368,6 +376,11 @@ def save_profile(user, data):
         test_day = None if test_day is None else int(test_day)
     except (TypeError, ValueError, ArithmeticError):
         return None, "Some answers are missing or not valid."
+    include_science = data.get("include_science", True)
+    if not isinstance(include_science, bool):
+        return None, "Choose whether to include Science."
+    if exam.code != "ACT":
+        include_science = True  # only the ACT's Science section is optional
     if not (0 < hours <= 40):
         return None, "Weekly study time must be between 0 and 40 hours."
     if exam_date <= timezone.localdate():
@@ -384,6 +397,6 @@ def save_profile(user, data):
         profile = StudyProfile.objects.create(
             user=user, exam=exam, target_score=target, exam_date=exam_date,
             weekly_study_hours=hours, weekly_availability=availability,
-            practice_test_weekday=test_day,
+            practice_test_weekday=test_day, include_science=include_science,
         )
     return profile, None

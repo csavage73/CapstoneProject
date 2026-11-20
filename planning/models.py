@@ -27,6 +27,9 @@ class StudyProfile(TimeStamped):
     practice_test_weekday = models.PositiveSmallIntegerField(  # ADDED — 0 = Monday; weekly timed test
         null=True, blank=True, validators=[MaxValueValidator(6)],
     )
+    # ADDED — the ACT's Science section is optional. Students who skip it (onboarding step 4)
+    # get no Science questions on the baseline, no Science drills and no Science study time.
+    include_science = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -43,6 +46,14 @@ class StudyProfile(TimeStamped):
                 name="weekly_hours_in_range",
             ),
         ]
+
+    OPTIONAL_SECTION = "Science"
+
+    def sections(self):
+        """The exam's sections this student studies, in order: Science is left out when they
+        chose the ACT without it."""
+        sections = self.exam.sections.order_by("display_order")
+        return sections if self.include_science else sections.exclude(name=self.OPTIONAL_SECTION)
 
     @property
     def days_until_exam(self):

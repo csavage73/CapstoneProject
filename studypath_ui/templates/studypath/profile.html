@@ -773,7 +773,7 @@
       <div class="fgrid">
         <div><label class="fl" for="exam">Exam</label>
           <select class="inp" id="exam" data-plan>
-            <option selected>ACT</option><option disabled>SAT (coming soon)</option><option disabled>LSAT (coming soon)</option><option disabled>MCAT (coming soon)</option>
+            <option selected>{{ study.exam.code }}</option><option disabled>SAT (coming soon)</option><option disabled>LSAT (coming soon)</option><option disabled>MCAT (coming soon)</option>
           </select></div>
         <div><label class="fl" for="date">Exam date</label><input class="inp" id="date" type="date" value="{{ plan_exam_date }}" data-plan><p class="msg" id="date-m"></p></div>
         <div><label class="fl" for="lo">Lowest score you'd accept</label><input class="inp" id="lo" type="number" min="1" max="36" value="{{ plan_lo }}" inputmode="numeric" data-plan></div>
@@ -786,7 +786,7 @@
       </div>
       <div class="rowset" style="margin-top:14px">
         <div class="t"><b id="sci-t">Include Science in my plan</b><span id="sci-s">Science is optional on the ACT and does not count toward your composite score. Turn it on if you plan to take it.</span></div>
-        <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t" disabled title="Saving this choice is coming soon"></button>
+        <button type="button" class="switch" id="sci" role="switch" aria-checked="{% if plan_init.include_science %}true{% else %}false{% endif %}" aria-labelledby="sci-t" data-plan></button>
       </div>
       <div class="note" id="sci-note" hidden></div>
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
@@ -953,7 +953,7 @@
   var planSave = $('plan-save'), goal = PLAN_INIT.hours;
   function planDirty() { planSave.disabled = !planValid(); $('plan-m').textContent = ''; }
   function planValid() {
-    var ok = true, lo = $('lo'), hi = $('hi'), d = $('date');
+    var ok = true, hi = $('hi'), lo = hi, d = $('date');
     var min = new Date(); min.setDate(min.getDate() + 7);
     d.removeAttribute('aria-invalid'); lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid');
     $('date-m').textContent = ''; $('date-m').className = 'msg'; $('score-m').textContent = ''; $('score-m').className = 'msg';
@@ -1032,6 +1032,7 @@
       exam: PLAN_INIT.exam, exam_date: $('date').value,
       target_score: Math.round((+$('lo').value + +$('hi').value) / 2),
       weekly_hours: goal, availability: avail,
+      include_science: sci.getAttribute('aria-checked') === 'true',
       practice_test_weekday: pressed ? +pressed.getAttribute('data-day') : null
     };
     planSave.disabled = true; $('plan-m').textContent = 'Rebuilding your plan...';

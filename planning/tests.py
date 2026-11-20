@@ -213,6 +213,13 @@ class OnboardingSaveTests(TestCase):
             self.assertEqual(r.status_code, 400, bad)
         self.assertFalse(StudyProfile.objects.filter(user=self.user).exists())
 
+    def test_saves_the_science_choice(self):
+        self.post(self.answers())
+        self.assertTrue(StudyProfile.objects.get(user=self.user, is_active=True).include_science)  # default
+        self.post(self.answers(include_science=False))
+        self.assertFalse(StudyProfile.objects.get(user=self.user, is_active=True).include_science)
+        self.assertEqual(self.post(self.answers(include_science="no")).status_code, 400)
+
     def test_new_student_goes_to_onboarding_first(self):
         self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:onboarding"))
 
