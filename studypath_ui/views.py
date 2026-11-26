@@ -636,30 +636,55 @@ def profile(request):
 # --------------------------------------------------------------------------- baseline exam
 # The rules (lengths, timing, scoring) live in assessments/baseline.py.
 
+def _own_attempt(request, attempt_id, attempt_type):
+    return get_object_or_404(TestAttempt, id=attempt_id, user=request.user, attempt_type=attempt_type)
+
+
 def _own_baseline(request, attempt_id):
-    return get_object_or_404(
-        TestAttempt, id=attempt_id, user=request.user, attempt_type=TestAttempt.AttemptType.DIAGNOSTIC
-    )
+    return _own_attempt(request, attempt_id, TestAttempt.AttemptType.DIAGNOSTIC)
 
 
-@login_required
-def baseline(request):
-    """Pick standard or shortened (POST starts it), or resume one already started."""
-    attempt = baseline_exam.in_progress(request.user)  # grades one whose time ran out
-    if attempt is None:
-        done = baseline_exam.latest_completed(request.user)
-        if done:
-            return redirect("studypath:baseline_results", done.id)
-    exam = baseline_exam.baseline_exam()
+def _own_practice_test(request, attempt_id):
+    return _own_attempt(request, attempt_id, baseline_exam.PRACTICE_TEST)
 
+
+# What differs between the baseline and a practice test on the shared start and exam pages.
+EXAM_PAGES = {
+    TestAttempt.AttemptType.DIAGNOSTIC: {
+        "name": "baseline exam", "title": "Baseline exam",
+        "heading": "Let's find your starting point",
+        "intro": "Before we build your plan, take a baseline {exam} exam. Your results show which sections need the most time.",
+        "start": "studypath:baseline", "take": "studypath:baseline_exam",
+        "answer": "studypath:baseline_answer", "finish": "studypath:baseline_finish",
+    },
+    baseline_exam.PRACTICE_TEST: {
+        "name": "practice test", "title": "Practice test",
+        "heading": "Take a practice test",
+        "intro": "A full {exam} test like your baseline, with new questions picked at random. Your scores show up in History. Practice tests don't change your study plan.",
+        "start": "studypath:practice_test", "take": "studypath:practice_test_exam",
+        "answer": "studypath:practice_test_answer", "finish": "studypath:practice_test_finish",
+    },
+}
+
+
+def _exam_page(attempt_type, exam):
+    page = dict(EXAM_PAGES[attempt_type])
+    page["intro"] = page["intro"].format(exam=exam.code if exam else "practice")
+    page["is_practice"] = attempt_type == baseline_exam.PRACTICE_TEST
+    return page
+
+
+def _start_page(request, attempt_type, attempt, exam):
+    """The shared start page: resume the unfinished test, or pick a length (POST starts it)."""
+    page = _exam_page(attempt_type, exam)
     if request.method == "POST":
         length = request.POST.get("length")
         if attempt is None and exam and length in TestAttempt.Length.values:
-            attempt = baseline_exam.start(request.user, exam, length)
+            attempt = baseline_exam.start(request.user, exam, length, attempt_type)
         if attempt:
-            return redirect("studypath:baseline_exam", attempt.id)
+            return redirect(page["take"], attempt.id)
 
-    context = {"exam": exam, "attempt": attempt}
+    context = {"exam": exam, "attempt": attempt, "page": page}
     if attempt:
         context["answered"] = attempt.responses.filter(selected_answer_choice__isnull=False).count()
         context["minutes_left"] = baseline_exam.seconds_left(attempt) // 60
@@ -668,31 +693,27 @@ def baseline(request):
     return render(request, "studypath/baseline_start.html", context)
 
 
-@login_required
-@ensure_csrf_cookie
-def baseline_take(request, attempt_id):
-    attempt = _own_baseline(request, attempt_id)
+def _take_page(request, attempt, done_url):
+    """The shared exam page, or `done_url` once the attempt is finished (or its time ran out)."""
     if not attempt.is_complete and baseline_exam.is_expired(attempt):
         baseline_exam.finish(attempt)
     if attempt.is_complete:
-        return redirect("studypath:baseline_results", attempt.id)
+        return redirect(done_url)
+    page = _exam_page(attempt.attempt_type, attempt.exam)
     data = {
         "exam": attempt.exam.code,
         "length": attempt.get_length_display(),
         "questions": baseline_exam.questions_for(attempt),
         "passages": baseline_exam.passages_for(attempt),
         "seconds_left": baseline_exam.seconds_left(attempt),
-        "urls": {"answer": reverse("studypath:baseline_answer", args=[attempt.id])},
+        "urls": {"answer": reverse(page["answer"], args=[attempt.id])},
     }
-    return render(request, "studypath/baseline_exam.html", {"attempt": attempt, "data": data})
+    return render(request, "studypath/baseline_exam.html", {"attempt": attempt, "data": data, "page": page})
 
 
-@login_required
-@require_POST
-def baseline_answer(request, attempt_id):
+def _save_one_answer(request, attempt):
     """Save one answer as the student picks it. Body: {"question_id": 3, "choice_id": 12 or null}.
     Never says whether it was right."""
-    attempt = _own_baseline(request, attempt_id)
     if attempt.is_complete or baseline_exam.is_expired(attempt):
         return _bad("time_up", 409)
     try:
@@ -707,11 +728,8 @@ def baseline_answer(request, attempt_id):
     return JsonResponse({"saved": True})
 
 
-@login_required
-@require_POST
-def baseline_finish(request, attempt_id):
-    """The finish form also carries every answer, in case a save above didn't get through."""
-    attempt = _own_baseline(request, attempt_id)
+def _finish_from_form(request, attempt):
+    """The finish form also carries every answer, in case a save along the way didn't get through."""
     if not attempt.is_complete and not baseline_exam.is_expired(attempt):
         try:
             answers = json.loads(request.POST.get("answers") or "{}")
@@ -722,6 +740,37 @@ def baseline_finish(request, attempt_id):
                 if question_id.isdigit() and (choice_id is None or isinstance(choice_id, int)):
                     baseline_exam.save_answer(attempt, int(question_id), choice_id)
     baseline_exam.finish(attempt)
+
+
+@login_required
+def baseline(request):
+    """Pick standard or shortened (POST starts it), or resume one already started."""
+    attempt = baseline_exam.in_progress(request.user)  # grades one whose time ran out
+    if attempt is None:
+        done = baseline_exam.latest_completed(request.user)
+        if done:
+            return redirect("studypath:baseline_results", done.id)
+    return _start_page(request, TestAttempt.AttemptType.DIAGNOSTIC, attempt, baseline_exam.baseline_exam())
+
+
+@login_required
+@ensure_csrf_cookie
+def baseline_take(request, attempt_id):
+    attempt = _own_baseline(request, attempt_id)
+    return _take_page(request, attempt, reverse("studypath:baseline_results", args=[attempt.id]))
+
+
+@login_required
+@require_POST
+def baseline_answer(request, attempt_id):
+    return _save_one_answer(request, _own_baseline(request, attempt_id))
+
+
+@login_required
+@require_POST
+def baseline_finish(request, attempt_id):
+    attempt = _own_baseline(request, attempt_id)
+    _finish_from_form(request, attempt)
     return redirect("studypath:baseline_results", attempt.id)
 
 
@@ -739,6 +788,38 @@ def baseline_results(request, attempt_id):
         "overview": weekly_plan.plan_overview(plan, results) if plan else None,
         "is_pro": has_active_pro(request.user),
     })
+
+
+# --------------------------------------------------------------------------- practice test
+# The baseline exam again, taken from the Practice page whenever the student wants. Same pages and
+# rules (assessments/baseline.py); the results open on the History test results page.
+
+@pro_required
+def practice_test(request):
+    """Pick standard or shortened (POST starts it), or resume the one already started."""
+    attempt = baseline_exam.in_progress(request.user, baseline_exam.PRACTICE_TEST)
+    return _start_page(request, baseline_exam.PRACTICE_TEST, attempt, baseline_exam.baseline_exam())
+
+
+@pro_required
+@ensure_csrf_cookie
+def practice_test_take(request, attempt_id):
+    attempt = _own_practice_test(request, attempt_id)
+    return _take_page(request, attempt, reverse("studypath:test_results", args=[attempt.id]))
+
+
+@pro_required
+@require_POST
+def practice_test_answer(request, attempt_id):
+    return _save_one_answer(request, _own_practice_test(request, attempt_id))
+
+
+@pro_required
+@require_POST
+def practice_test_finish(request, attempt_id):
+    attempt = _own_practice_test(request, attempt_id)
+    _finish_from_form(request, attempt)
+    return redirect("studypath:test_results", attempt.id)
 
 
 # --------------------------------------------------------------------------- API

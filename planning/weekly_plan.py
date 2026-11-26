@@ -32,6 +32,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from assessments.models import TestAttempt
 from progress.models import PracticeScore
 
 from .models import StudyPlan, StudyProfile, StudyTask
@@ -203,10 +204,12 @@ def plan_week(sections, weekly_minutes, days):
 
 def latest_scores(user, exam):
     """Section and topic scores from the student's most recent scored test on this exam.
-    Practice drills don't count: one covers a single topic, not the whole exam."""
+    Practice drills don't count: one covers a single topic, not the whole exam. Practice tests
+    taken from the Practice page don't count either: they are for the student, not the plan."""
     latest = (
         PracticeScore.objects.filter(user=user, exam_section__exam=exam, test_attempt__isnull=False)
         .exclude(source=PracticeScore.Source.SAMPLE_SET)
+        .exclude(test_attempt__attempt_type=TestAttempt.AttemptType.TIMED_TEST)
         .order_by("-recorded_at", "-id").values_list("test_attempt_id", flat=True).first()
     )
     if latest is None:

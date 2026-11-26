@@ -1,10 +1,10 @@
 {% extends "studypath/base.html" %}
 {% load static %}
-{% block title %}Baseline exam{% endblock %}
+{% block title %}{{ page.title }}{% endblock %}
 {% block body %}
-<main class="lesson" aria-label="Baseline exam">
+<main class="lesson" aria-label="{{ page.title }}">
   <div class="l-top">
-    <a class="l-x" href="{% url 'studypath:baseline' %}" aria-label="Leave the exam. The timer keeps running.">&times;</a>
+    <a class="l-x" href="{% url page.start %}" aria-label="Leave the exam. The timer keeps running.">&times;</a>
     <div class="l-prog" aria-hidden="true"><i id="bx-prog"></i></div>
     <span class="l-count" id="bx-count"></span>
     <span class="l-time" id="bx-timer" role="timer" aria-label="Time left"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span id="bx-time"></span></span>
@@ -43,7 +43,7 @@
   </div>
 </main>
 
-<form id="bx-form" method="post" action="{% url 'studypath:baseline_finish' attempt.id %}" hidden>
+<form id="bx-form" method="post" action="{% url page.finish attempt.id %}" hidden>
   {% csrf_token %}
   <input type="hidden" name="answers" id="bx-answers">
 </form>
