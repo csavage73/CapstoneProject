@@ -390,6 +390,8 @@ def save_profile(user, data):
     if test_day is not None and not 0 <= test_day <= 6:
         return None, "Practice test day is not valid."
     science = data.get("include_science", True)  # left out (older callers) means on
+    if isinstance(science, str):  # form data sends text: only a clear yes or no counts
+        science = {"true": True, "1": True, "false": False, "0": False}.get(science.strip().lower(), science)
     if not isinstance(science, bool):
         return None, "Choose whether to include Science."
     science = science or exam.code != "ACT"  # only the ACT's Science section is optional
