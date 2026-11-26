@@ -455,7 +455,7 @@ def history(request):
         else:
             title = task.topic.name if task.topic else log.exam_section.name
         entry["sessions"].append({
-            "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
+            "id": log.id, "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
             "mins": log.actual_duration_minutes,
             "status": "part" if task is not None and task.status == "incomplete" else "done",
         })
@@ -467,9 +467,12 @@ def history(request):
 
     study_plan = weekly_plan.active_plan(request.user)
     start = study_plan.start_date if study_plan else today
+    today_open = (sum(1 for s in real_sessions.session_items(study_plan, today) if s["status"] != "done")
+                  if study_plan else 0)
     if days and date.fromisoformat(min(days)) < start:
         start = date.fromisoformat(min(days))
-    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days})
+    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days,
+                                                    "today_open": today_open})
 
 
 @pro_required
@@ -622,6 +625,44 @@ def log_save(request):
                 actual_duration_minutes=shares[-1],
                 mood_rating=mood if first else None, notes_text=notes if first else "",
             )
+    return JsonResponse({"ok": True})
+
+
+@pro_required
+@require_POST
+def log_edit(request):
+    """Change what the student logged TODAY: minutes per session, mood and note. Past days are read-only."""
+    def bad(message):
+        return JsonResponse({"error": message}, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return bad("Something went wrong. Please try again.")
+    today = timezone.localdate()
+    logs = list(StudyLog.objects.filter(user=request.user, completed_at__date=today).order_by("completed_at", "id"))
+    try:
+        minutes = {int(row["id"]): int(row["minutes"]) for row in (data.get("logs") or [])}
+    except (KeyError, TypeError, ValueError):
+        return bad("Something went wrong. Please try again.")
+    if not minutes or any(i not in {l.id for l in logs} for i in minutes):
+        return bad("You can only edit what you logged today.")
+    if any(not 1 <= m <= 600 for m in minutes.values()):
+        return bad("Enter how long you studied.")
+    if sum(minutes.get(l.id, l.actual_duration_minutes) for l in logs) > 600:
+        return bad("That is more than 10 hours for one day. Check the minutes.")
+
+    mood = MOOD_RATING.get(data.get("mood"))  # None = leave the mood as it is
+    notes = data.get("notes")
+    with transaction.atomic():
+        for i, l in enumerate(logs):
+            if l.id in minutes:
+                l.actual_duration_minutes = minutes[l.id]
+            if mood:  # the day's mood and note live on its first log, like when it was first saved
+                l.mood_rating = mood if i == 0 else None
+            if notes is not None:
+                l.notes_text = str(notes)[:2000] if i == 0 else ""
+            l.save(update_fields=["actual_duration_minutes", "mood_rating", "notes_text"])
     return JsonResponse({"ok": True})
 
 

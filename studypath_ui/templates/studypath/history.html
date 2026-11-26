@@ -202,6 +202,24 @@
   .note { margin-top: 14px; padding: 12px 16px; border-left: 4px solid var(--blue); background: var(--stage); border-radius: 4px 14px 14px 4px; font-size: 15px; line-height: 1.5; }
   .note small { display: block; color: var(--ink-soft); font-size: 12.5px; font-weight: 800; margin-bottom: 2px; }
   .empty { margin-top: 18px; color: var(--ink-soft); font-size: 15.5px; max-width: 48ch; }
+  .d-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .d-btn { display: inline-block; font: inherit; font-weight: 800; font-size: 14.5px; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 10px 18px; cursor: pointer; text-decoration: none; box-shadow: 0 3px 0 var(--line); }
+  .d-btn.primary { background: var(--blue); border-color: var(--blue-edge); color: var(--on-solid); box-shadow: 0 3px 0 var(--blue-edge); }
+  .d-btn:disabled { opacity: .6; cursor: default; }
+  .d-btn[hidden] { display: none; }
+  .ed-form { margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--line); }
+  .ed-form h3 { font-size: 17px; font-weight: 900; }
+  .ed-hint { margin-top: 4px; color: var(--ink-soft); font-size: 14px; }
+  .ed-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .ed-name { flex: 1; min-width: 0; font-weight: 800; font-size: 15px; }
+  .ed-row input { width: 86px; font: inherit; font-weight: 800; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; text-align: center; }
+  .ed-unit { color: var(--ink-soft); font-size: 14px; }
+  .ed-lab { display: block; margin-top: 14px; font-size: 13px; font-weight: 800; color: var(--ink-soft); }
+  .ed-chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ed-chip { font: inherit; font-weight: 800; font-size: 13.5px; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .ed-chip[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-tint); }
+  .ed-form textarea { display: block; width: 100%; margin-top: 6px; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: vertical; }
+  .ed-msg { min-height: 20px; margin-top: 10px; color: var(--ink-soft); font-size: 14px; }
 
 
   /* Show-moods switch */
@@ -474,6 +492,8 @@
     'use strict';
 
     var TODAY = '{{ today|date:"Y-m-d" }}', START = '{{ start|date:"Y-m-d" }}';
+    var TODAY_OPEN = {{ today_open|default:0 }};
+    var LOG_URL = '{% url "studypath:log" %}', EDIT_URL = '{% url "studypath:log_edit" %}', CSRF = '{{ csrf_token }}';
     var _n = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1, +TODAY.slice(8, 10));
     var MOODS = ['confident', 'focused', 'calm', 'okay', 'tired', 'stressed', 'frustrated', 'discouraged'];
     var LABEL = { confident: 'Confident', focused: 'Focused', calm: 'Calm', okay: 'Okay', tired: 'Tired', stressed: 'Stressed', frustrated: 'Frustrated', discouraged: 'Discouraged' };
@@ -630,6 +650,84 @@
       gridWrap.replaceChildren(wk);
     }
 
+    /* ---------- today's log: log / edit ---------- */
+    function logLink(text) {
+      var a = el('a', 'd-btn primary', text);
+      a.setAttribute('href', LOG_URL);
+      return a;
+    }
+    function openEdit(box, e, trigger) {
+      trigger.hidden = true;
+      var form = el('form', 'ed-form');
+      form.appendChild(el('h3', null, "Edit today's log"));
+      form.appendChild(el('p', 'ed-hint', 'Studied more after you logged? Change the minutes. You can only edit today.'));
+      var inputs = [];
+      e.sessions.forEach(function (s) {
+        var row = el('label', 'ed-row');
+        row.appendChild(el('span', 'ed-name', s.title));
+        var inp = el('input');
+        inp.type = 'number'; inp.min = '1'; inp.max = '600'; inp.step = '1';
+        inp.value = String(s.mins);
+        inp.setAttribute('inputmode', 'numeric');
+        row.appendChild(inp);
+        row.appendChild(el('span', 'ed-unit', 'min'));
+        form.appendChild(row);
+        inputs.push({ id: s.id, input: inp });
+      });
+      var mood = e.mood || null;
+      var chips = el('div', 'ed-chips');
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', 'How did it feel?');
+      MOODS.forEach(function (m) {
+        var b = el('button', 'ed-chip', LABEL[m]);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(m === mood));
+        b.addEventListener('click', function () {
+          mood = m;
+          Array.prototype.forEach.call(chips.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        });
+        chips.appendChild(b);
+      });
+      form.appendChild(el('span', 'ed-lab', 'How did it feel?'));
+      form.appendChild(chips);
+      var notesLab = el('label', 'ed-lab', 'Note');
+      var ta = el('textarea');
+      ta.rows = 3; ta.maxLength = 2000; ta.value = e.note || '';
+      notesLab.appendChild(ta);
+      form.appendChild(notesLab);
+      var msg = el('p', 'ed-msg');
+      msg.setAttribute('role', 'status');
+      var actions = el('div', 'd-actions');
+      var save = el('button', 'd-btn primary', 'Save changes'); save.type = 'submit';
+      var cancel = el('button', 'd-btn', 'Cancel'); cancel.type = 'button';
+      cancel.addEventListener('click', function () { form.remove(); trigger.hidden = false; });
+      actions.appendChild(save); actions.appendChild(cancel);
+      form.appendChild(msg); form.appendChild(actions);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var rows = [];
+        for (var i = 0; i < inputs.length; i++) {
+          var v = parseInt(inputs[i].input.value, 10);
+          if (!(v >= 1 && v <= 600)) { msg.textContent = 'Enter minutes between 1 and 600 for each session.'; return; }
+          rows.push({ id: inputs[i].id, minutes: v });
+        }
+        save.disabled = true; msg.textContent = 'Saving...';
+        fetch(EDIT_URL, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+          body: JSON.stringify({ logs: rows, mood: mood, notes: ta.value })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok || !j.ok) throw new Error(j.error || 'Could not save your changes.');
+            msg.textContent = 'Saved.';
+            window.location.reload();
+          });
+        }).catch(function (err) { msg.textContent = err.message; save.disabled = false; });
+      });
+      box.appendChild(form);
+      inputs[0].input.focus();
+    }
+
     /* ---------- detail ---------- */
     function renderDetail() {
       var id = state.sel;
@@ -665,6 +763,7 @@
           ? 'This was before you set up your study plan, so there is nothing to show yet.'
           : 'Nothing was logged for this day. Rest days are part of a good plan, and one quiet day does not undo your progress.';
         box.appendChild(el('p', 'empty', msg));
+        if (id === TODAY) { var first = el('div', 'd-actions'); first.appendChild(logLink('Log today')); box.appendChild(first); }
         return;
       }
 
@@ -700,6 +799,15 @@
         n.appendChild(el('small', null, 'Your note'));
         n.appendChild(document.createTextNode(e.note));
         box.appendChild(n);
+      }
+      if (id === TODAY) {
+        var act = el('div', 'd-actions');
+        if (TODAY_OPEN > 0) act.appendChild(logLink('Log your next session'));
+        var eb = el('button', 'd-btn', "Edit today's log");
+        eb.type = 'button';
+        eb.addEventListener('click', function () { openEdit(box, e, eb); });
+        act.appendChild(eb);
+        box.appendChild(act);
       }
     }
 
