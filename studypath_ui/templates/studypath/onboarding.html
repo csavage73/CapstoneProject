@@ -778,7 +778,8 @@
     var availability = {};
     for (var d = 0; d < 7; d++) { var m = dayAvail(d) * 60; if (m) availability[d] = m; }
     return { exam: S.exam, weekly_hours: S.goal, availability: availability, exam_date: iso(S.date),
-             target_score: Math.round((S.lo + S.hi) / 2), practice_test_weekday: S.testDay };
+             target_score: Math.round((S.lo + S.hi) / 2), practice_test_weekday: S.testDay,
+             include_science: S.diag !== 'nosci' };
   }
   function build() {
     go.disabled = true;
