@@ -30,6 +30,7 @@ from catalog.models import Topic
 from planning import weekly_plan
 from planning.models import StudyProfile, StudyTask
 from progress import score_history, test_review
+from studypath_ui import real_sessions
 from progress.models import StudyLog
 from support import dewey
 
@@ -130,6 +131,16 @@ def _real_dashboard(request):
         if results["weakest"]:
             score["weakest_section"] = results["weakest"]["name"]
     data["week"].update(_real_week(user, plan, profile))
+    today = timezone.localdate()
+    sessions = real_sessions.session_items(plan, today)
+    test_label = DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else None
+    data["path"] = real_sessions.path(
+        sessions, today, test_label,
+        upcoming=real_sessions.upcoming_items(plan, today), test_weekday=profile.practice_test_weekday,
+    )
+    data["today"] = real_sessions.today_block(user, sessions, today)
+    data["mascot"] = real_sessions.mascot(sessions)
+    data["streak"] = real_sessions.streak(user, today, profile.practice_test_weekday)
     return data
 
 def profile_required(view):
@@ -449,7 +460,7 @@ def history(request):
         else:
             title = task.topic.name if task.topic else log.exam_section.name
         entry["sessions"].append({
-            "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
+            "id": log.id, "sec": SECTION_CODES.get(log.exam_section.name, "AL"), "title": title,
             "mins": log.actual_duration_minutes,
             "status": "part" if task is not None and task.status == "incomplete" else "done",
         })
@@ -461,9 +472,12 @@ def history(request):
 
     study_plan = weekly_plan.active_plan(request.user)
     start = study_plan.start_date if study_plan else today
+    today_open = (sum(1 for s in real_sessions.session_items(study_plan, today) if s["status"] != "done")
+                  if study_plan else 0)
     if days and date.fromisoformat(min(days)) < start:
         start = date.fromisoformat(min(days))
-    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days})
+    return render(request, "studypath/history.html", {"today": today, "start": start, "history_days": days,
+                                                    "today_open": today_open})
 
 
 @pro_required
@@ -521,21 +535,25 @@ def _split_minutes(weights, minutes):
 def log(request):
     study_plan = weekly_plan.active_plan(request.user)
     today = timezone.localdate()
-    tasks, sections = [], []
+    tasks, sections, today_total = [], [], 0
     if study_plan:
         every = list(study_plan.tasks.select_related("exam_section", "topic"))
-        for t in every:
-            if t.scheduled_date == today and t.status != "completed":
-                tasks.append({
-                    "id": t.id, "title": t.topic.name if t.topic else t.exam_section.name,
-                    "section": t.exam_section.name, "dot": SECTION_DOTS.get(t.exam_section.name, "en"),
-                    "minutes": t.planned_duration_minutes,
-                })
+        sessions = real_sessions.session_items(study_plan, today)
+        today_total = len(sessions)
+        for i, s in enumerate(sessions):
+            if s["status"] == "done":
+                continue
+            tasks.append({
+                "id": s["id"], "title": s["title"], "section": s["section_label"],
+                "dot": SECTION_DOTS.get(s["section_label"], "en"), "minutes": s["minutes"],
+                "locked": s["status"] == "locked",
+                "after": sessions[i - 1]["title"] if i else "",
+            })
         seen = {}
         for t in every:
             seen.setdefault(t.exam_section_id, t.exam_section.name)
         sections = [{"id": i, "name": n} for i, n in seen.items()]
-    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today})
+    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today, "today_total": today_total})
 
 
 @pro_required
@@ -562,6 +580,9 @@ def log_save(request):
     tasks = list(study_plan.tasks.select_related("exam_section").filter(id__in=task_ids))
     if len(tasks) != len(set(task_ids)):
         return bad("One of those sessions isn't in your plan.")
+    open_now = {s["id"] for s in real_sessions.session_items(study_plan, timezone.localdate()) if s["status"] == "current"}
+    if any(t.id not in open_now for t in tasks):
+        return bad("You can only log the session that is open on your dashboard. Finish the one before it first.")
 
     if status == "skip":
         if not tasks:
@@ -612,6 +633,44 @@ def log_save(request):
     return JsonResponse({"ok": True})
 
 
+@pro_required
+@require_POST
+def log_edit(request):
+    """Change what the student logged TODAY: minutes per session, mood and note. Past days are read-only."""
+    def bad(message):
+        return JsonResponse({"error": message}, status=400)
+
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        return bad("Something went wrong. Please try again.")
+    today = timezone.localdate()
+    logs = list(StudyLog.objects.filter(user=request.user, completed_at__date=today).order_by("completed_at", "id"))
+    try:
+        minutes = {int(row["id"]): int(row["minutes"]) for row in (data.get("logs") or [])}
+    except (KeyError, TypeError, ValueError):
+        return bad("Something went wrong. Please try again.")
+    if not minutes or any(i not in {l.id for l in logs} for i in minutes):
+        return bad("You can only edit what you logged today.")
+    if any(not 1 <= m <= 600 for m in minutes.values()):
+        return bad("Enter how long you studied.")
+    if sum(minutes.get(l.id, l.actual_duration_minutes) for l in logs) > 600:
+        return bad("That is more than 10 hours for one day. Check the minutes.")
+
+    mood = MOOD_RATING.get(data.get("mood"))  # None = leave the mood as it is
+    notes = data.get("notes")
+    with transaction.atomic():
+        for i, l in enumerate(logs):
+            if l.id in minutes:
+                l.actual_duration_minutes = minutes[l.id]
+            if mood:  # the day's mood and note live on its first log, like when it was first saved
+                l.mood_rating = mood if i == 0 else None
+            if notes is not None:
+                l.notes_text = str(notes)[:2000] if i == 0 else ""
+            l.save(update_fields=["actual_duration_minutes", "mood_rating", "notes_text"])
+    return JsonResponse({"ok": True})
+
+
 @login_required  # not paywalled: unpaid or lapsed students manage billing here
 def profile(request):
     guard = _onboarding_redirect(request)
@@ -619,7 +678,7 @@ def profile(request):
         return guard
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
-           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "include_science": True}}
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
@@ -628,7 +687,7 @@ def profile(request):
             "plan_lo": max(1, target - TARGET_BAND), "plan_hi": min(36, target + TARGET_BAND),
             "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
             "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {},
-                          "include_science": sp.include_science},
+                          "science": sp.include_science},
         })
     return render(request, "studypath/profile.html", ctx)
 
@@ -950,7 +1009,8 @@ def api_dashboard(request):
 @profile_required
 def api_session_start(request, session_id):
     """Begin (or restart) a session. Returns its questions WITHOUT the answers."""
-    session = backend.start_session(request, session_id)
+    plan = weekly_plan.active_plan(request.user)
+    session = real_sessions.start(request, plan, session_id) if plan else backend.start_session(request, session_id)
     if session is None:
         raise Http404("No such session.")
     if session == "locked":
@@ -970,7 +1030,10 @@ def api_session_answer(request, session_id):
     question_id, choice = data.get("question_id"), data.get("choice")
     if not isinstance(question_id, int) or not isinstance(choice, str):
         return _bad("question_id (int) and choice (string) are required.")
-    result = backend.grade_answer(request, session_id, question_id, choice)
+    if weekly_plan.active_plan(request.user):
+        result = real_sessions.grade_answer(request, session_id, question_id, choice)
+    else:
+        result = backend.grade_answer(request, session_id, question_id, choice)
     if result is None:
         raise Http404("No such session or question.")
     return JsonResponse(result)
@@ -993,6 +1056,12 @@ def api_session_complete(request, session_id):
     if not isinstance(seconds, int) or isinstance(seconds, bool) or not isinstance(finished, bool):
         return _bad("seconds (int) and finished (bool) are required.")
     seconds = max(0, min(seconds, 4 * 60 * 60))  # never trust the client clock fully
+    plan = weekly_plan.active_plan(request.user)
+    if plan:
+        summary = real_sessions.complete(request, plan, session_id, seconds, finished)
+        if summary is None:
+            raise Http404("No such session.")
+        return JsonResponse({"summary": summary, "dashboard": _real_dashboard(request)})
     result = backend.complete_session(request, session_id, seconds, finished)
     if result is None:
         raise Http404("No such session.")
