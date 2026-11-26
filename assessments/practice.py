@@ -27,12 +27,14 @@ SAMPLE_SET = TestAttempt.AttemptType.SAMPLE_SET
 
 
 def drill_menu(user, exam):
-    """Each section's topics with the student's accuracy across all their tests, weakest first.
-    Topics they've never been tested on come last; topics with no active questions are left out,
-    and so is Science for students taking the ACT without it."""
+    """Each section's topics with the student's accuracy across their baseline and drills, weakest
+    first. Practice tests from the Practice page don't count. Topics they've never been tested on
+    come last; topics with no active questions are left out, and so is Science for students taking
+    the ACT without it."""
     scores = {
         row["topic_id"]: row
         for row in PracticeScore.objects.filter(user=user, topic__isnull=False, exam_section__exam=exam)
+        .exclude(test_attempt__attempt_type=baseline.PRACTICE_TEST)
         .values("topic_id").annotate(correct=Sum("score"), total=Sum("max_score"))
     }
     topics = (

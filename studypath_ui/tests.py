@@ -10,9 +10,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from assessments import baseline
+from assessments import practice as drills
 from assessments.models import TestAttempt
 from billing.models import Plan, Subscription
 from catalog.models import Question, Topic
+from planning import weekly_plan
 from planning.models import StudyProfile
 from progress import score_history
 from support import dewey
@@ -472,3 +474,78 @@ class RealPlanTests(TestCase):
         self.assertEqual(s["exam"]["date"], new_date.isoformat())
         self.assertEqual(s["score"]["target_low"], 28)  # target 30 - TARGET_BAND
         self.assertEqual(s["week"]["goal_minutes"], 300)
+
+
+class PracticeTestTests(AfterBaselineTestCase):
+    """The Practice page's practice test: the baseline exam again, any time, for Pro students."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+
+    def start(self, length="short"):
+        r = self.client.post(reverse("studypath:practice_test"), {"length": length})
+        attempt = TestAttempt.objects.get(user=self.user, attempt_type=baseline.PRACTICE_TEST, completed_at__isnull=True)
+        self.assertRedirects(r, reverse("studypath:practice_test_exam", args=[attempt.id]))
+        return attempt
+
+    def test_practice_page_links_to_it_and_start_page_offers_both_lengths(self):
+        self.assertContains(self.client.get(reverse("studypath:practice")), reverse("studypath:practice_test"))
+        page = self.client.get(reverse("studypath:practice_test"))
+        self.assertContains(page, "How long do you want your practice test to be?")
+        self.assertContains(page, 'value="standard"')
+        self.assertContains(page, 'value="short"')
+
+    def test_exam_page_uses_practice_urls_and_hides_answers(self):
+        attempt = self.start()
+        page = self.client.get(reverse("studypath:practice_test_exam", args=[attempt.id]))
+        self.assertContains(page, reverse("studypath:practice_test_finish", args=[attempt.id]))
+        self.assertContains(page, reverse("studypath:practice_test_answer", args=[attempt.id]))
+        self.assertNotContains(page, "is_correct")
+        self.assertEqual(attempt.question_count, baseline.SHORT_MAX_QUESTIONS)
+
+    def test_finishing_saves_scores_shows_results_and_keeps_the_week(self):
+        plan_before = weekly_plan.active_plan(self.user)
+        attempt = self.start()
+        response = attempt.responses.select_related("question").first()
+        right = response.question.choices.get(is_correct=True)
+        r = self.client.post(reverse("studypath:practice_test_answer", args=[attempt.id]),
+                             {"question_id": response.question_id, "choice_id": right.id}, content_type="application/json")
+        self.assertEqual(r.json(), {"saved": True})
+        r = self.client.post(reverse("studypath:practice_test_finish", args=[attempt.id]), {"answers": "{}"})
+        self.assertRedirects(r, reverse("studypath:test_results", args=[attempt.id]))
+        attempt.refresh_from_db()
+        self.assertTrue(attempt.is_complete)
+        self.assertContains(self.client.get(reverse("studypath:test_results", args=[attempt.id])), "Practice test")
+        self.assertEqual(weekly_plan.active_plan(self.user).id, plan_before.id)  # this week is untouched
+
+    def test_practice_tests_never_feed_the_plan_or_drill_picks(self):
+        before = drills.drill_menu(self.user, baseline.baseline_exam())
+        attempt = self.start("standard")
+        for r in attempt.responses.select_related("question"):  # a perfect practice test
+            baseline.save_answer(attempt, r.question_id, r.question.choices.get(is_correct=True).id)
+        baseline.finish(attempt)
+        latest = weekly_plan.latest_scores(self.user, attempt.exam)
+        self.assertEqual({s.test_attempt_id for s in latest}, {self.attempt.id})  # still the baseline
+        rebuilt = weekly_plan.build_week_plan(self.user)  # e.g. "Update my plan"
+        self.assertTrue(rebuilt.tasks.exists())
+        self.assertEqual(drills.drill_menu(self.user, baseline.baseline_exam()), before)
+
+    def test_resumes_instead_of_starting_twice_then_can_take_another(self):
+        attempt = self.start()
+        r = self.client.post(reverse("studypath:practice_test"), {"length": "standard"})
+        self.assertRedirects(r, reverse("studypath:practice_test_exam", args=[attempt.id]))
+        self.assertContains(self.client.get(reverse("studypath:practice_test")), "Your practice test is in progress")
+        baseline.finish(attempt)
+        self.assertNotEqual(self.start().id, attempt.id)
+
+    def test_baseline_and_other_students_tests_are_not_reachable_here(self):
+        self.assertEqual(self.client.get(reverse("studypath:practice_test_exam", args=[self.attempt.id])).status_code, 404)
+        other = User.objects.create_user(email="other-practice@example.com", password="studypath123")
+        theirs = baseline.start(other, baseline.baseline_exam(), "short", baseline.PRACTICE_TEST)
+        self.assertEqual(self.client.get(reverse("studypath:practice_test_exam", args=[theirs.id])).status_code, 404)
+
+    def test_needs_pro(self):
+        self.user.subscriptions.all().delete()
+        r = self.client.get(reverse("studypath:practice_test"))
+        self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)

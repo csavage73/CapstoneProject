@@ -28,6 +28,10 @@ SHORT_MAX_QUESTIONS = 15
 GRACE_SECONDS = 30
 
 DIAGNOSTIC = TestAttempt.AttemptType.DIAGNOSTIC
+# A practice test is the same exam (same lengths, timing, question picking and scoring), taken
+# again from the Practice page whenever the student wants. It is for the student only: it never
+# rebuilds the plan, and the plan builder and drill recommendations ignore its scores.
+PRACTICE_TEST = TestAttempt.AttemptType.TIMED_TEST
 
 
 def baseline_exam():
@@ -91,10 +95,11 @@ def latest_completed(user):
     ).order_by("-completed_at").first()
 
 
-def in_progress(user):
-    """The student's unfinished baseline, or None. One whose time ran out is graded first."""
+def in_progress(user, attempt_type=DIAGNOSTIC):
+    """The student's unfinished baseline (or practice test), or None. One whose time ran out is
+    graded first."""
     attempt = TestAttempt.objects.filter(
-        user=user, attempt_type=DIAGNOSTIC, completed_at__isnull=True
+        user=user, attempt_type=attempt_type, completed_at__isnull=True
     ).first()
     if attempt and is_expired(attempt):
         finish(attempt)
@@ -131,14 +136,15 @@ def _pick(section, count):
     return picked
 
 
-def start(user, exam, length):
-    """Create the attempt and pick its questions at random, section by section, evenly over topics."""
+def start(user, exam, length, attempt_type=DIAGNOSTIC):
+    """Create the attempt and pick its questions at random, section by section, evenly over topics.
+    `attempt_type` is DIAGNOSTIC for the baseline or PRACTICE_TEST for a practice test."""
     exam_plan = plan(exam, length, user)
     with transaction.atomic():
         attempt = TestAttempt.objects.create(
             user=user,
             exam=exam,
-            attempt_type=DIAGNOSTIC,
+            attempt_type=attempt_type,
             length=length,
             question_count=exam_plan["questions"],
             time_limit_seconds=exam_plan["seconds"],
@@ -210,8 +216,8 @@ def save_answer(attempt, question_id, choice_id):
 
 
 def finish(attempt):
-    """Grade the attempt, save its scores and build the student's study plan for the week.
-    Unanswered questions count as wrong.
+    """Grade the attempt and save its scores. A baseline also builds the student's study plan for
+    the week; a practice test leaves the current week alone. Unanswered questions count as wrong.
 
     Saves PracticeScore rows as correct out of total (so .percentage is the percent correct):
     one for the whole exam, one per section, and one per topic.
@@ -225,7 +231,8 @@ def finish(attempt):
             locked.completed_at = timezone.now()
             locked.save(update_fields=["score", "completed_at"])
             _save_scores(locked, result)
-            build_week_plan(locked.user)  # does nothing until the student has a study profile
+            if locked.attempt_type == DIAGNOSTIC:
+                build_week_plan(locked.user)  # does nothing until the student has a study profile
     attempt.score, attempt.completed_at = locked.score, locked.completed_at
 
 
