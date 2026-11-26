@@ -467,6 +467,10 @@ class RealPlanTests(TestCase):
         page = self.client.get(reverse("studypath:profile"))
         self.assertContains(page, f'value="{self.exam_date.isoformat()}"')
         self.assertContains(page, 'id="sp-plan-init"')
+        self.assertContains(page, "<option selected>ACT</option>")
+        # An older saved exam date that isn't a Saturday must not block other changes (like the
+        # Science switch): the page only checks the date rules when the date itself changes.
+        self.assertContains(page, "var newDate = d.value !== d.defaultValue;")
         new_date = timezone.localdate() + timedelta(days=30)
         r = self.client.post(reverse("studypath:onboarding"), json.dumps({
             "exam": "ACT", "exam_date": new_date.isoformat(), "target_score": 30, "weekly_hours": 5,
@@ -547,6 +551,20 @@ class PracticeTestTests(AfterBaselineTestCase):
         other = User.objects.create_user(email="other-practice@example.com", password="studypath123")
         theirs = baseline.start(other, baseline.baseline_exam(), "short", baseline.PRACTICE_TEST)
         self.assertEqual(self.client.get(reverse("studypath:practice_test_exam", args=[theirs.id])).status_code, 404)
+
+    def test_no_science_questions_when_science_is_off(self):
+        StudyProfile.objects.filter(user=self.user, is_active=True).update(include_science=False)
+        page = self.client.get(reverse("studypath:practice_test"))
+        self.assertNotContains(page, "Science:")  # the length options list no Science section
+        for length in ("short", "standard"):
+            attempt = self.start(length)
+            self.assertFalse(attempt.responses.filter(question__exam_section__name="Science").exists(), length)
+            self.assertTrue(attempt.responses.exists())
+            baseline.finish(attempt)
+
+    def test_science_questions_when_science_is_on(self):
+        attempt = self.start("short")
+        self.assertTrue(attempt.responses.filter(question__exam_section__name="Science").exists())
 
     def test_needs_pro(self):
         self.user.subscriptions.all().delete()

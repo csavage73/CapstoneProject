@@ -773,7 +773,7 @@
       <div class="fgrid">
         <div><label class="fl" for="exam">Exam</label>
           <select class="inp" id="exam" data-plan>
-            <option selected>{{ study.exam.code }}</option><option disabled>SAT (coming soon)</option><option disabled>LSAT (coming soon)</option><option disabled>MCAT (coming soon)</option>
+            <option selected>{{ plan_init.exam }}</option><option disabled>SAT (coming soon)</option><option disabled>LSAT (coming soon)</option><option disabled>MCAT (coming soon)</option>
           </select></div>
         <div><label class="fl" for="date">Exam date</label><input class="inp" id="date" type="date" value="{{ plan_exam_date }}" data-plan><p class="msg" id="date-m"></p></div>
         <div><label class="fl" for="lo">Lowest score you'd accept</label><input class="inp" id="lo" type="number" min="1" max="36" value="{{ plan_lo }}" inputmode="numeric" data-plan></div>
@@ -957,8 +957,11 @@
     var min = new Date(); min.setDate(min.getDate() + 7);
     d.removeAttribute('aria-invalid'); lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid');
     $('date-m').textContent = ''; $('date-m').className = 'msg'; $('score-m').textContent = ''; $('score-m').className = 'msg';
-    if (!d.value || d.value < iso(min)) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'Pick a date at least a week away.'; $('date-m').className = 'msg bad'; ok = false; }
-    else if (new Date(d.value + 'T12:00:00').getDay() !== 6) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'ACT test dates are on Saturdays. Pick a Saturday.'; $('date-m').className = 'msg bad'; ok = false; }
+    // The date rules apply only when the student picks a new date, so an older saved date
+    // (from before ACT dates had to be Saturdays) doesn't block other changes like Science.
+    var newDate = d.value !== d.defaultValue;
+    if (!d.value || (newDate && d.value < iso(min))) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'Pick a date at least a week away.'; $('date-m').className = 'msg bad'; ok = false; }
+    else if (newDate && new Date(d.value + 'T12:00:00').getDay() !== 6) { d.setAttribute('aria-invalid', 'true'); $('date-m').textContent = 'ACT test dates are on Saturdays. Pick a Saturday.'; $('date-m').className = 'msg bad'; ok = false; }
     var a = +lo.value, b = +hi.value;
     if (lo.value === '' || hi.value === '' || a < 1 || a > 36 || b < 1 || b > 36) { (lo.value === '' || a < 1 || a > 36 ? lo : hi).setAttribute('aria-invalid', 'true'); $('score-m').textContent = 'ACT scores run from 1 to 36.'; $('score-m').className = 'msg bad'; ok = false; }
     else if (a > b) { lo.setAttribute('aria-invalid', 'true'); $('score-m').textContent = 'Your lowest score should be at or below your dream score.'; $('score-m').className = 'msg bad'; ok = false; }
