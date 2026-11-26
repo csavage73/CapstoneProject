@@ -5,7 +5,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -13,9 +13,12 @@ from assessments import baseline
 from assessments.models import TestAttempt
 from billing.models import Plan, Subscription
 from catalog.models import Question, Topic
-from planning.models import StudyProfile
+from planning.models import StudyPlan, StudyProfile, StudyTask
 from progress import score_history
+from progress.models import StudyLog
 from support import dewey
+
+from . import real_sessions
 
 User = get_user_model()
 
@@ -396,3 +399,130 @@ class MergedGateTests(AfterBaselineTestCase):
         for name in ["plan", "practice", "history", "log", "chat", "profile", "dashboard"]:
             self.assertRedirects(self.client.get(reverse(f"studypath:{name}")), reverse("studypath:onboarding"),
                                  fetch_redirect_response=False, msg_prefix=name)
+
+
+class LogEditTests(AfterBaselineTestCase):
+    """log_edit: changing what was logged today, and only today (studypath_ui/views.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+        self.section = Topic.objects.get(name="Algebra").exam_section
+        self.today_log = StudyLog.objects.create(
+            user=self.user, exam_section=self.section, actual_duration_minutes=20,
+            mood_rating=3, notes_text="felt okay",
+        )
+
+    def edit(self, **body):
+        return self.client.post(reverse("studypath:log_edit"), json.dumps(body), content_type="application/json")
+
+    def test_updates_minutes_mood_and_notes(self):
+        r = self.edit(logs=[{"id": self.today_log.id, "minutes": 45}], mood="confident", notes="Great session")
+        self.assertEqual(r.status_code, 200)
+        self.today_log.refresh_from_db()
+        self.assertEqual(self.today_log.actual_duration_minutes, 45)
+        self.assertEqual(self.today_log.mood_rating, 5)
+        self.assertEqual(self.today_log.notes_text, "Great session")
+
+    def test_cannot_edit_a_past_days_log(self):
+        yesterday = StudyLog.objects.create(
+            user=self.user, exam_section=self.section, actual_duration_minutes=10,
+            completed_at=timezone.now() - timedelta(days=1),
+        )
+        r = self.edit(logs=[{"id": yesterday.id, "minutes": 99}])
+        self.assertEqual(r.status_code, 400)
+        yesterday.refresh_from_db()
+        self.assertEqual(yesterday.actual_duration_minutes, 10)
+
+    def test_rejects_minutes_outside_1_to_600(self):
+        self.assertEqual(self.edit(logs=[{"id": self.today_log.id, "minutes": 0}]).status_code, 400)
+        self.assertEqual(self.edit(logs=[{"id": self.today_log.id, "minutes": 601}]).status_code, 400)
+        self.today_log.refresh_from_db()
+        self.assertEqual(self.today_log.actual_duration_minutes, 20)
+
+    def test_cannot_edit_someone_elses_log(self):
+        other = User.objects.create_user(email="other-log@example.com", password="studypath123")
+        StudyProfile.objects.create(
+            user=other, exam=baseline.baseline_exam(), target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60), weekly_availability={"0": 60},
+        )
+        baseline.finish(baseline.start(other, baseline.baseline_exam(), "short"))
+        give_pro(other)
+        self.client.force_login(other)
+        r = self.edit(logs=[{"id": self.today_log.id, "minutes": 45}])
+        self.assertEqual(r.status_code, 400)
+        self.today_log.refresh_from_db()
+        self.assertEqual(self.today_log.actual_duration_minutes, 20)
+
+
+class StreakTests(SimpleTestCase):
+    """real_sessions.streak_from: the streak counter on the dashboard. Pure date math,
+    so no database is needed."""
+
+    TODAY = timezone.datetime(2026, 11, 25).date()  # a Wednesday
+
+    def test_consecutive_studied_days_count_up(self):
+        mon, tue, wed = self.TODAY - timedelta(days=2), self.TODAY - timedelta(days=1), self.TODAY
+        days = real_sessions.streak_from({mon, tue, wed}, {mon, tue, wed}, self.TODAY)["days"]
+        self.assertEqual(days, 3)
+
+    def test_a_missed_planned_day_breaks_the_streak(self):
+        mon, tue, wed = self.TODAY - timedelta(days=2), self.TODAY - timedelta(days=1), self.TODAY
+        days = real_sessions.streak_from({mon, tue, wed}, {mon, wed}, self.TODAY)["days"]  # tue was planned, not studied
+        self.assertEqual(days, 1)  # only today counts; tue breaks the chain back to mon
+
+    def test_a_day_with_nothing_planned_is_a_rest_day_not_a_break(self):
+        mon, wed = self.TODAY - timedelta(days=2), self.TODAY
+        days = real_sessions.streak_from({mon, wed}, {mon, wed}, self.TODAY)["days"]  # tue has nothing planned
+        self.assertEqual(days, 2)
+
+    def test_today_in_progress_does_not_break_an_earlier_streak(self):
+        mon = self.TODAY - timedelta(days=1)
+        days = real_sessions.streak_from({mon}, {mon}, self.TODAY)["days"]  # nothing logged today yet
+        self.assertEqual(days, 1)
+
+
+class RealSessionsTests(AfterBaselineTestCase):
+    """real_sessions.py: today's path locks everything after the first open task, and
+    finishing one unlocks the next and logs the time (studypath_ui/real_sessions.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        today = timezone.localdate()
+        StudyPlan.objects.filter(user=self.user, status=StudyPlan.Status.ACTIVE).update(
+            status=StudyPlan.Status.ARCHIVED
+        )
+        self.plan = StudyPlan.objects.create(
+            study_profile=profile, user=self.user, start_date=today, end_date=today + timedelta(days=6),
+        )
+        topic = Topic.objects.get(name="Algebra")
+        self.first = StudyTask.objects.create(
+            study_plan=self.plan, exam_section=topic.exam_section, topic=topic,
+            scheduled_date=today, planned_duration_minutes=30, sequence_order=0,
+        )
+        self.second = StudyTask.objects.create(
+            study_plan=self.plan, exam_section=topic.exam_section, topic=topic,
+            scheduled_date=today, planned_duration_minutes=30, sequence_order=1,
+        )
+
+    def test_first_open_task_is_current_the_rest_are_locked(self):
+        items = real_sessions.session_items(self.plan, timezone.localdate())
+        self.assertEqual([(i["id"], i["status"]) for i in items],
+                         [(self.first.id, "current"), (self.second.id, "locked")])
+
+    def test_finishing_a_session_unlocks_the_next_one_and_writes_a_log(self):
+        self.assertEqual(self.client.post(reverse("studypath:session_start", args=[self.first.id])).status_code, 200)
+        r = self.client.post(reverse("studypath:session_complete", args=[self.first.id]),
+                             json.dumps({"seconds": 600, "finished": True}), content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.status, "completed")
+        self.assertTrue(StudyLog.objects.filter(user=self.user, study_task=self.first).exists())
+        items = real_sessions.session_items(self.plan, timezone.localdate())
+        self.assertEqual(next(i for i in items if i["id"] == self.second.id)["status"], "current")
+
+    def test_the_locked_session_cannot_be_started(self):
+        r = self.client.post(reverse("studypath:session_start", args=[self.second.id]))
+        self.assertEqual(r.status_code, 403)
