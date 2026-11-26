@@ -24,6 +24,7 @@ urlpatterns = [
     path("history/test/<int:attempt_id>/", views.test_results, name="test_results"),
     path("log/", views.log, name="log"),
     path("log/save/", views.log_save, name="log_save"),
+    path("log/edit/", views.log_edit, name="log_edit"),
     path("profile/", views.profile, name="profile"),
     path("chat/", views.chat, name="chat"),
 
