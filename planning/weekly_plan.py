@@ -379,11 +379,6 @@ def save_profile(user, data):
         test_day = None if test_day is None else int(test_day)
     except (TypeError, ValueError, ArithmeticError):
         return None, "Some answers are missing or not valid."
-    include_science = data.get("include_science", True)
-    if not isinstance(include_science, bool):
-        return None, "Choose whether to include Science."
-    if exam.code != "ACT":
-        include_science = True  # only the ACT's Science section is optional
     if not (0 < hours <= 40):
         return None, "Weekly study time must be between 0 and 40 hours."
     if exam_date <= timezone.localdate():
@@ -394,12 +389,16 @@ def save_profile(user, data):
         return None, "Free times are not valid."
     if test_day is not None and not 0 <= test_day <= 6:
         return None, "Practice test day is not valid."
+    science = data.get("include_science", True)  # left out (older callers) means on
+    if not isinstance(science, bool):
+        return None, "Choose whether to include Science."
+    science = science or exam.code != "ACT"  # only the ACT's Science section is optional
 
     with transaction.atomic():
         StudyProfile.objects.filter(user=user, is_active=True).update(is_active=False)
         profile = StudyProfile.objects.create(
             user=user, exam=exam, target_score=target, exam_date=exam_date,
             weekly_study_hours=hours, weekly_availability=availability,
-            practice_test_weekday=test_day, include_science=include_science,
+            practice_test_weekday=test_day, include_science=science,
         )
     return profile, None

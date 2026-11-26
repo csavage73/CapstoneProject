@@ -242,6 +242,8 @@
   .wd.done i { background: var(--orange); color: var(--on-solid); }
   .wd.today i { background: var(--orange-tint); box-shadow: inset 0 0 0 3px var(--orange); }
   .wd.today { color: var(--ink); }
+  .wd.planned i { box-shadow: inset 0 0 0 3px var(--orange); }
+  .wd.planned { color: var(--ink); }
   .wd .ico { width: 16px; height: 16px; }
 
   .goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
