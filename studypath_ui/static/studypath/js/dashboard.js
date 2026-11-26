@@ -103,11 +103,12 @@
     $('streak-num').textContent = plural(s.days, 'day streak', 'day streak');
     var names = [], row = '';
     s.week.forEach(function (d) {
-      var cls = 'wd' + (d.state === 'done' ? ' done' : d.state === 'today' ? ' today' : '');
+      var cls = 'wd' + (d.state === 'done' ? ' done' : d.state === 'today' ? ' today' : d.state === 'planned' ? ' planned' : '');
       row += '<div class="' + cls + '"><span>' + esc(d.letter) + '</span><i>' + (d.state === 'done' ? ICON('i-check') : '') + '</i></div>';
       if (d.state === 'done') names.push(d.day + ' studied.');
       else if (d.state === 'rest') names.push(d.day + ' is a rest day.');
       else if (d.state === 'today') names.push(d.day + ' is today.');
+      else if (d.state === 'planned') names.push(d.day + ' is a study day.');
     });
     $('week-row').innerHTML = row;
     $('week-row').setAttribute('aria-label', names.join(' '));

@@ -279,6 +279,8 @@
   .off-sec.show { display: block; }
   .off-sec select { font: inherit; font-weight: 800; padding: 10px 12px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 12px; background: var(--card); color: var(--ink); }
   .no-tasks { color: var(--ink-soft); font-size: 14.5px; margin-bottom: 10px; }
+  .opt input:disabled { cursor: not-allowed; }
+  .opt input:disabled + label { opacity: .6; cursor: not-allowed; background: var(--lock); }
 </style>
 </head>
 <body>
@@ -436,13 +438,13 @@
 
       <fieldset class="field">
         <legend>Which sessions did you do?</legend>
-        <p class="hint">Pick every one you did today.</p>
-        {% if not tasks %}<p class="no-tasks">You have nothing left on your plan for today. You can still log extra study below.</p>{% endif %}
+        <p class="hint">Sessions unlock in order, the same as on your dashboard. Log the open one, then the next unlocks.</p>
+        {% if not tasks %}<p class="no-tasks">{% if today_total %}You finished everything on your plan for today. You can still log extra study below.{% else %}You have nothing on your plan for today. You can still log extra study below.{% endif %}</p>{% endif %}
         <div class="stack">
           {% for t in tasks %}
           <div class="opt">
-            <input type="checkbox" name="session" id="s{{ t.id }}" value="{{ t.id }}" data-planned="{{ t.minutes }}"{% if tasks|length == 1 %} checked{% endif %}>
-            <label for="s{{ t.id }}"><span class="radio"></span><span class="t"><b>{{ t.title }}</b><span><i class="dot {{ t.dot }}"></i> {{ t.section }}</span></span><span class="m">{{ t.minutes }} min planned</span></label>
+            <input type="checkbox" name="session" id="s{{ t.id }}" value="{{ t.id }}" data-planned="{{ t.minutes }}"{% if t.locked %} disabled{% else %} checked{% endif %}>
+            <label for="s{{ t.id }}"><span class="radio"></span><span class="t"><b>{{ t.title }}</b><span><i class="dot {{ t.dot }}"></i> {{ t.section }}</span>{% if t.locked %}<span>Locked. Unlocks after {{ t.after }}.</span>{% endif %}</span><span class="m">{{ t.minutes }} min planned</span></label>
           </div>
           {% endfor %}
           <div class="opt">

@@ -786,7 +786,7 @@
       </div>
       <div class="rowset" style="margin-top:14px">
         <div class="t"><b id="sci-t">Include Science in my plan</b><span id="sci-s">Science is optional on the ACT and does not count toward your composite score. Turn it on if you plan to take it.</span></div>
-        <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t" disabled title="Saving this choice is coming soon"></button>
+        <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t"></button>
       </div>
       <div class="note" id="sci-note" hidden></div>
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
@@ -977,6 +977,7 @@
     b.addEventListener('click', function () { Array.prototype.forEach.call($('td').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); planChanged(); });
   });
   var sci = $('sci');
+  sci.setAttribute('aria-checked', String(PLAN_INIT.science !== false));
   sci.addEventListener('click', function () {
     var on = sci.getAttribute('aria-checked') !== 'true';
     sci.setAttribute('aria-checked', String(on));
@@ -1032,7 +1033,8 @@
       exam: PLAN_INIT.exam, exam_date: $('date').value,
       target_score: Math.round((+$('lo').value + +$('hi').value) / 2),
       weekly_hours: goal, availability: avail,
-      practice_test_weekday: pressed ? +pressed.getAttribute('data-day') : null
+      practice_test_weekday: pressed ? +pressed.getAttribute('data-day') : null,
+      include_science: $('sci').getAttribute('aria-checked') === 'true'
     };
     planSave.disabled = true; $('plan-m').textContent = 'Rebuilding your plan...';
     try {
