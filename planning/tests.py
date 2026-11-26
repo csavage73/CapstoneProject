@@ -286,3 +286,50 @@ class PlanOverviewTests(TestCase):
 
     def test_length_format(self):
         self.assertEqual([wp.length(m) for m in (30, 60, 90, 360)], ["30m", "1 hr", "1h 30m", "6 hrs"])
+
+
+class ScienceToggleTests(TestCase):
+    """include_science: students who skip Science don't get it in their weekly plan."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="sci@example.com", password="studypath123")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def answers(self, **extra):
+        data = {"exam": "ACT", "weekly_hours": 6,
+                "availability": {str(d): 120 for d in range(6)},
+                "exam_date": (timezone.localdate() + timedelta(days=56)).isoformat(),
+                "target_score": 30, "practice_test_weekday": 5}
+        data.update(extra)
+        return data
+
+    def post(self, data):
+        return self.client.post(reverse("studypath:onboarding"), data, content_type="application/json")
+
+    def test_defaults_to_true_when_left_out(self):
+        self.post(self.answers())
+        self.assertTrue(StudyProfile.objects.get(user=self.user, is_active=True).include_science)
+
+    def test_saves_false_when_turned_off(self):
+        self.post(self.answers(include_science=False))
+        self.assertFalse(StudyProfile.objects.get(user=self.user, is_active=True).include_science)
+
+    def test_accepts_a_string_value_too(self):
+        # The onboarding form posts a real JSON bool, but save_profile also has to cope with
+        # callers (or stray form data) that send "false" as text.
+        self.post(self.answers(include_science="false"))
+        self.assertFalse(StudyProfile.objects.get(user=self.user, is_active=True).include_science)
+
+    def test_plan_excludes_science_when_turned_off(self):
+        self.post(self.answers(include_science=False))
+        plan = wp.build_week_plan(self.user)
+        self.assertFalse(plan.tasks.filter(exam_section__name="Science").exists())
+
+    def test_plan_includes_science_by_default(self):
+        self.post(self.answers())
+        plan = wp.build_week_plan(self.user)
+        self.assertTrue(plan.tasks.filter(exam_section__name="Science").exists())
