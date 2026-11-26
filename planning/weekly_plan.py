@@ -39,6 +39,7 @@ from .models import StudyPlan, StudyProfile, StudyTask
 BLOCK_MINUTES = 30
 MIN_SHARE = 0.10
 PLAN_DAYS = 7
+OPTIONAL_SECTION = "Science"  # the ACT section a student can leave out of their plan
 # Used when a profile has no free times saved: Monday to Saturday.
 DEFAULT_STUDY_WEEKDAYS = range(6)
 
@@ -220,6 +221,8 @@ def _inputs(profile):
     topic_rows = {s.topic_id: s for s in scores if s.topic_id is not None}
     sections = []
     for section in profile.exam.sections.order_by("display_order").prefetch_related("topics"):
+        if section.name == OPTIONAL_SECTION and not profile.include_science:
+            continue
         row = section_rows.get(section.id)
         topics = tuple(
             TopicInput(t.id, int(topic_rows[t.id].score), int(topic_rows[t.id].max_score))
@@ -378,12 +381,16 @@ def save_profile(user, data):
         return None, "Free times are not valid."
     if test_day is not None and not 0 <= test_day <= 6:
         return None, "Practice test day is not valid."
+    science = data.get("include_science", True)  # left out (older callers) means on
+    if isinstance(science, str):
+        science = science.strip().lower() not in ("false", "0", "off", "no", "")
+    science = bool(science)
 
     with transaction.atomic():
         StudyProfile.objects.filter(user=user, is_active=True).update(is_active=False)
         profile = StudyProfile.objects.create(
             user=user, exam=exam, target_score=target, exam_date=exam_date,
             weekly_study_hours=hours, weekly_availability=availability,
-            practice_test_weekday=test_day,
+            practice_test_weekday=test_day, include_science=science,
         )
     return profile, None

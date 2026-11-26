@@ -27,6 +27,8 @@ class StudyProfile(TimeStamped):
     practice_test_weekday = models.PositiveSmallIntegerField(  # ADDED — 0 = Monday; weekly timed test
         null=True, blank=True, validators=[MaxValueValidator(6)],
     )
+    # Science is optional on the ACT. Off = it gets no study time in the plan.
+    include_science = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
