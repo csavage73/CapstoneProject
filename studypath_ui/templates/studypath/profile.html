@@ -1231,10 +1231,23 @@
   });
 
   /* Feedback */
-  $('fb-send').addEventListener('click', function () {
-    var m = $('fbm'), msg = $('fb-m');
+  $('fb-send').addEventListener('click', async function () {
+    var m = $('fbm'), msg = $('fb-m'), topic = $('fbk');
     if (!m.value.trim()) { m.setAttribute('aria-invalid', 'true'); msg.className = 'msg bad'; msg.textContent = 'Write a short message first.'; m.focus(); return; }
-    m.removeAttribute('aria-invalid'); msg.className = 'msg'; msg.textContent = ''; m.value = ''; toast('Thanks! Your message was sent. (Mockup)');
+    try {
+      var r = await fetch('{% url "studypath:feedback_send" %}', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+        body: JSON.stringify({ topic: topic.value, message: m.value.trim() })
+      });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || 'Could not send your message.');
+      m.removeAttribute('aria-invalid'); msg.className = 'msg'; msg.textContent = ''; m.value = '';
+      toast('Thanks! Your message was sent.');
+    } catch (err) {
+      msg.className = 'msg bad'; msg.textContent = err.message;
+      toast(err.message);
+    }
   });
 
   /* Password dialog */

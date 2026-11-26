@@ -17,6 +17,7 @@ from planning.models import StudyPlan, StudyProfile, StudyTask
 from progress import score_history
 from progress.models import StudyLog
 from support import dewey
+from support.models import SupportMessage
 
 from . import real_sessions
 
@@ -526,3 +527,36 @@ class RealSessionsTests(AfterBaselineTestCase):
     def test_the_locked_session_cannot_be_started(self):
         r = self.client.post(reverse("studypath:session_start", args=[self.second.id]))
         self.assertEqual(r.status_code, 403)
+
+
+class FeedbackTests(AfterBaselineTestCase):
+    """Profile's Help and feedback form (not paywalled: login is enough)."""
+
+    def send(self, **body):
+        return self.client.post(reverse("studypath:feedback_send"), json.dumps(body), content_type="application/json")
+
+    def test_saves_feedback_for_the_logged_in_user(self):
+        r = self.send(topic="An idea or feedback", message="Add a dark mode for the chat popup.")
+        self.assertEqual(r.status_code, 200)
+        msg = SupportMessage.objects.get(user=self.user)
+        self.assertEqual(msg.subject, "An idea or feedback")
+        self.assertEqual(msg.message, "Add a dark mode for the chat popup.")
+        self.assertEqual(msg.status, SupportMessage.Status.OPEN)
+
+    def test_rejects_an_empty_message(self):
+        r = self.send(topic="An idea or feedback", message="   ")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(SupportMessage.objects.exists())
+
+    def test_rejects_an_unknown_topic(self):
+        r = self.send(topic="Something I made up", message="Hello")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(SupportMessage.objects.exists())
+
+    def test_requires_login(self):
+        self.client.logout()
+        url = reverse("studypath:feedback_send")
+        r = self.client.post(url, json.dumps({"topic": "An idea or feedback", "message": "Hello"}),
+                             content_type="application/json")
+        self.assertRedirects(r, reverse("login") + "?next=" + url, fetch_redirect_response=False)
+        self.assertFalse(SupportMessage.objects.exists())

@@ -39,6 +39,7 @@ from progress import score_history, test_review
 from studypath_ui import real_sessions
 from progress.models import StudyLog
 from support import dewey
+from support.models import SupportMessage
 
 from . import mock_backend as backend  # TODO(backend): swap for real queries
 
@@ -685,6 +686,33 @@ def profile(request):
                           "science": sp.include_science},
         })
     return render(request, "studypath/profile.html", ctx)
+
+
+FEEDBACK_TOPICS = (
+    "Something is not working",
+    "A question in the practice bank",
+    "Billing or my account",
+    "An idea or feedback",
+)
+
+
+@login_required
+@require_POST
+def feedback_send(request):
+    """Body: {"topic": "...", "message": "..."}. Saves a SupportMessage for the Profile page's
+    Help and feedback form."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    topic = data.get("topic")
+    message = str(data.get("message") or "").strip()
+    if topic not in FEEDBACK_TOPICS:
+        return _bad("Pick a topic.")
+    if not message:
+        return _bad("Write a message first.")
+    SupportMessage.objects.create(user=request.user, subject=topic, message=message[:2000])
+    return JsonResponse({"saved": True})
 
 
 # --------------------------------------------------------------------------- baseline exam
