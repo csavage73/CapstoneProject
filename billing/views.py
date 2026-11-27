@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import hashlib
 import hmac
@@ -22,6 +23,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .models import Plan, Subscription, StripeCustomer
 
+logger = logging.getLogger(__name__)
 
 # Stripe amounts use minor units; these currencies have no decimal places.
 ZERO_DECIMAL_CURRENCIES = {
@@ -279,17 +281,28 @@ def upgrade_pro(request):
 def stripe_webhook(request):
     secret = settings.STRIPE_WEBHOOK_SECRET
     if not secret:
+        logger.warning('Stripe webhook rejected: signing secret is not configured.')
         return JsonResponse({'error': 'Webhook is not configured.'}, status=503)
+    reason = 'missing or malformed Stripe-Signature header'
     try:
         parts = [part.split('=', 1) for part in request.headers.get('Stripe-Signature', '').split(',')]
         timestamp = next(value for key, value in parts if key == 't')
-        if abs(time.time() - int(timestamp)) > 300:
+        reason = 'invalid signature timestamp'
+        age = time.time() - int(timestamp)
+        if abs(age) > 300:
+            reason = 'signature timestamp outside the five-minute tolerance (clock mismatch or delayed delivery)'
             raise ValueError('Expired signature')
+        reason = 'signature mismatch (check the CLI signing secret and restart Django)'
         expected = hmac.new(secret.encode(), timestamp.encode() + b'.' + request.body, hashlib.sha256).hexdigest()
         if not any(hmac.compare_digest(expected, value) for key, value in parts if key == 'v1'):
             raise ValueError('Invalid signature')
+        reason = 'invalid JSON event body'
         event = json.loads(request.body)
+        if not isinstance(event, dict):
+            raise ValueError('Expected an event object')
     except (ValueError, StopIteration, TypeError):
+        # Log only our fixed diagnostic text, never the signature, secret or event body.
+        logger.warning('Stripe webhook rejected: %s.', reason)
         return JsonResponse({'error': 'Invalid webhook.'}, status=400)
     supported = {'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'customer.subscription.created',
                  'customer.subscription.updated', 'customer.subscription.deleted',
