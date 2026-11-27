@@ -349,8 +349,17 @@ class UpgradeProTests(TestCase):
     def test_invalid_and_expired_webhook_signatures_are_rejected(self, stripe):
         body, valid = self.event()
         _, expired = self.event(timestamp=int(time.time()) - 600)
-        for signature in ['', 'invalid', valid + 'wrong', expired]:
-            self.assertEqual(self.client.post(reverse('stripe_webhook'), body, content_type='application/json', HTTP_STRIPE_SIGNATURE=signature).status_code, 400)
+        for signature, reason in [('', 'malformed Stripe-Signature'), ('invalid', 'malformed Stripe-Signature'),
+                                  (valid + 'wrong', 'signature mismatch'), (expired, 'five-minute tolerance')]:
+            with self.assertLogs('billing.views', level='WARNING') as logs:
+                response = self.client.post(reverse('stripe_webhook'), body, content_type='application/json', HTTP_STRIPE_SIGNATURE=signature)
+            self.assertEqual(response.status_code, 400)
+            logged = ' '.join(logs.output)
+            self.assertIn(reason, logged)
+            self.assertNotIn('whsec_fake', logged)
+            self.assertNotIn(body.decode(), logged)
+            if 'v1=' in signature:
+                self.assertNotIn(signature, logged)
         stripe.assert_not_called()
 
     @patch('billing.views._stripe_request')

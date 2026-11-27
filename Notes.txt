@@ -84,6 +84,69 @@ Paying with Stripe test mode (no real money):
 - Card 4242 4242 4242 4242, any future date, any CVC, any ZIP.
 - After paying, Stripe sends you back to the site and the page confirms it.
 
+LOCAL STRIPE WEBHOOKS
+Webhooks let Stripe notify Django about payments and subscription changes without
+waiting for the user to return to the site. The endpoint is:
+  http://127.0.0.1:8000/billing/webhook/
+Use the Stripe CLI to forward events to localhost; no public URL or Dashboard
+webhook registration is needed for this local setup.
+
+  a) Install the Stripe CLI once (requires Node.js/npm for this command):
+       npm install -g @stripe/cli
+       stripe version
+     Other installation options: https://docs.stripe.com/cli/install
+
+  b) Connect the CLI to the team's Stripe test account/sandbox:
+       stripe login
+     Use the same account/sandbox as the app's test API keys, Payment Link and
+     prices. Each teammate logs in on their own machine.
+
+  c) In a separate terminal, start forwarding (paste as one line):
+       stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed --forward-to http://127.0.0.1:8000/billing/webhook/
+     Keep this terminal running while testing. Do not add --live.
+
+  d) Copy the whsec_... value printed by that listener into your own .env:
+       STRIPE_WEBHOOK_SECRET=whsec_your_cli_value_here
+     IMPORTANT: no spaces before or after the value, including after the =.
+     Extra whitespace previously caused every webhook to return 400.
+     Use the CLI signing secret, not a Dashboard endpoint secret or API key.
+     Each teammate uses the secret printed by their own listener. Never commit
+     .env or share secret values in screenshots, logs or chat.
+
+  e) Fully stop Django with Ctrl+C and restart it after saving .env:
+       python manage.py runserver
+     Use your activated virtual environment from step 2a. Keep both Django and
+     the Stripe listener running; restart the listener each development session.
+
+  f) Verify it:
+     - Complete a test payment through the app's payment/upgrade button. That
+       button includes the reference needed to link checkout to the app account;
+       opening the bare Payment Link does not include that reference.
+     - Look for checkout.session.completed and a 200 response in the CLI.
+     - Check that the correct app account now shows Pro.
+     - Cancel the linked test subscription and look for
+       customer.subscription.updated with a 200 response.
+     - "Cancel scheduled" is expected for end-of-period cancellation: Pro stays
+       active until the paid period ends. customer.subscription.deleted is sent
+       when the subscription actually ends.
+     A 200 confirms the handler acknowledged the event; also check account state.
+     Refreshing the profile can sync Stripe separately, so a UI change alone
+     does not prove webhook delivery worked.
+
+Troubleshooting:
+- 400: check Django's "Stripe webhook rejected:" message. It distinguishes
+  signature mismatch, timestamp problems and malformed requests. Compare the
+  CLI secret with .env locally, remove extra whitespace, then restart Django.
+  Keep the computer clock accurate; signatures have a five-minute tolerance.
+- 503: STRIPE_WEBHOOK_SECRET is missing from Django's configuration.
+- 502: signature verification passed, but subscription processing failed; check
+  the Stripe API configuration, connection and Pro plan row from step 2f.
+- Connection refused: Django must be running on port 8000.
+- 404: use /billing/webhook/ with the trailing slash, not /webhook/.
+- 405 in a browser: expected. The endpoint accepts POST, not browser GET requests.
+
+Stripe CLI reference: https://docs.stripe.com/cli/listen
+
 
 5. RUNNING THE TESTS
 --------------------
@@ -120,8 +183,9 @@ seed_act only ADDS questions. To fix or retire one, use the admin
   anything. If replies stop working, Google may have retired the model: set
   GEMINI_MODELS in .env, e.g. GEMINI_MODELS=gemini-3.5-flash,gemini-3.1-flash-lite
   (Dewey tries them in order). The runserver console shows why a model failed.
-- Stripe webhook isn't set up locally (STRIPE_WEBHOOK_SECRET is empty). Checkout
-  still works; cancellations made in Stripe won't reach the app until it is.
+- Stripe webhooks require each developer's local CLI listener and signing secret;
+  follow LOCAL STRIPE WEBHOOKS in section 4. Hosted deployment needs a separate
+  public HTTPS endpoint and its own Dashboard signing secret.
 
 
 8. IF SOMETHING BREAKS
