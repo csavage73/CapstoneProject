@@ -12,10 +12,11 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import PasswordChangeView
 from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -691,6 +692,21 @@ def profile(request):
                           "science": sp.include_science},
         })
     return render(request, "studypath/profile.html", ctx)
+
+
+class ProfilePasswordChangeView(PasswordChangeView):
+    """Backs the Profile page's "Change password" dialog. Only ever POSTed to (via fetch from
+    that dialog, already rendered server-side in profile.html), so there's no template to GET
+    and no separate page: success and errors both come back as JSON for the dialog to show."""
+    http_method_names = ["post"]
+    success_url = reverse_lazy("studypath:profile")  # never actually redirected to; just needs to resolve
+
+    def form_valid(self, form):
+        super().form_valid(form)  # saves the new password and keeps the current session logged in
+        return JsonResponse({"saved": True})
+
+    def form_invalid(self, form):
+        return JsonResponse({"errors": form.errors}, status=400)
 
 
 FEEDBACK_TOPICS = (
