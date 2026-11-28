@@ -471,7 +471,7 @@
 
       <div class="field">
         <span class="lab" id="min-lab">How long did you study?</span>
-        <p class="hint">Use your real time, even if it's different from the plan. Your plan adjusts to what you actually do.</p>
+        <p class="hint">Use your real time, even if it's different from the plan. This is saved as what you did; your plan stays the same.</p>
         <div class="stepper" role="group" aria-labelledby="min-lab">
           <button type="button" class="step-btn" id="minus" aria-label="5 minutes less">&minus;</button>
           <div class="minutes"><output id="mins" aria-live="polite">40</output><span>minutes</span></div>
@@ -663,7 +663,7 @@
       }).then(function (r) {
         if (!r.ok) { say(r.body.error || 'Could not save. Please try again.'); saveBtn.disabled = false; return; }
         face.setAttribute('href', '#dw-confident');
-        msg.textContent = statusVal === 'skip' ? 'Got it. Your plan will adjust.' : 'Logged! ' + minutes + ' minutes added and your streak is safe.';
+        msg.textContent = statusVal === 'skip' ? 'Got it. That session is marked skipped.' : 'Logged! ' + minutes + ' minutes added and your streak is safe.';
         say('Session saved');
         setTimeout(function () { location.href = '{% url "studypath:history" %}'; }, 1500);
       }).catch(function () { say('Could not save. Please try again.'); saveBtn.disabled = false; });

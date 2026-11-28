@@ -25,7 +25,7 @@
           <p class="bubble">{% if overview.weeks_left %}You've got {{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }}. Let's go!{% else %}Test day is close. Let's make it count!{% endif %}</p>
         </div>
         <h2 class="pr-title" id="pr-h">Your {{ overview.exam }} plan is ready!</h2>
-        <p class="pr-sub">Built from your baseline results and your free times. It adjusts as you practice.</p>
+        <p class="pr-sub">Built from your baseline results and your free times.</p>
 
         <div class="pr-tiles">
           <div class="pr-tile"><div class="k">Exam date</div><div class="v">{{ overview.exam_date|date:"M j" }}</div><div class="s">{{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }} to go</div></div>
@@ -47,7 +47,7 @@
             {% endfor %}
           </div>
           {% if overview.weakest %}
-            <p class="pr-why"><b>Why:</b> {{ overview.weakest.name }} had your lowest score ({{ overview.weakest.correct }} of {{ overview.weakest.total }} correct), so it gets more of your time.{% if overview.weak_topics %} Inside {{ overview.weakest.name }}, start with {% for t in overview.weak_topics %}{{ t.name }} ({{ t.percent }}%){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %} As you practice, the plan shifts time toward whatever is falling behind.</p>
+            <p class="pr-why"><b>Why:</b> {{ overview.weakest.name }} had your lowest score ({{ overview.weakest.correct }} of {{ overview.weakest.total }} correct), so it gets more of your time.{% if overview.weak_topics %} Inside {{ overview.weakest.name }}, start with {% for t in overview.weak_topics %}{{ t.name }} ({{ t.percent }}%){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %} Weaker sections get more time.</p>
           {% endif %}
         </div>
 
@@ -95,7 +95,7 @@
       {% endif %}
     </section>
 
-    <p class="bx-note">These scores are estimates from {{ results.total }} questions, not an official {{ attempt.exam.code }} score. They get more accurate as you practice.</p>
+    <p class="bx-note">These scores are estimates from {{ results.total }} questions on your baseline, not an official {{ attempt.exam.code }} score, so treat them as a rough guide.</p>
     {% if is_pro %}
       <a class="l-btn bx-go" href="{% if request.user.about_you_done_at %}{% url 'studypath:dashboard' %}{% else %}{% url 'studypath:about_you' %}{% endif %}">Continue</a>
     {% else %}
