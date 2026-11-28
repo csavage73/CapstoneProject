@@ -59,9 +59,9 @@ class BaselineExamTests(TestCase):
         exam = baseline.baseline_exam()
         standard = baseline.plan(exam, "standard")
         short = baseline.plan(exam, "short")
-        # Full ACT counts, or the whole section when the bank is smaller: 8 English, 45 of the 50 Math,
-        # 8 Reading, 40 of the 48 Science.
-        self.assertEqual([s["questions"] for s in standard["sections"]], [8, 45, 8, 40])
+        # Full ACT counts, or the whole section when the bank is smaller. With 50 questions in each
+        # section: all 50 English, 45 of the 50 Math, 36 of the 50 Reading, 40 of the 50 Science.
+        self.assertEqual([s["questions"] for s in standard["sections"]], [50, 45, 36, 40])
         self.assertLess(short["questions"], standard["questions"])
         self.assertLess(short["seconds"], standard["seconds"])
 
@@ -150,12 +150,12 @@ class BaselineExamTests(TestCase):
         topic = {t.topic.name: (t.exam_section.name, int(t.score), int(t.max_score), t.percentage)
                  for t in scores.filter(topic__isnull=False)}
         self.assertEqual(len(topic), 14)
-        self.assertEqual(topic["Grammar and usage"], ("English", 4, 4, 100))
-        # Science asks 40 of 48: every Experimental design (4) and Conflicting viewpoints (9) question,
-        # and the other 27 from Data interpretation, since topics are spread as evenly as possible.
-        self.assertEqual(topic["Experimental design"], ("Science", 0, 4, 0))
+        self.assertEqual(topic["Grammar and usage"], ("English", 21, 21, 100))  # all 50 English asked
+        # Science asks 40 of 50: every Experimental design (6) and Conflicting viewpoints (9) question,
+        # and the other 25 from Data interpretation, since topics are spread as evenly as possible.
+        self.assertEqual(topic["Experimental design"], ("Science", 0, 6, 0))
         self.assertEqual(topic["Conflicting viewpoints"], ("Science", 0, 9, 0))
-        self.assertEqual(topic["Data interpretation"], ("Science", 0, 27, 0))
+        self.assertEqual(topic["Data interpretation"], ("Science", 0, 25, 0))
         give_pro(self.user)
         page = self.client.get(reverse("studypath:baseline_results", args=[attempt.id]))
         self.assertContains(page, "Grammar and usage <b>100%</b>", html=False)
@@ -173,10 +173,13 @@ class BaselineExamTests(TestCase):
         self.assertEqual(sum(s["minutes"] for s in overview["sections"]), 360)
         by_name = {s["name"]: s for s in overview["sections"]}
         self.assertEqual((by_name["English"]["correct"], by_name["English"]["total"]), (asked["English"], asked["English"]))
-        self.assertIn(overview["focus"], ("Reading", "Science"))  # an all-wrong section gets the most time
-        self.assertEqual(sum(s["focus"] for s in overview["sections"]), 1)
+        # Reading and Science are both all wrong and weighted the same, so they tie for the most time,
+        # and a tie has no single biggest focus (weekly_plan.plan_overview).
+        self.assertEqual(by_name["Reading"]["minutes"], by_name["Science"]["minutes"])
+        self.assertIsNone(overview["focus"])
+        self.assertEqual(sum(s["focus"] for s in overview["sections"]), 0)
         self.assertEqual(overview["weakest"]["name"], result["weakest"]["name"])
-        self.assertContains(page, "Biggest focus")
+        self.assertNotContains(page, "Biggest focus")  # no label on a tie
         self.assertContains(page, "Your first week")
 
     def test_finishing_twice_saves_scores_once(self):
@@ -310,7 +313,10 @@ class PracticeDrillTests(TestCase):
         self.assertFalse(first & second)  # 16 Algebra questions, so 10 fresh ones are available
 
     def test_small_and_empty_topics(self):
-        self.assertEqual(self.drill("Word meaning").question_count, 1)
+        small = self.topics["Algebra"].exam_section.topics.create(name="Just one")
+        q = small.exam_section.questions.create(prompt_text="Only question", topic=small)
+        q.choices.create(choice_text="a", is_correct=True, display_order=0)
+        self.assertEqual(practice.start_drill(self.user, small).question_count, 1)  # fewer than DRILL_SIZE
         empty = self.topics["Algebra"].exam_section.topics.create(name="Nothing here")
         self.assertIsNone(practice.start_drill(self.user, empty))
 
@@ -352,14 +358,18 @@ class PracticeDrillTests(TestCase):
 
     def test_drills_move_topic_accuracy_but_not_the_plan(self):
         before = list(weekly_plan.latest_scores(self.user, self.exam))
+        inference = lambda: next(d for d in practice.drill_menu(self.user, self.exam)[2]["drills"] if d["name"] == "Inference")
+        start = inference()  # all wrong on the baseline (Reading was left blank)
         attempt = self.drill("Inference")
         self.answer_all(attempt)
         practice.finish(attempt)
-        # The plan still reads the baseline, not the 2-question drill.
+        # The plan still reads the baseline, not the drill.
         self.assertEqual(list(weekly_plan.latest_scores(self.user, self.exam)), before)
-        # But the menu counts it: Inference went from 0 of 2 to 2 of 4.
-        reading = practice.drill_menu(self.user, self.exam)[2]["drills"]
-        self.assertEqual(next(d for d in reading if d["name"] == "Inference")["percent"], 50)
+        # But the menu counts it: the drill's questions, all right, are added to the baseline's.
+        n = attempt.question_count
+        after = inference()
+        self.assertEqual((start["correct"], after["correct"], after["total"]), (0, n, start["total"] + n))
+        self.assertEqual(after["percent"], round(100 * n / (start["total"] + n)))
         # And Test scores lists only the baseline as a test, while weakest topics include drills.
         h = score_history.history(self.user)
         self.assertEqual(len(h["tests"]), 1)

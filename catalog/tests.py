@@ -15,9 +15,9 @@ def seed():
 class SeedActTests(TestCase):
     def test_loads_questions_passages_and_explanations(self):
         seed()
-        self.assertEqual(Question.objects.count(), 114)
+        self.assertEqual(Question.objects.count(), 200)  # 50 in each of the 4 sections
         self.assertEqual(Passage.objects.count(), 6)
-        self.assertEqual(Question.objects.filter(passage__isnull=False).count(), 40)
+        self.assertEqual(Question.objects.filter(passage__isnull=False).count(), 42)
         self.assertFalse(Question.objects.filter(topic__isnull=True).exists())
         # Every question has exactly one correct choice.
         for question in Question.objects.prefetch_related("choices"):
