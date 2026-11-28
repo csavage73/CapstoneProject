@@ -40,6 +40,7 @@ urlpatterns = [
     path("api/chat/send/", views.api_chat_send, name="chat_send"),
     path("api/chat/new/", views.api_chat_new, name="chat_new"),
     path("api/chat/messages/", views.api_chat_messages, name="chat_messages"),
+    path("api/feedback/", views.feedback_send, name="feedback_send"),
     path("api/drills/start/", views.api_drill_start, name="drill_start"),
     path("api/drills/<int:drill_id>/answer/", views.api_drill_answer, name="drill_answer"),
     path("api/drills/<int:drill_id>/finish/", views.api_drill_finish, name="drill_finish"),
