@@ -418,10 +418,14 @@ def save_profile(user, data):
     science = science or exam.code != "ACT"  # only the ACT's Science section is optional
 
     with transaction.atomic():
+        previous = StudyProfile.objects.filter(user=user, is_active=True).first()
         StudyProfile.objects.filter(user=user, is_active=True).update(is_active=False)
         profile = StudyProfile.objects.create(
             user=user, exam=exam, target_score=target, exam_date=exam_date,
             weekly_study_hours=hours, weekly_availability=availability,
+            # This form doesn't ask about mood: carry the current preference forward instead of
+            # letting it quietly reset to the default every time the plan is rebuilt.
+            ask_mood=previous.ask_mood if previous else True,
             practice_test_weekday=test_day, include_science=science,
         )
     return profile, None

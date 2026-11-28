@@ -480,6 +480,7 @@
         <p class="diff" id="diff">Right on plan</p>
       </div>
 
+      {% if ask_mood %}
       <div class="field" id="mood-field" role="group" aria-labelledby="mood-lab">
         <div class="mood-head">
           <span class="lab" id="mood-lab">How are you feeling? <span class="opt-tag">Optional</span></span>
@@ -500,6 +501,16 @@
         </div>
         <p class="mood-off" id="mood-off" hidden>Mood tracking is off, so this section stays out of your way. Turn it back on whenever you like. Anything you logged before is kept.</p>
       </div>
+      {% else %}
+      {% comment %}
+      The account-level preference (Profile page) is off: no switch, no radios, nothing to wire
+      up in JS. Turning it back on happens on Profile, not here.
+      {% endcomment %}
+      <div class="field" id="mood-field">
+        <span class="lab" id="mood-lab">How are you feeling? <span class="opt-tag">Optional</span></span>
+        <p class="mood-off">Mood check-ins are off. Turn them back on from your Profile page whenever you like. Anything you logged before is kept.</p>
+      </div>
+      {% endif %}
 
       <div class="field">
         <label class="lab" for="notes">Notes <span class="opt-tag">Optional</span></label>
@@ -659,27 +670,33 @@
     });
 
 
-    /* Track-mood switch */
+    {% comment %}
+    Track-mood switch: only present when the account-level preference (Profile page) is on —
+    when it's off, mood-field above renders without a switch or radios at all, so there's
+    nothing here to wire up.
+    {% endcomment %}
     var sw = document.getElementById('mood-switch');
-    var moodBody = document.getElementById('mood-body');
-    var moodOff = document.getElementById('mood-off');
-    var recentCard = document.getElementById('recent-card');
-    function setTracking(on, persist) {
-      sw.setAttribute('aria-checked', on ? 'true' : 'false');
-      moodBody.hidden = !on;
-      moodOff.hidden = on;
-      recentCard.hidden = !on;
-      if (!on) {
-        document.querySelectorAll('input[name="mood"]').forEach(function (r) { r.checked = false; });
-        face.setAttribute('href', '#dw-happy');
-        msg.textContent = "How did it go? You can skip anything you don't feel like filling in.";
-        todaySvg.hidden = true;
-        todayCirc.classList.remove('filled');
-      }
-      if (persist) { try { localStorage.setItem('sp-track-mood', on ? '1' : '0'); } catch (e) {} }
+    if (sw) {
+      var moodBody = document.getElementById('mood-body');
+      var moodOff = document.getElementById('mood-off');
+      var recentCard = document.getElementById('recent-card');
+      var setTracking = function (on, persist) {
+        sw.setAttribute('aria-checked', on ? 'true' : 'false');
+        moodBody.hidden = !on;
+        moodOff.hidden = on;
+        recentCard.hidden = !on;
+        if (!on) {
+          document.querySelectorAll('input[name="mood"]').forEach(function (r) { r.checked = false; });
+          face.setAttribute('href', '#dw-happy');
+          msg.textContent = "How did it go? You can skip anything you don't feel like filling in.";
+          todaySvg.hidden = true;
+          todayCirc.classList.remove('filled');
+        }
+        if (persist) { try { localStorage.setItem('sp-track-mood', on ? '1' : '0'); } catch (e) {} }
+      };
+      sw.addEventListener('click', function () { setTracking(sw.getAttribute('aria-checked') !== 'true', true); });
+      try { if (localStorage.getItem('sp-track-mood') === '0') setTracking(false, false); } catch (e) {}
     }
-    sw.addEventListener('click', function () { setTracking(sw.getAttribute('aria-checked') !== 'true', true); });
-    try { if (localStorage.getItem('sp-track-mood') === '0') setTracking(false, false); } catch (e) {}
 
     recalc();
   })();

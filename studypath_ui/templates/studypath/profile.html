@@ -821,8 +821,8 @@
         <button type="button" class="switch" id="rem" role="switch" aria-checked="false" aria-labelledby="rem-t" disabled title="Coming soon" style="opacity:.55;cursor:not-allowed"></button>
       </div>
       <div class="rowset">
-        <div class="t"><b id="mood-t">Ask how I'm feeling when I log my day</b><span>Optional. Your mood never changes your plan. Coming soon.</span></div>
-        <button type="button" class="switch" id="mood" role="switch" aria-checked="false" aria-labelledby="mood-t" disabled title="Coming soon" style="opacity:.55;cursor:not-allowed"></button>
+        <div class="t"><b id="mood-t">Ask how I'm feeling when I log my day</b><span>Optional. Your mood never changes your plan.</span></div>
+        <button type="button" class="switch" id="mood" role="switch" aria-checked="{% if ask_mood %}true{% else %}false{% endif %}" aria-labelledby="mood-t"></button>
       </div>
       <div class="rowset">
         <div class="t"><b id="th-t">Appearance</b><span>Match your device, or pick light or dark.</span></div>
@@ -1219,9 +1219,22 @@
     }
   });
 
-  /* Switches */
-  ['rem', 'mood'].forEach(function (id) {
-    $(id).addEventListener('click', function () { var on = $(id).getAttribute('aria-checked') !== 'true'; $(id).setAttribute('aria-checked', String(on)); toast('Saved.'); });
+  /* Mood check-in switch. "rem" (reminders) stays disabled and out of this handler: there's
+     nothing to save for it yet. */
+  $('mood').addEventListener('click', function () {
+    var sw = $('mood'), on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    fetch('{% url "studypath:save_mood_checkin" %}', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+      body: JSON.stringify({ ask_mood: on }),
+    }).then(function (res) {
+      if (!res.ok) throw new Error('save failed');
+      toast('Saved.');
+    }).catch(function () {
+      sw.setAttribute('aria-checked', String(!on));
+      toast('Could not save. Please try again.');
+    });
   });
 
   /* Theme */

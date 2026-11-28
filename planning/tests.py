@@ -234,6 +234,17 @@ class OnboardingSaveTests(TestCase):
     def test_new_student_goes_to_onboarding_first(self):
         self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:onboarding"))
 
+    def test_ask_mood_defaults_true_and_is_carried_forward_on_resave(self):
+        # This form never asks about ask_mood, so a resave (e.g. "Update my plan") must not
+        # quietly reset it back to the default.
+        self.post(self.answers())
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        self.assertTrue(profile.ask_mood)
+        profile.ask_mood = False
+        profile.save(update_fields=["ask_mood"])
+        self.post(self.answers(weekly_hours=8))  # a routine resave, unrelated to mood
+        self.assertFalse(StudyProfile.objects.get(user=self.user, is_active=True).ask_mood)
+
 
 class PlanOverviewTests(TestCase):
     """wp.plan_overview: the "Your plan is ready" numbers on the baseline results page."""

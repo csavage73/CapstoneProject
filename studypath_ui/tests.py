@@ -731,6 +731,63 @@ class PracticeTestTests(AfterBaselineTestCase):
         self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)
 
 
+class MoodCheckinTests(AfterBaselineTestCase):
+    """The Profile page's "Ask how I'm feeling when I log my day" switch, and what it gates on
+    the Log page."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+        self.profile = StudyProfile.objects.get(user=self.user, is_active=True)
+
+    def set_mood_checkin(self, on):
+        return self.client.post(reverse("studypath:save_mood_checkin"), json.dumps({"ask_mood": on}),
+                                content_type="application/json")
+
+    def test_toggle_saves(self):
+        self.assertTrue(self.profile.ask_mood)  # default
+        r = self.set_mood_checkin(False)
+        self.assertEqual(r.json(), {"saved": True, "ask_mood": False})
+        self.profile.refresh_from_db()
+        self.assertFalse(self.profile.ask_mood)
+        self.set_mood_checkin(True)
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.ask_mood)
+
+    def test_log_page_shows_the_mood_question_only_when_on(self):
+        page = self.client.get(reverse("studypath:log"))
+        self.assertContains(page, "How are you feeling?")
+        self.assertContains(page, 'id="mood-switch"')
+        self.assertContains(page, 'type="radio" name="mood"')
+
+        self.set_mood_checkin(False)
+        page = self.client.get(reverse("studypath:log"))
+        self.assertNotContains(page, 'id="mood-switch"')
+        self.assertNotContains(page, 'type="radio" name="mood"')
+        self.assertContains(page, "Mood check-ins are off.")
+
+    def test_logging_with_it_off_saves_fine(self):
+        self.set_mood_checkin(False)
+        plan = weekly_plan.active_plan(self.user)
+        current = next(s for s in real_sessions.session_items(plan, timezone.localdate()) if s["status"] == "current")
+        r = self.client.post(reverse("studypath:log_save"), json.dumps({
+            "tasks": [current["id"]], "off_plan": False, "status": "done", "minutes": current["minutes"],
+            "mood": None, "notes": "",
+        }), content_type="application/json")
+        self.assertEqual(r.json(), {"ok": True})
+        log = StudyLog.objects.get(user=self.user, study_task_id=current["id"])
+        self.assertIsNone(log.mood_rating)
+
+    def test_pages_that_read_mood_rating_still_load(self):
+        self.set_mood_checkin(False)
+        StudyLog.objects.create(
+            user=self.user, exam_section=self.profile.exam.sections.first(),
+            actual_duration_minutes=20, mood_rating=None,
+        )
+        self.assertEqual(self.client.get(reverse("studypath:log")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("studypath:history")).status_code, 200)
+
+
 class LogEditTests(AfterBaselineTestCase):
     """log_edit: changing what was logged today, and only today (studypath_ui/views.py)."""
 
