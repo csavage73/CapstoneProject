@@ -25,7 +25,7 @@
           <p class="bubble">{% if overview.weeks_left %}You've got {{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }}. Let's go!{% else %}Test day is close. Let's make it count!{% endif %}</p>
         </div>
         <h2 class="pr-title" id="pr-h">Your {{ overview.exam }} plan is ready!</h2>
-        <p class="pr-sub">Built from your baseline results and your free times.</p>
+        <p class="pr-sub">Built from your baseline results and your free times. Timed practice tests you finish are added in too.</p>
 
         <div class="pr-tiles">
           <div class="pr-tile"><div class="k">Exam date</div><div class="v">{{ overview.exam_date|date:"M j" }}</div><div class="s">{{ overview.weeks_left }} week{{ overview.weeks_left|pluralize }} to go</div></div>

@@ -186,6 +186,61 @@ class BuildWeekPlanTests(TestCase):
         self.assertTrue(wp.has_science_data(self.user, self.exam))
 
 
+class PooledScoresTests(TestCase):
+    """weekly_plan.pooled_scores: the baseline and every finished timed practice test are pooled
+    together into one set of right/asked counts; drills and daily sessions (both SAMPLE_SET)
+    never are, and Science is only ever read when the profile actually studies it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.exam = Exam.objects.get(code="ACT")
+        cls.user = User.objects.create_user(email="pooled@example.com", password="studypath123")
+        cls.english = cls.exam.sections.get(name="English")
+        cls.math = cls.exam.sections.get(name="Math")
+        cls.science = cls.exam.sections.get(name="Science")
+
+    def attempt(self, attempt_type):
+        from assessments.models import TestAttempt
+        return TestAttempt.objects.create(
+            user=self.user, exam=self.exam, attempt_type=attempt_type,
+            question_count=8, time_limit_seconds=60, completed_at=timezone.now(),
+        )
+
+    def score(self, attempt, section, correct, total, source=PracticeScore.Source.SITE_TEST):
+        PracticeScore.objects.create(user=self.user, exam_section=section, score=correct, max_score=total,
+                                     test_attempt=attempt, source=source)
+
+    def pooled_section_totals(self):
+        return {s.exam_section_id: (s.score, s.max_score)
+                for s in wp.pooled_scores(self.user, self.exam) if s.topic_id is None}
+
+    def test_pools_baseline_plus_two_timed_tests(self):
+        self.score(self.attempt("diagnostic"), self.english, 4, 8)
+        self.score(self.attempt("timed_test"), self.english, 6, 8)
+        self.score(self.attempt("timed_test"), self.english, 8, 8)
+        self.assertEqual(self.pooled_section_totals()[self.english.id], (18, 24))
+
+    def test_a_drill_does_not_change_the_pool(self):
+        self.score(self.attempt("diagnostic"), self.english, 4, 8)
+        before = self.pooled_section_totals()
+        self.score(self.attempt("sample_set"), self.english, 5, 5, source=PracticeScore.Source.SAMPLE_SET)
+        self.assertEqual(self.pooled_section_totals(), before)
+
+    def test_no_additional_tests_matches_the_single_attempt(self):
+        """A student with no timed tests yet gets exactly the baseline's own numbers back —
+        pooling one attempt with nothing else is a no-op, same as before this existed."""
+        baseline_attempt = self.attempt("diagnostic")
+        self.score(baseline_attempt, self.english, 4, 8)
+        self.score(baseline_attempt, self.math, 2, 8)
+        self.assertEqual(self.pooled_section_totals(), {self.english.id: (4, 8), self.math.id: (2, 8)})
+
+    def test_science_is_pooled_too_when_it_is_studied(self):
+        self.score(self.attempt("diagnostic"), self.science, 3, 8)
+        self.score(self.attempt("timed_test"), self.science, 5, 8)
+        self.assertEqual(self.pooled_section_totals()[self.science.id], (8, 16))
+
+
 class OnboardingSaveTests(TestCase):
     @classmethod
     def setUpTestData(cls):

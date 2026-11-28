@@ -789,7 +789,7 @@ EXAM_PAGES = {
     baseline_exam.PRACTICE_TEST: {
         "name": "practice test", "title": "Practice test",
         "heading": "Take a practice test",
-        "intro": "A full {exam} test like your baseline, with new questions picked at random. Your scores show up in History. Practice tests don't change your study plan.",
+        "intro": "A full {exam} test like your baseline, with new questions picked at random. Your scores show up in History. Finishing one also updates your study plan.",
         "start": "studypath:practice_test", "take": "studypath:practice_test_exam",
         "answer": "studypath:practice_test_answer", "finish": "studypath:practice_test_finish",
     },

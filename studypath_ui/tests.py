@@ -671,7 +671,7 @@ class PracticeTestTests(AfterBaselineTestCase):
         self.assertNotContains(page, "is_correct")
         self.assertEqual(attempt.question_count, baseline.SHORT_MAX_QUESTIONS)
 
-    def test_finishing_saves_scores_shows_results_and_keeps_the_week(self):
+    def test_finishing_saves_scores_shows_results_and_rebuilds_the_plan(self):
         plan_before = weekly_plan.active_plan(self.user)
         attempt = self.start()
         response = attempt.responses.select_related("question").first()
@@ -684,19 +684,46 @@ class PracticeTestTests(AfterBaselineTestCase):
         attempt.refresh_from_db()
         self.assertTrue(attempt.is_complete)
         self.assertContains(self.client.get(reverse("studypath:test_results", args=[attempt.id])), "Practice test")
-        self.assertEqual(weekly_plan.active_plan(self.user).id, plan_before.id)  # this week is untouched
+        rebuilt = weekly_plan.active_plan(self.user)
+        self.assertNotEqual(rebuilt.id, plan_before.id)  # a finished timed test rebuilds the plan now
+        plan_before.refresh_from_db()
+        self.assertEqual(plan_before.status, StudyPlan.Status.ARCHIVED)
 
-    def test_practice_tests_never_feed_the_plan_or_drill_picks(self):
+    def test_practice_tests_pool_with_the_baseline_but_drills_still_dont_count(self):
         before = drills.drill_menu(self.user, baseline.baseline_exam())
         attempt = self.start("standard")
         for r in attempt.responses.select_related("question"):  # a perfect practice test
             baseline.save_answer(attempt, r.question_id, r.question.choices.get(is_correct=True).id)
         baseline.finish(attempt)
-        latest = weekly_plan.latest_scores(self.user, attempt.exam)
-        self.assertEqual({s.test_attempt_id for s in latest}, {self.attempt.id})  # still the baseline
+        pooled = weekly_plan.pooled_scores(self.user, attempt.exam)
+        # Both the baseline (self.attempt) and this practice test contributed: summed across every
+        # section's asked count is more than either attempt's own question_count alone.
+        whole_total = sum(s.max_score for s in pooled if s.topic_id is None)
+        self.assertEqual(whole_total, self.attempt.question_count + attempt.question_count)
         rebuilt = weekly_plan.build_week_plan(self.user)  # e.g. "Update my plan"
         self.assertTrue(rebuilt.tasks.exists())
+        # Drill recommendations are a separate, pre-existing rule: still untouched by this.
         self.assertEqual(drills.drill_menu(self.user, baseline.baseline_exam()), before)
+
+    def minutes_by_section(self, plan):
+        totals = {}
+        for t in plan.tasks.select_related("exam_section"):
+            totals[t.exam_section.name] = totals.get(t.exam_section.name, 0) + t.planned_duration_minutes
+        return totals
+
+    def test_finishing_changes_the_shares_when_the_results_differ(self):
+        # self.attempt (the baseline) was left entirely blank, so every section is equally weak
+        # and gets roughly the same share. Acing Math on a practice test, while leaving every
+        # other section blank just like the baseline, should pull time away from Math alone.
+        minutes_before = self.minutes_by_section(weekly_plan.active_plan(self.user))
+        attempt = self.start("standard")
+        for r in attempt.responses.select_related("question__exam_section"):
+            if r.question.exam_section.name == "Math":
+                right = r.question.choices.get(is_correct=True)
+                baseline.save_answer(attempt, r.question_id, right.id)
+        baseline.finish(attempt)
+        minutes_after = self.minutes_by_section(weekly_plan.active_plan(self.user))
+        self.assertLess(minutes_after["Math"], minutes_before["Math"])
 
     def test_resumes_instead_of_starting_twice_then_can_take_another(self):
         attempt = self.start()
