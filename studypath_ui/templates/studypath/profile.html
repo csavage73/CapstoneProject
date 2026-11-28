@@ -953,7 +953,7 @@
   var planSave = $('plan-save'), goal = PLAN_INIT.hours;
   function planDirty() { planSave.disabled = !planValid(); $('plan-m').textContent = ''; }
   function planValid() {
-    var ok = true, hi = $('hi'), lo = hi, d = $('date');
+    var ok = true, hi = $('hi'), lo = $('lo'), d = $('date');
     var min = new Date(); min.setDate(min.getDate() + 7);
     d.removeAttribute('aria-invalid'); lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid');
     $('date-m').textContent = ''; $('date-m').className = 'msg'; $('score-m').textContent = ''; $('score-m').className = 'msg';
