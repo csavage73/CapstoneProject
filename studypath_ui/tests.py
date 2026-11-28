@@ -17,7 +17,7 @@ from catalog.models import Question, Topic
 from planning import weekly_plan
 from planning.models import StudyPlan, StudyProfile, StudyTask
 from progress import score_history
-from progress.models import StudyLog
+from progress.models import PracticeScore, StudyLog
 from support import dewey
 from support.models import SupportMessage
 
@@ -482,6 +482,57 @@ class RealPlanTests(TestCase):
         self.assertEqual(s["exam"]["date"], new_date.isoformat())
         self.assertEqual(s["score"]["target_low"], 28)  # target 30 - TARGET_BAND
         self.assertEqual(s["week"]["goal_minutes"], 300)
+
+
+class ScienceNoticeTests(TestCase):
+    """The persistent "Science has no test results yet" notice, on Profile and the Study plan
+    page: shown only while Science is on and the student's latest scores don't cover it."""
+
+    NOTICE = "Science has no test results yet, so its study time is based on an assumed average score."
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="sci-notice@example.com", password="studypath123")
+        cls.exam = baseline.baseline_exam()
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=25, weekly_study_hours=4,
+            exam_date=timezone.localdate() + timedelta(days=45),
+            weekly_availability={str(d): 90 for d in range(7)}, include_science=False,
+        )
+        cls.attempt = baseline.start(cls.user, cls.exam, "short")
+        baseline.finish(cls.attempt)  # taken with Science off: no Science PracticeScore rows at all
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def set_science(self, on):
+        # Mirrors "Update my plan": the toggle and a plan rebuild happen together.
+        self.profile.include_science = on
+        self.profile.save(update_fields=["include_science"])
+        weekly_plan.build_week_plan(self.user)
+
+    def assertNoticeOn(self, expected):
+        assertion = self.assertContains if expected else self.assertNotContains
+        assertion(self.client.get(reverse("studypath:profile")), self.NOTICE)
+        assertion(self.client.get(reverse("studypath:plan")), self.NOTICE)
+
+    def test_hidden_when_science_is_off(self):
+        self.assertNoticeOn(False)
+
+    def test_shown_when_science_is_on_with_no_science_data(self):
+        self.set_science(True)
+        self.assertNoticeOn(True)
+
+    def test_hidden_once_the_latest_attempt_covers_science(self):
+        self.set_science(True)
+        section = self.exam.sections.get(name="Science")
+        PracticeScore.objects.create(user=self.user, exam_section=section, score=5, max_score=8,
+                                     test_attempt=self.attempt)
+        self.assertNoticeOn(False)
 
 
 class PracticeTestTests(AfterBaselineTestCase):

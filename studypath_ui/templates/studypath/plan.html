@@ -687,6 +687,7 @@
       <h2 id="hrs-h">Hours per week by section</h2>
       <div class="bars2" id="bars2"></div>
       <p class="goal-note">Based on your diagnostic. Total: {{ header.weekly }} per week.</p>
+      {% if header.science_needs_data %}<p class="goal-note">Science has no test results yet, so its study time is based on an assumed average score.</p>{% endif %}
     </section>
 
     <section class="card">

@@ -174,6 +174,17 @@ class BuildWeekPlanTests(TestCase):
         self.assertEqual(plan.end_date, MONDAY + timedelta(days=2))
         self.assertTrue(all(t.scheduled_date < MONDAY + timedelta(days=3) for t in plan.tasks.all()))
 
+    def test_has_science_data(self):
+        from assessments.models import TestAttempt
+        self.attempt = TestAttempt.objects.create(user=self.user, exam=self.exam, attempt_type="diagnostic",
+                                                  question_count=24, time_limit_seconds=60)
+        self.assertFalse(wp.has_science_data(self.user, self.exam))  # no scores at all yet
+        for name, correct in [("English", 7), ("Math", 1), ("Reading", 6)]:  # baseline without Science
+            self.score(name, correct, 8)
+        self.assertFalse(wp.has_science_data(self.user, self.exam))
+        self.score("Science", 5, 8)  # a later attempt that does cover Science
+        self.assertTrue(wp.has_science_data(self.user, self.exam))
+
 
 class OnboardingSaveTests(TestCase):
     @classmethod

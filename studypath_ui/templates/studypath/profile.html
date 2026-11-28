@@ -789,6 +789,8 @@
         <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t"></button>
       </div>
       <div class="note" id="sci-note" hidden></div>
+      {# Persistent, not just the toggle's one-time note above: shown on every load while it's true. #}
+      {% if science_needs_data %}<div class="note">Science has no test results yet, so its study time is based on an assumed average score.</div>{% endif %}
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
       {{ plan_init|json_script:"sp-plan-init" }}
     </section>
@@ -986,7 +988,7 @@
     sci.setAttribute('aria-checked', String(on));
     var n = $('sci-note'); n.hidden = false;
     n.textContent = on
-      ? 'Science will be added to your plan. Your weekly hours are shared across four sections, and you can take the Science part of the diagnostic if you have not yet.'
+      ? "Science will be added to your plan. If your diagnostic didn't include it, StudyPath starts it from an average level and does not update it from later practice."
       : 'Science will be removed from your plan. Your weekly hours are shared across English, Math and Reading, and your composite score is not affected.';
     planChanged();
   });
