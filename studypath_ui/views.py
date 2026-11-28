@@ -313,6 +313,24 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
+@login_required
+@require_POST
+def save_mood_checkin(request):
+    """Profile page's "Ask how I'm feeling when I log my day" switch. Just a prompt preference:
+    saved on the active StudyProfile, and carried forward whenever "Update my plan" rebuilds it
+    (see weekly_plan.save_profile) since this form never asks about it."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    profile = StudyProfile.objects.filter(user=request.user, is_active=True).first()
+    if profile is None:
+        return _bad("Finish onboarding first.")
+    profile.ask_mood = bool(data.get("ask_mood"))
+    profile.save(update_fields=["ask_mood"])
+    return JsonResponse({"saved": True, "ask_mood": profile.ask_mood})
+
+
 SECTION_COLORS = {
     "English": "var(--green)", "Math": "var(--blue)",
     "Reading": "var(--orange)", "Science": "var(--purple)",
@@ -537,6 +555,8 @@ def log(request):
     study_plan = weekly_plan.active_plan(request.user)
     today = timezone.localdate()
     tasks, sections, today_total = [], [], 0
+    profile = StudyProfile.objects.filter(user=request.user, is_active=True).first()
+    ask_mood = profile.ask_mood if profile else True
     if study_plan:
         every = list(study_plan.tasks.select_related("exam_section", "topic"))
         sessions = real_sessions.session_items(study_plan, today)
@@ -554,7 +574,9 @@ def log(request):
         for t in every:
             seen.setdefault(t.exam_section_id, t.exam_section.name)
         sections = [{"id": i, "name": n} for i, n in seen.items()]
-    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today, "today_total": today_total})
+    return render(request, "studypath/log.html", {
+        "tasks": tasks, "off_sections": sections, "today": today, "today_total": today_total, "ask_mood": ask_mood,
+    })
 
 
 @pro_required
@@ -679,7 +701,7 @@ def profile(request):
         return guard
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
-           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}}
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}, "ask_mood": True}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
@@ -689,6 +711,7 @@ def profile(request):
             "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
             "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {},
                           "science": sp.include_science},
+            "ask_mood": sp.ask_mood,
         })
     return render(request, "studypath/profile.html", ctx)
 

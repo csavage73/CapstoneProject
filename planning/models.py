@@ -30,6 +30,9 @@ class StudyProfile(TimeStamped):
     # ADDED — the ACT's Science section is optional. Students who skip it (onboarding step 4)
     # get no Science questions on the baseline, no Science drills and no Science study time.
     include_science = models.BooleanField(default=True)
+    # ADDED — Profile page's "Ask how I'm feeling when I log my day" switch. Purely a prompt
+    # preference: the Log page's own answer, and whether to ask at all, never changes the plan.
+    ask_mood = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
