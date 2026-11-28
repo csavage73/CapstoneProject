@@ -114,9 +114,6 @@ def _real_dashboard(request):
         "days_left": max(profile.days_until_exam, 0),
     }
 
-    if profile.practice_test_weekday is not None:
-        data["next_test"]["label"] = DAY_NAMES[profile.practice_test_weekday]
-
     target = int(profile.target_score)
     attempt = baseline_exam.latest_completed(user)
     score = data["score"]
@@ -134,10 +131,9 @@ def _real_dashboard(request):
     data["week"].update(_real_week(user, plan, profile))
     today = timezone.localdate()
     sessions = real_sessions.session_items(plan, today)
-    test_label = DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else None
     data["path"] = real_sessions.path(
-        sessions, today, test_label,
-        upcoming=real_sessions.upcoming_items(plan, today), test_weekday=profile.practice_test_weekday,
+        sessions, today, upcoming=real_sessions.upcoming_items(plan, today),
+        test_weekday=profile.practice_test_weekday, is_today_test=data["next_test"]["is_today"],
     )
     data["today"] = real_sessions.today_block(user, sessions, today)
     data["mascot"] = real_sessions.mascot(sessions)

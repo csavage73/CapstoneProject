@@ -181,10 +181,12 @@
 </dialog>
 
 {% if practice_test_options %}
-{# Weekly timed practice test confirm pop-up. Only reachable from the "Next timed practice test"
-   card above, and only on the student's scheduled test day. Submits straight to the same
-   practice_test view the Practice page's "Take a practice test" button and the baseline start
-   page already use, so the attempt is created and resumed exactly the same way. #}
+{% comment %}
+Weekly timed practice test confirm pop-up. Only reachable from the "Next timed practice test"
+card above, and only on the student's scheduled test day. Submits straight to the same
+practice_test view the Practice page's "Take a practice test" button and the baseline start
+page already use, so the attempt is created and resumed exactly the same way.
+{% endcomment %}
 <dialog class="info-dlg" id="nt-dialog" aria-labelledby="nt-dialog-h">
   <form method="post" action="{% url 'studypath:practice_test' %}" id="nt-form">
     {% csrf_token %}

@@ -177,6 +177,9 @@
   .node.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
   .node.chest { background: var(--gold); box-shadow: 0 6px 0 var(--gold-edge); color: var(--on-solid); }
   .node.chest.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.chest.active { cursor: pointer; }
+  .node.chest.active:active { transform: translateY(4px); box-shadow: 0 3px 0 var(--gold-edge); }
+  .node.chest.active:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .node.missed { background: var(--orange-tint); color: var(--orange); box-shadow: none; border: 3px dashed var(--orange); }
 
   .start {

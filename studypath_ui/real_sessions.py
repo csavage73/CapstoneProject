@@ -75,27 +75,32 @@ TEST_ITEM = {"type": "test", "title": "Weekly timed practice test",
              "subtitle": "All sections, 2h 30m, timed", "status": "locked"}
 
 
-def path(sessions, today, test_label=None, upcoming=None, test_weekday=None):
-    """Today's sessions, then each coming day's sessions, with the weekly test on its day."""
+def path(sessions, today, upcoming=None, test_weekday=None, is_today_test=False):
+    """Today's sessions, then each coming day's sessions, with the weekly test on its day.
+
+    `is_today_test` is the dashboard's own next_test.is_today (see plan_backend._next_test):
+    passed in rather than re-derived here, so there is one place that decides "is the test
+    today". When it's True, today's header shows even if the test day has no study sessions
+    (it's excluded from study days), with an unlocked, clickable trophy node under it, instead
+    of the trophy being pushed out to the end of the path after every later day.
+    """
     items = []
-    if sessions:
+    if sessions or is_today_test:
         items.append({"type": "divider", "label": today.strftime("%A") + ", today", "today": True})
         items.extend(sessions)
+        if is_today_test:
+            items.append({**TEST_ITEM, "status": "active"})
 
     days = dict(upcoming or [])
     test_date = None
-    if test_weekday is not None and today.weekday() != test_weekday:
+    if test_weekday is not None and not is_today_test:
         test_date = today + timedelta(days=(test_weekday - today.weekday()) % 7)
         days.setdefault(test_date, [])
     for day in sorted(days):
         items.append({"type": "divider", "label": day.strftime("%A")})
         items.extend(days[day])
         if day == test_date:
-            items.append(dict(TEST_ITEM))
-
-    if test_label and test_date is None:  # the test is today (or no day is set): show it at the end
-        items.append({"type": "divider", "label": test_label})
-        items.append(dict(TEST_ITEM))
+            items.append(dict(TEST_ITEM))  # a future test day: still locked/display-only
     return items
 
 
