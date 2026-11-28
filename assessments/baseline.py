@@ -292,7 +292,11 @@ def results(attempt):
         s["topics"] = sorted(s["topics"].values(), key=lambda t: t["name"])
         for t in s["topics"]:
             t["percent"] = _percent(t)
-    composite = int(sum(s["scaled"] for s in sections) / len(sections) + 0.5) if sections else low
+    # Science (and any other non-composite section) gets its own score above but never moves the
+    # composite, same as the real ACT: see the dashboard's ACT Info popup.
+    composite_sections = [s for s in sections if s["name"] != "Science"]
+    composite = (int(sum(s["scaled"] for s in composite_sections) / len(composite_sections) + 0.5)
+                 if composite_sections else low)
     weakest = min(sections, key=lambda s: s["correct"] / s["total"]) if sections else None
     return {
         "sections": sections,
