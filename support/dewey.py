@@ -124,7 +124,8 @@ def instructions(user):
         "Sections rotate so the same one doesn't repeat back to back.\n"
         "- The weekly timed practice test day is kept free of study sessions.\n"
         "- Section scores are straight-line estimates from percent correct on the exam's score range, "
-        "not official conversions. The composite is the average of the section estimates, rounded.\n"
+        "not official conversions. The composite is the average of English, Math and Reading only, "
+        "rounded; Science has its own estimate but never changes the composite.\n"
         "- Practice drills (5 questions on one topic) count toward topic accuracy but don't rebuild the plan.\n\n"
         "Student data:\n" + student_summary(user)
     )
