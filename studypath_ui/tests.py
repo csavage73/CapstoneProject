@@ -534,6 +534,62 @@ class RealPlanTests(TestCase):
         self.assertEqual(s["week"]["goal_minutes"], 300)
 
 
+class StudyPlanFutureWeeksTests(TestCase):
+    """The Study plan page: self-heals an expired plan the same way the dashboard does, and
+    future weeks that only have the timed-test row say sessions aren't added yet."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="plan-future@example.com", password="studypath123")
+        cls.exam = baseline.baseline_exam()
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={str(d): 90 for d in range(6)},  # Mon-Sat free, Sunday is not
+            practice_test_weekday=6,  # Sunday: never one of the free study days above
+        )
+        baseline.finish(baseline.start(cls.user, cls.exam, "short"))  # also builds the first plan
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_visiting_after_the_plan_expired_rebuilds_it_with_no_missed_tasks(self):
+        old = weekly_plan.build_week_plan(self.user, start=timezone.localdate() - timedelta(days=30))
+        self.assertTrue(old.tasks.exists())
+
+        page = self.client.get(reverse("studypath:plan"))
+        self.assertEqual(page.status_code, 200)
+
+        fresh = weekly_plan.active_plan(self.user)
+        self.assertNotEqual(fresh.id, old.id)
+        self.assertEqual(fresh.start_date, timezone.localdate())
+        old.refresh_from_db()
+        self.assertEqual(old.status, StudyPlan.Status.ARCHIVED)
+
+        statuses = {r["status"] for w in page.context["plan_json"]["weeks"] for r in w["rows"]}
+        self.assertNotIn("Missed", statuses)
+
+    def test_future_week_with_only_the_test_row_gets_the_new_line_current_week_does_not(self):
+        page = self.client.get(reverse("studypath:plan"))
+        data = page.context["plan_json"]
+
+        current = data["weeks"][data["current"]]
+        self.assertTrue(any(not r["test"] for r in current["rows"]), current)  # real sessions this week
+
+        future = next(w for w in data["weeks"][data["current"] + 1:] if w["rows"])
+        self.assertTrue(all(r["test"] for r in future["rows"]), future)  # only the test row, no sessions
+
+        # The page renders both weeks' schedules client-side from this same data (plan.html's
+        # show()), so this is the exact condition it branches on: the current week's row list
+        # has a real session (the old message's own check, left untouched, wouldn't even fire
+        # here since rows.length isn't 0 either way), while the future week's doesn't.
+        self.assertContains(page, "Study sessions for this week are added when the week starts.")
+
+
 class PracticeTestTests(AfterBaselineTestCase):
     """The Practice page's practice test: the baseline exam again, any time, for Pro students."""
 

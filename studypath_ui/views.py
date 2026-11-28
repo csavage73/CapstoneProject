@@ -410,7 +410,7 @@ def _plan_data(study_plan):
 
 @pro_required
 def plan(request):
-    study_plan = weekly_plan.active_plan(request.user)
+    study_plan = weekly_plan.current_plan(request.user)
     if study_plan is None:
         return redirect("studypath:onboarding")
     header, data = _plan_data(study_plan)
