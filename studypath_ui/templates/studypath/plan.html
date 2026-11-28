@@ -741,9 +741,20 @@
     var adj = document.getElementById('wk-adj');
     if (w.note) { adj.hidden = false; adj.textContent = w.note; } else adj.hidden = true;
     sched.innerHTML = '';
-    if (!w.rows.length) {
-      var li = document.createElement('li'); li.className = 'goal-note'; li.textContent = 'No sessions this week. Add free times in your setup to get some.';
-      sched.appendChild(li);
+    {% comment %}
+    A week's rows can hold only the timed-test (or exam-day) row, with no real study sessions,
+    until that week actually starts and gets its own. The current week keeps its own message
+    (unchanged, and only when it has no rows at all); every other week gets this one instead.
+    {% endcomment %}
+    var hasStudySessions = w.rows.some(function (r) { return !r.test; });
+    if (n === DATA.current) {
+      if (!w.rows.length) {
+        var li = document.createElement('li'); li.className = 'goal-note'; li.textContent = 'No sessions this week. Add free times in your setup to get some.';
+        sched.appendChild(li);
+      }
+    } else if (!hasStudySessions) {
+      var li2 = document.createElement('li'); li2.className = 'goal-note'; li2.textContent = 'Study sessions for this week are added when the week starts.';
+      sched.appendChild(li2);
     }
     w.rows.forEach(function (r) { sched.appendChild(row(r)); });
   }

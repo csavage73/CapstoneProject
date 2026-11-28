@@ -1,3 +1,6 @@
+import re
+
+from django.core import mail
 from django.test import Client, TestCase
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
@@ -328,3 +331,53 @@ class EditProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.client.logout()
         self.assertEqual(self.client.post(reverse('edit_profile'), self.data).status_code, 302)
+
+
+class PasswordResetTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.password = 'Cedar!River42Moon'
+        cls.user = get_user_model().objects.create_user(email='student@example.com', password=cls.password)
+
+    def confirm_path(self, body):
+        """The confirm link's path, pulled out of the plain-text email body."""
+        match = re.search(r'/password-reset/confirm/[\w-]+/[\w-]+/', body)
+        self.assertIsNotNone(match, body)
+        return match.group(0)
+
+    def test_reset_page_loads(self):
+        response = self.client.get(reverse('password_reset'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Reset your password')
+
+    def test_known_email_sends_one_message_with_a_working_link(self):
+        response = self.client.post(reverse('password_reset'), {'email': self.user.email})
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, [self.user.email])
+        self.assertEqual(message.subject, 'Reset your StudyPath password')
+        confirm = self.client.get(self.confirm_path(message.body), follow=True)
+        self.assertContains(confirm, 'Set a new password')
+
+    def test_unknown_email_gives_the_same_page_and_sends_nothing(self):
+        response = self.client.post(reverse('password_reset'), {'email': 'nobody@example.com'})
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_the_link_lets_the_student_set_a_new_password_and_log_in(self):
+        self.client.post(reverse('password_reset'), {'email': self.user.email})
+        confirm = self.client.get(self.confirm_path(mail.outbox[0].body), follow=True)
+        set_password_url = confirm.redirect_chain[-1][0]  # the one-time "set-password" URL Django swaps the token for
+        response = self.client.post(set_password_url, {
+            'new_password1': 'NewSecret!99Moon', 'new_password2': 'NewSecret!99Moon',
+        })
+        self.assertRedirects(response, reverse('password_reset_complete'))
+        self.client.logout()
+        login = self.client.post(reverse('login'), {'email': self.user.email, 'password': 'NewSecret!99Moon'})
+        self.assertRedirects(login, reverse('studypath:dashboard'), fetch_redirect_response=False)
+
+    def test_a_bad_link_shows_an_error_instead_of_the_form(self):
+        response = self.client.get(reverse('password_reset_confirm', kwargs={'uidb64': 'bad', 'token': 'bad-token'}))
+        self.assertContains(response, "This link no longer works")
+        self.assertNotContains(response, 'Set new password')

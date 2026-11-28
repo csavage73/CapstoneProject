@@ -292,6 +292,17 @@ def active_plan(user):
     return StudyPlan.objects.filter(user=user, status=StudyPlan.Status.ACTIVE).first()
 
 
+def current_plan(user):
+    """The active plan, rebuilt (replacing it) when there isn't one yet or this week has
+    already ended, so every caller sees a plan that actually covers today. The one place that
+    decides this, so pages don't each re-derive it (or forget to)."""
+    today = timezone.localdate()
+    plan = active_plan(user)
+    if plan is None or plan.end_date < today:
+        plan = build_week_plan(user) or plan
+    return plan
+
+
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 WEAK_TOPICS_SHOWN = 3
 
