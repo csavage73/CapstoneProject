@@ -64,7 +64,7 @@
 
   function renderPath(items) {
     var html = '', n = 0;
-    if (!items.some(function (it) { return it.type === 'session'; })) {
+    if (!items.some(function (it) { return it.type === 'session' || (it.type === 'test' && it.status === 'active'); })) {
       /* Rest day: nothing to start, say so instead of showing an empty page. */
       html += '<li class="day-div today"><span>Rest day</span></li>';
     }
@@ -91,7 +91,12 @@
         html += '<li class="' + cls + '" style="--x: ' + x + 'px">' + node +
           '<div class="plabel"><div class="ptitle">' + esc(it.title) + '</div><div class="psub">' + sub + '</div></div></li>';
       } else if (it.type === 'test') {
-        html += '<li class="pnode is-locked" style="--x: 0px"><div class="node chest locked" aria-hidden="true">' + ICON('i-trophy') + '</div>' +
+        var active = it.status === 'active';
+        var trophy = active
+          ? '<button class="node chest active" type="button" id="nt-open-path" aria-haspopup="dialog" aria-controls="nt-dialog" aria-label="' +
+            esc(it.title) + ', ' + esc(it.subtitle) + '">' + ICON('i-trophy') + '</button>'
+          : '<div class="node chest locked" aria-hidden="true">' + ICON('i-trophy') + '</div>';
+        html += '<li class="pnode' + (active ? '' : ' is-locked') + '" style="--x: 0px">' + trophy +
           '<div class="plabel"><div class="ptitle">' + esc(it.title) + '</div><div class="psub">' + esc(it.subtitle) + '</div></div></li>';
       }
     });
@@ -181,7 +186,19 @@
 
     $('nt-big').textContent = s.next_test.label;
     $('nt-small').textContent = 'Next timed practice test, ' + fmtMins(s.next_test.duration_minutes);
+    renderNextTest(s.next_test);
     renderScore(s.score);
+  }
+
+  /* Keeps the "Next timed practice test" card's clickable/locked state in sync with is_today,
+     in case a render happens (after finishing a session) while the card is on screen. The dialog
+     itself only exists in the DOM when the server had real length options to offer. */
+  var ntOpen = $('nt-open'), ntLock = $('nt-lock');
+  function renderNextTest(nt) {
+    if (!ntOpen) return;
+    var clickable = nt.is_today && !!$('nt-dialog');
+    ntOpen.disabled = !clickable;
+    ntLock.hidden = nt.is_today;
   }
 
   /* ----------------------------------------------- session (question) screen */
@@ -374,10 +391,18 @@
     if (k >= 1 && k <= 4) { var cs = L.main.querySelectorAll('.choice'); if (cs[k - 1]) pick(cs[k - 1]); }
   });
 
-  /* One click handler for every "Start" circle (they are re-created on each render). */
+  /* The practice test confirm pop-up and who last opened it (the orange card, or today's path
+     trophy): declared here so the path's delegated click handler below can reach it, even
+     though the pop-up's own open/cancel/Begin wiring is further down this file. */
+  var ntDialog = $('nt-dialog'), lastNtTrigger = null;
+
+  /* One click handler for every "Start" circle and today's practice-test trophy (both are
+     re-created on each render). */
   $('path').addEventListener('click', function (e) {
     var b = e.target.closest('button.node.current');
-    if (b) openSession(b.getAttribute('data-session'), b);
+    if (b) { openSession(b.getAttribute('data-session'), b); return; }
+    var t = e.target.closest('#nt-open-path');
+    if (t && ntDialog) { lastNtTrigger = t; ntDialog.showModal(); }
   });
 
   /* ACT Info pop-up (native <dialog>: Esc closes it and focus is trapped for us) */
@@ -385,6 +410,21 @@
   $('act-info-btn').addEventListener('click', function () { info.showModal(); });
   $('act-info-x').addEventListener('click', function () { info.close(); });
   info.addEventListener('click', function (e) { if (e.target === info) info.close(); }); /* click on the dark backdrop */
+
+  /* Weekly timed practice test confirm pop-up. Begin is a real form submit to the practice_test
+     view (same one the Practice page and baseline start page use), so starting the test is
+     handled entirely server-side; nothing here duplicates that logic. */
+  if (ntOpen && ntDialog) {
+    var ntForm = $('nt-form'), ntBegin = $('nt-begin');
+    ntOpen.addEventListener('click', function () { lastNtTrigger = ntOpen; ntDialog.showModal(); });
+    ntForm.addEventListener('change', function (e) { if (e.target.name === 'length') ntBegin.disabled = false; });
+    $('nt-cancel').addEventListener('click', function () { ntDialog.close(); });
+    $('nt-dialog-x').addEventListener('click', function () { ntDialog.close(); });
+    ntDialog.addEventListener('click', function (e) { if (e.target === ntDialog) ntDialog.close(); }); /* click on the dark backdrop */
+    ntDialog.addEventListener('close', function () {
+      if (lastNtTrigger && !lastNtTrigger.disabled && document.body.contains(lastNtTrigger)) lastNtTrigger.focus();
+    });
+  }
 
   render(state);
 })();

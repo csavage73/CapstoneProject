@@ -115,9 +115,6 @@ def _real_dashboard(request):
         "days_left": max(profile.days_until_exam, 0),
     }
 
-    if profile.practice_test_weekday is not None:
-        data["next_test"]["label"] = DAY_NAMES[profile.practice_test_weekday]
-
     target = int(profile.target_score)
     attempt = baseline_exam.latest_completed(user)
     score = data["score"]
@@ -135,10 +132,9 @@ def _real_dashboard(request):
     data["week"].update(_real_week(user, plan, profile))
     today = timezone.localdate()
     sessions = real_sessions.session_items(plan, today)
-    test_label = DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else None
     data["path"] = real_sessions.path(
-        sessions, today, test_label,
-        upcoming=real_sessions.upcoming_items(plan, today), test_weekday=profile.practice_test_weekday,
+        sessions, today, upcoming=real_sessions.upcoming_items(plan, today),
+        test_weekday=profile.practice_test_weekday, is_today_test=data["next_test"]["is_today"],
     )
     data["today"] = real_sessions.today_block(user, sessions, today)
     data["mascot"] = real_sessions.mascot(sessions)
@@ -171,8 +167,12 @@ def dashboard(request):
         return redirect(url)
     if request.user.about_you_done_at is None:
         return redirect("studypath:about_you")
+    exam = baseline_exam.baseline_exam()
     context = {
         "dashboard": _real_dashboard(request),
+        # Same lengths/counts the Practice page and baseline start page show; the practice-test
+        # confirm popup below reuses this instead of hardcoding question counts.
+        "practice_test_options": [baseline_exam.plan(exam, length, request.user) for length in TestAttempt.Length.values] if exam else [],
         "config": {
             # URLs contain a 0 where the session id goes; dashboard.js swaps it for the real id.
             "urls": {

@@ -1,6 +1,7 @@
 import io
 import json
 import pathlib
+import re
 from datetime import timedelta
 from unittest import mock
 
@@ -729,6 +730,129 @@ class PracticeTestTests(AfterBaselineTestCase):
         self.user.subscriptions.all().delete()
         r = self.client.get(reverse("studypath:practice_test"))
         self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)
+
+
+class DashboardPracticeTestCardTests(TestCase):
+    """The dashboard's "Next timed practice test" card: a live link to the confirm popup only on
+    the student's scheduled test day, otherwise locked. Begin reuses the practice_test view
+    (PracticeTestTests above already covers that view's own behavior in depth)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="nt-card@example.com", password="studypath123")
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=baseline.baseline_exam(), target_score=25, weekly_study_hours=4,
+            exam_date=timezone.localdate() + timedelta(days=45),
+            weekly_availability={str(d): 90 for d in range(7)},
+        )
+        baseline.finish(baseline.start(cls.user, baseline.baseline_exam(), "short"))
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def set_test_day(self, weekday):
+        # Mirrors the real "Update my plan" flow: it never just saves the field, it rebuilds the
+        # plan in the same step, so the week's study days reflect whichever day is excluded now.
+        self.profile.practice_test_weekday = weekday
+        self.profile.save(update_fields=["practice_test_weekday"])
+        weekly_plan.build_week_plan(self.user)
+
+    def nt_open_tag(self, page):
+        return re.search(r'<button[^>]*id="nt-open"[^>]*>', page.content.decode()).group()
+
+    def dashboard_state(self, page):
+        """The embedded JSON a fresh page load boots dashboard.js from (see DATA_CONTRACT.md) —
+        nt-big/nt-small's text comes from here at runtime, not from static server-rendered HTML."""
+        m = re.search(r'<script id="sp-dashboard"[^>]*>(.*?)</script>', page.content.decode(), re.DOTALL)
+        return json.loads(m.group(1))
+
+    def test_card_is_a_live_link_only_on_the_test_day(self):
+        exam = baseline.baseline_exam()
+        standard = baseline.plan(exam, "standard", self.user)
+        today = timezone.localdate().weekday()
+
+        self.set_test_day(today)
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertNotIn("disabled", self.nt_open_tag(page))
+        self.assertContains(page, 'id="nt-dialog"')
+        # The popup's numbers come from baseline.plan(), not hardcoded.
+        self.assertContains(page, f"{standard['questions']} questions")
+        # Through _real_dashboard(), not just plan_backend in isolation: a test day equal to
+        # today must come back as today, not a week away (regression for a bug report where
+        # _real_dashboard overwrote this label with a bare weekday name, "Friday" instead of
+        # "Today, Nov 27", even though is_today itself was already correct).
+        next_test = self.dashboard_state(page)["next_test"]
+        self.assertTrue(next_test["is_today"])
+        self.assertTrue(next_test["label"].startswith("Today,"), next_test["label"])
+
+        self.set_test_day((today + 1) % 7)  # scheduled, but not today
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertIn("disabled", self.nt_open_tag(page))
+        next_test = self.dashboard_state(page)["next_test"]
+        self.assertFalse(next_test["is_today"])
+        self.assertNotIn("Today", next_test["label"])
+
+        self.profile.practice_test_weekday = None  # never scheduled
+        self.profile.save(update_fields=["practice_test_weekday"])
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertIn("disabled", self.nt_open_tag(page))
+
+    def path_items(self, page):
+        return self.dashboard_state(page)["path"]
+
+    def test_todays_trophy_node_is_active_only_when_the_test_is_today(self):
+        today = timezone.localdate().weekday()
+        self.set_test_day(today)
+        items = self.path_items(self.client.get(reverse("studypath:dashboard")))
+
+        trophies = [i for i in items if i["type"] == "test"]
+        self.assertEqual(len(trophies), 1)  # exactly one, not also a second one pushed to the end
+        self.assertEqual(trophies[0]["status"], "active")
+
+        # Under today's own header, not after every later day (the original bug): the trophy is
+        # the next item right after the "<Weekday>, today" divider.
+        today_index = next(i for i, it in enumerate(items) if it.get("today"))
+        self.assertTrue(items[today_index]["label"].endswith(", today"))
+        self.assertEqual(items[today_index + 1], trophies[0])
+
+    def test_future_trophy_node_stays_locked(self):
+        today = timezone.localdate().weekday()
+        self.set_test_day((today + 1) % 7)  # scheduled, but not today
+        items = self.path_items(self.client.get(reverse("studypath:dashboard")))
+
+        trophies = [i for i in items if i["type"] == "test"]
+        self.assertEqual(len(trophies), 1)
+        self.assertEqual(trophies[0]["status"], "locked")
+        self.assertFalse(any(it.get("today") for it in items[items.index(trophies[0]):]))
+
+    def test_no_trophy_node_when_no_test_day_is_scheduled(self):
+        self.profile.practice_test_weekday = None
+        self.profile.save(update_fields=["practice_test_weekday"])
+        items = self.path_items(self.client.get(reverse("studypath:dashboard")))
+        self.assertFalse(any(i["type"] == "test" for i in items))
+
+    def test_free_tier_student_cannot_reach_the_dashboard_or_the_popups_target(self):
+        self.user.subscriptions.all().delete()
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:payment"))
+        # Same gate the popup's own Begin button posts to, in case it's ever reached directly.
+        r = self.client.post(reverse("studypath:practice_test"), {"length": "standard"})
+        self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)
+
+    def test_begin_in_the_popup_starts_the_chosen_length(self):
+        self.set_test_day(timezone.localdate().weekday())
+        exam = baseline.baseline_exam()
+        for length in TestAttempt.Length.values:
+            expected_questions = baseline.plan(exam, length, self.user)["questions"]
+            r = self.client.post(reverse("studypath:practice_test"), {"length": length})
+            attempt = TestAttempt.objects.get(user=self.user, attempt_type=baseline.PRACTICE_TEST, completed_at__isnull=True)
+            self.assertRedirects(r, reverse("studypath:practice_test_exam", args=[attempt.id]))
+            self.assertEqual(attempt.length, length)
+            self.assertEqual(attempt.question_count, expected_questions)
+            baseline.finish(attempt)
 
 
 class MoodCheckinTests(AfterBaselineTestCase):

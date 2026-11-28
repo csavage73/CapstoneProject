@@ -177,6 +177,9 @@
   .node.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
   .node.chest { background: var(--gold); box-shadow: 0 6px 0 var(--gold-edge); color: var(--on-solid); }
   .node.chest.locked { background: var(--lock); box-shadow: 0 6px 0 var(--lock-edge); color: var(--lock-ink); }
+  .node.chest.active { cursor: pointer; }
+  .node.chest.active:active { transform: translateY(4px); box-shadow: 0 3px 0 var(--gold-edge); }
+  .node.chest.active:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .node.missed { background: var(--orange-tint); color: var(--orange); box-shadow: none; border: 3px dashed var(--orange); }
 
   .start {
@@ -261,6 +264,16 @@
   .count .tile .ico { width: 28px; height: 28px; }
   .count .big { font-size: 26px; font-weight: 900; color: var(--blue); line-height: 1.1; }
   .count .small { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+
+  .nt-trigger { display: flex; align-items: center; gap: 14px; width: 100%; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; border-radius: 14px; }
+  .nt-trigger .nt-text { min-width: 0; }
+  .nt-trigger:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .nt-trigger:disabled { cursor: not-allowed; }
+  .nt-card.is-locked .tile { background: var(--lock); color: var(--lock-ink); }
+  .nt-card.is-locked .big { color: var(--lock-ink) !important; }
+  .nt-lock { margin-left: auto; flex-shrink: 0; color: var(--lock-ink); }
+  .nt-lock .ico { width: 20px; height: 20px; }
+  .nt-lock[hidden] { display: none; }
 
   .score-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .score-num { font-size: 34px; font-weight: 900; color: var(--green); line-height: 1; }
