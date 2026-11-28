@@ -419,8 +419,8 @@ def _plan_data(study_plan):
         "study_days": ", ".join(SHORT_DAYS[d] for d in sorted(study_weekdays)),
         "target": int(profile.target_score),
         "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else "Not set",
-        "bubble": (f"{focus} is your biggest focus, so it shows up most often. I'll keep adjusting as you log."
-                   if focus else "I'll keep adjusting your plan as you log your sessions."),
+        "bubble": (f"{focus} is your biggest focus, so it gets the most time, based on your baseline."
+                   if focus else "Each section gets time based on your baseline results and your free times."),
         "science_needs_data": profile.include_science and not weekly_plan.has_science_data(profile.user, profile.exam),
     }
     current = min(max((today - start).days // 7, 0), n_weeks - 1)
