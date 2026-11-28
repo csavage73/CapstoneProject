@@ -376,14 +376,14 @@ class PracticeDrillTests(TestCase):
         self.assertEqual(rows.get(topic__isnull=False).topic.name, "Geometry")
 
     def test_drills_move_topic_accuracy_but_not_the_plan(self):
-        before = list(weekly_plan.latest_scores(self.user, self.exam))
+        before = list(weekly_plan.pooled_scores(self.user, self.exam))
         inference = lambda: next(d for d in practice.drill_menu(self.user, self.exam)[2]["drills"] if d["name"] == "Inference")
         start = inference()  # all wrong on the baseline (Reading was left blank)
         attempt = self.drill("Inference")
         self.answer_all(attempt)
         practice.finish(attempt)
-        # The plan still reads the baseline, not the drill.
-        self.assertEqual(list(weekly_plan.latest_scores(self.user, self.exam)), before)
+        # The plan still reads the baseline (and any timed tests), not the drill.
+        self.assertEqual(list(weekly_plan.pooled_scores(self.user, self.exam)), before)
         # But the menu counts it: the drill's questions, all right, are added to the baseline's.
         n = attempt.question_count
         after = inference()
@@ -430,6 +430,17 @@ class WithoutScienceTests(TestCase):
         plan = weekly_plan.active_plan(self.user)
         self.assertTrue(plan.tasks.exists())
         self.assertFalse(plan.tasks.filter(exam_section=self.science).exists())
+
+    def test_science_off_ignores_science_even_from_a_timed_test(self):
+        # A Science score can exist in the pool (e.g. from before the student turned it off); the
+        # plan itself must still ignore it, the same as it already ignores it on the baseline.
+        attempt = TestAttempt.objects.create(user=self.user, exam=self.exam, attempt_type=baseline.PRACTICE_TEST,
+                                             question_count=8, time_limit_seconds=60, completed_at=timezone.now())
+        PracticeScore.objects.create(user=self.user, exam_section=self.science, score=8, max_score=8, test_attempt=attempt)
+        pooled_science = [s for s in weekly_plan.pooled_scores(self.user, self.exam) if s.exam_section_id == self.science.id]
+        self.assertTrue(pooled_science)  # the row is really in the pool...
+        plan = weekly_plan.build_week_plan(self.user)
+        self.assertFalse(plan.tasks.filter(exam_section=self.science).exists())  # ...but the plan still ignores it
 
     def test_composite_is_unaffected_when_science_is_off(self):
         attempt = baseline.start(self.user, self.exam, "short")

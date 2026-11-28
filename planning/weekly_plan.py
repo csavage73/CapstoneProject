@@ -1,8 +1,8 @@
 """
 StudyPath — weekly study plan algorithm.
 
-Takes a student's latest scores (their baseline exam, later any practice test) and their study
-profile, and lays out the next 7 days as study sessions.
+Takes a student's pooled scores (their baseline exam plus every finished timed practice test)
+and their study profile, and lays out the next 7 days as study sessions.
 
 THE RULES
 1. Need. A section's need is its weight on the exam times how much the student still misses.
@@ -30,6 +30,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from assessments.models import TestAttempt
@@ -202,29 +203,40 @@ def plan_week(sections, weekly_minutes, days):
 
 # --------------------------------------------------------------------------- database
 
-def latest_scores(user, exam):
-    """Section and topic scores from the student's most recent scored test on this exam.
-    Practice drills don't count: one covers a single topic, not the whole exam. Practice tests
-    taken from the Practice page don't count either: they are for the student, not the plan."""
-    latest = (
-        PracticeScore.objects.filter(user=user, exam_section__exam=exam, test_attempt__isnull=False)
-        .exclude(source=PracticeScore.Source.SAMPLE_SET)
-        .exclude(test_attempt__attempt_type=TestAttempt.AttemptType.TIMED_TEST)
-        .order_by("-recorded_at", "-id").values_list("test_attempt_id", flat=True).first()
-    )
-    if latest is None:
-        return []
-    return list(PracticeScore.objects.filter(user=user, test_attempt_id=latest, exam_section__isnull=False))
+@dataclass
+class _PooledScore:
+    """One row of pooled_scores(): right/asked, summed across every attempt that counts, for
+    one section (topic_id is None) or one topic within it."""
+    exam_section_id: object
+    topic_id: object
+    score: object
+    max_score: object
+
+
+def pooled_scores(user, exam):
+    """Section and topic right/asked counts, summed across the student's finished baseline
+    attempt and every finished timed practice test on this exam (UC-12). Practice drills don't
+    count (SAMPLE_SET): they cover a single topic, not the whole exam. Daily study sessions use
+    that same SAMPLE_SET type, so they're excluded the same way."""
+    counted_attempts = PracticeScore.objects.filter(
+        user=user, exam_section__exam=exam, exam_section__isnull=False,
+        test_attempt__isnull=False,
+        test_attempt__attempt_type__in=(TestAttempt.AttemptType.DIAGNOSTIC, TestAttempt.AttemptType.TIMED_TEST),
+    ).exclude(source=PracticeScore.Source.SAMPLE_SET).values(
+        "exam_section_id", "topic_id",
+    ).annotate(score=Sum("score"), max_score=Sum("max_score"))
+    return [_PooledScore(row["exam_section_id"], row["topic_id"], row["score"], row["max_score"])
+            for row in counted_attempts]
 
 
 def has_science_data(user, exam):
-    """Whether the student's latest scores (see latest_scores) actually include a Science
+    """Whether the student's pooled scores (see pooled_scores) actually include a Science
     result, rather than Science having been turned on after a baseline that didn't cover it.
     The one place that decides this, so templates and views don't each re-derive it."""
     science_id = exam.sections.filter(name="Science").values_list("id", flat=True).first()
     if science_id is None:
         return False
-    return any(s.exam_section_id == science_id for s in latest_scores(user, exam))
+    return any(s.exam_section_id == science_id for s in pooled_scores(user, exam))
 
 
 def study_sections(user, exam):
@@ -236,7 +248,7 @@ def study_sections(user, exam):
 
 
 def _inputs(profile):
-    scores = latest_scores(profile.user, profile.exam)
+    scores = pooled_scores(profile.user, profile.exam)
     section_rows = {s.exam_section_id: s for s in scores if s.topic_id is None}
     topic_rows = {s.topic_id: s for s in scores if s.topic_id is not None}
     sections = []

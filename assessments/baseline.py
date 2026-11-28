@@ -29,8 +29,9 @@ GRACE_SECONDS = 30
 
 DIAGNOSTIC = TestAttempt.AttemptType.DIAGNOSTIC
 # A practice test is the same exam (same lengths, timing, question picking and scoring), taken
-# again from the Practice page whenever the student wants. It is for the student only: it never
-# rebuilds the plan, and the plan builder and drill recommendations ignore its scores.
+# again from the Practice page whenever the student wants. Finishing one rebuilds the plan, the
+# same as the baseline: its scores are pooled with the baseline's (see weekly_plan.pooled_scores).
+# Drill recommendations still ignore it; a drill only covers one topic, not the whole exam.
 PRACTICE_TEST = TestAttempt.AttemptType.TIMED_TEST
 
 
@@ -216,8 +217,9 @@ def save_answer(attempt, question_id, choice_id):
 
 
 def finish(attempt):
-    """Grade the attempt and save its scores. A baseline also builds the student's study plan for
-    the week; a practice test leaves the current week alone. Unanswered questions count as wrong.
+    """Grade the attempt and save its scores. A baseline or a practice test both rebuild the
+    student's study plan for the week, pooling this attempt's scores with the rest (see
+    weekly_plan.pooled_scores). Unanswered questions count as wrong.
 
     Saves PracticeScore rows as correct out of total (so .percentage is the percent correct):
     one for the whole exam, one per section, and one per topic.
@@ -231,7 +233,7 @@ def finish(attempt):
             locked.completed_at = timezone.now()
             locked.save(update_fields=["score", "completed_at"])
             _save_scores(locked, result)
-            if locked.attempt_type == DIAGNOSTIC:
+            if locked.attempt_type in (DIAGNOSTIC, PRACTICE_TEST):
                 build_week_plan(locked.user)  # does nothing until the student has a study profile
     attempt.score, attempt.completed_at = locked.score, locked.completed_at
 
