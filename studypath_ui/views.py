@@ -403,6 +403,7 @@ def _plan_data(study_plan):
         "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else "Not set",
         "bubble": (f"{focus} is your biggest focus, so it shows up most often. I'll keep adjusting as you log."
                    if focus else "I'll keep adjusting your plan as you log your sessions."),
+        "science_needs_data": profile.include_science and not weekly_plan.has_science_data(profile.user, profile.exam),
     }
     current = min(max((today - start).days // 7, 0), n_weeks - 1)
     return header, {"weeks": weeks, "sections": sections, "current": current}
@@ -680,7 +681,7 @@ def profile(request):
         return guard
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
-           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}}
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}, "science_needs_data": False}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
@@ -690,6 +691,7 @@ def profile(request):
             "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
             "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {},
                           "science": sp.include_science},
+            "science_needs_data": sp.include_science and not weekly_plan.has_science_data(request.user, sp.exam),
         })
     return render(request, "studypath/profile.html", ctx)
 
