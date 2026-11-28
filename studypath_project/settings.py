@@ -143,3 +143,7 @@ AI_PROVIDER = env('AI_PROVIDER', default='gemini')
 GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
 # Tried in order: when one is overloaded, rate-limited or retired, Dewey moves to the next.
 GEMINI_MODELS = env.list('GEMINI_MODELS', default=['gemini-3.5-flash', 'gemini-3.1-flash-lite'])
+
+# Email (password reset, etc). Defaults to printing to the console so local dev needs no setup.
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='StudyPath <noreply@studypath.app>')
