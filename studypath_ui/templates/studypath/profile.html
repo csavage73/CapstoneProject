@@ -1275,15 +1275,27 @@
   });
   avd.addEventListener('click', function (e) { if (e.target === avd) avd.close(); });
 
-  var pwd = $('pw-dlg');
+  var pwd = $('pw-dlg'), PW_URL = '{% url "studypath:change_password" %}';
   $('pw').addEventListener('click', function () { $('pw1').value = $('pw2').value = $('pw3').value = ''; $('pw-m').textContent = ''; pwd.showModal(); });
   $('pw-cancel').addEventListener('click', function () { pwd.close(); });
   $('pw-save').addEventListener('click', function () {
     var m = $('pw-m'); m.className = 'msg bad';
     if (!$('pw1').value) { m.textContent = 'Enter your current password.'; return; }
-    if ($('pw2').value.length < 8) { m.textContent = 'Use at least 8 characters.'; return; }
+    if (!$('pw2').value) { m.textContent = 'Enter a new password.'; return; }
     if ($('pw2').value !== $('pw3').value) { m.textContent = 'The new passwords do not match.'; return; }
-    pwd.close(); toast('Password updated. (Mockup)');
+    fetch(PW_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': CSRF },
+      body: 'old_password=' + encodeURIComponent($('pw1').value) + '&new_password1=' + encodeURIComponent($('pw2').value) +
+        '&new_password2=' + encodeURIComponent($('pw3').value),
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      if (r.ok) { pwd.close(); toast('Password updated.'); return; }
+      var errors = r.data.errors || {};
+      var first = errors.old_password || errors.new_password2 || errors.new_password1;
+      m.textContent = (first && first[0]) || 'Could not update your password. Please try again.';
+    }).catch(function () { m.textContent = 'Could not update your password. Please try again.'; });
   });
 
   /* Delete account dialog */

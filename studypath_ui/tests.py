@@ -412,6 +412,56 @@ class MergedGateTests(AfterBaselineTestCase):
                                  fetch_redirect_response=False, msg_prefix=name)
 
 
+class ChangePasswordTests(TestCase):
+    """The Profile page's "Change password" dialog, backed by Django's PasswordChangeView."""
+
+    def setUp(self):
+        self.password = "Cedar!River42Moon"
+        self.user = User.objects.create_user(email="pw-change@example.com", password=self.password)
+        self.client.force_login(self.user)
+
+    def change(self, old, new1, new2):
+        return self.client.post(reverse("studypath:change_password"), {
+            "old_password": old, "new_password1": new1, "new_password2": new2,
+        })
+
+    def still_logged_in(self):
+        # Home forwards an authenticated user to the dashboard and anyone else to login, so this
+        # is a real check of request.user.is_authenticated, not just a leftover session key.
+        self.assertRedirects(self.client.get(reverse("home")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)
+
+    def test_wrong_current_password_is_rejected(self):
+        response = self.change("WrongPassword!1", "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("old_password", response.json()["errors"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.password))
+
+    def test_mismatched_new_passwords_are_rejected(self):
+        response = self.change(self.password, "NewSecret!99Moon", "Different!99Moon")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("new_password2", response.json()["errors"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.password))
+
+    def test_correct_change_works_and_keeps_the_user_logged_in(self):
+        response = self.change(self.password, "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"saved": True})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewSecret!99Moon"))
+        self.still_logged_in()
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.change(self.password, "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 302)
+
+    def test_get_is_not_allowed(self):
+        self.assertEqual(self.client.get(reverse("studypath:change_password")).status_code, 405)
+
+
 class RealPlanTests(TestCase):
     """The dashboard, study plan and profile pages show the student's own onboarding answers
     and their real weekly plan, not the old demo student."""
