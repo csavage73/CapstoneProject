@@ -1,5 +1,6 @@
 import io
 import json
+import pathlib
 from datetime import timedelta
 from unittest import mock
 
@@ -731,3 +732,30 @@ class FeedbackTests(AfterBaselineTestCase):
                              content_type="application/json")
         self.assertRedirects(r, reverse("login") + "?next=" + url, fetch_redirect_response=False)
         self.assertFalse(SupportMessage.objects.exists())
+
+
+class TemplateCommentTests(SimpleTestCase):
+    """Django's {# ... #} comment tag only comments out its own line: anything after the first
+    newline inside one prints as literal page text instead of being hidden. {% comment %} ...
+    {% endcomment %} has no such limit, so use that for anything longer than one line."""
+
+    def test_every_hash_comment_closes_on_the_same_line(self):
+        templates_dir = pathlib.Path(__file__).resolve().parent / "templates"
+        offenders = []
+        for path in sorted(templates_dir.rglob("*.html")):
+            text = path.read_text(encoding="utf-8")
+            pos = 0
+            while True:
+                start = text.find("{#", pos)
+                if start == -1:
+                    break
+                end = text.find("#}", start + 2)
+                line = text.count("\n", 0, start) + 1
+                rel = path.relative_to(templates_dir)
+                if end == -1:
+                    offenders.append(f"{rel}:{line}: {{# is never closed with #}}")
+                    break
+                if "\n" in text[start:end]:
+                    offenders.append(f"{rel}:{line}: {{# ... #}} spans multiple lines (use {{% comment %}})")
+                pos = end + 2
+        self.assertEqual(offenders, [])
