@@ -1,5 +1,6 @@
 import io
 import json
+import re
 from datetime import timedelta
 from unittest import mock
 
@@ -571,6 +572,76 @@ class PracticeTestTests(AfterBaselineTestCase):
         self.user.subscriptions.all().delete()
         r = self.client.get(reverse("studypath:practice_test"))
         self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)
+
+
+class DashboardPracticeTestCardTests(TestCase):
+    """The dashboard's "Next timed practice test" card: a live link to the confirm popup only on
+    the student's scheduled test day, otherwise locked. Begin reuses the practice_test view
+    (PracticeTestTests above already covers that view's own behavior in depth)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="nt-card@example.com", password="studypath123")
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=baseline.baseline_exam(), target_score=25, weekly_study_hours=4,
+            exam_date=timezone.localdate() + timedelta(days=45),
+            weekly_availability={str(d): 90 for d in range(7)},
+        )
+        baseline.finish(baseline.start(cls.user, baseline.baseline_exam(), "short"))
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def set_test_day(self, weekday):
+        self.profile.practice_test_weekday = weekday
+        self.profile.save(update_fields=["practice_test_weekday"])
+
+    def nt_open_tag(self, page):
+        return re.search(r'<button[^>]*id="nt-open"[^>]*>', page.content.decode()).group()
+
+    def test_card_is_a_live_link_only_on_the_test_day(self):
+        exam = baseline.baseline_exam()
+        standard = baseline.plan(exam, "standard", self.user)
+        today = timezone.localdate().weekday()
+
+        self.set_test_day(today)
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertNotIn("disabled", self.nt_open_tag(page))
+        self.assertContains(page, 'id="nt-dialog"')
+        # The popup's numbers come from baseline.plan(), not hardcoded.
+        self.assertContains(page, f"{standard['questions']} questions")
+
+        self.set_test_day((today + 1) % 7)  # scheduled, but not today
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertIn("disabled", self.nt_open_tag(page))
+
+        self.profile.practice_test_weekday = None  # never scheduled
+        self.profile.save(update_fields=["practice_test_weekday"])
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertIn("disabled", self.nt_open_tag(page))
+
+    def test_free_tier_student_cannot_reach_the_dashboard_or_the_popups_target(self):
+        self.user.subscriptions.all().delete()
+        self.assertRedirects(self.client.get(reverse("studypath:dashboard")), reverse("studypath:payment"))
+        # Same gate the popup's own Begin button posts to, in case it's ever reached directly.
+        r = self.client.post(reverse("studypath:practice_test"), {"length": "standard"})
+        self.assertRedirects(r, reverse("studypath:dashboard"), fetch_redirect_response=False)
+
+    def test_begin_in_the_popup_starts_the_chosen_length(self):
+        self.set_test_day(timezone.localdate().weekday())
+        exam = baseline.baseline_exam()
+        for length in TestAttempt.Length.values:
+            expected_questions = baseline.plan(exam, length, self.user)["questions"]
+            r = self.client.post(reverse("studypath:practice_test"), {"length": length})
+            attempt = TestAttempt.objects.get(user=self.user, attempt_type=baseline.PRACTICE_TEST, completed_at__isnull=True)
+            self.assertRedirects(r, reverse("studypath:practice_test_exam", args=[attempt.id]))
+            self.assertEqual(attempt.length, length)
+            self.assertEqual(attempt.question_count, expected_questions)
+            baseline.finish(attempt)
 
 
 class LogEditTests(AfterBaselineTestCase):

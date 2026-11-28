@@ -170,8 +170,12 @@ def dashboard(request):
         return redirect(url)
     if request.user.about_you_done_at is None:
         return redirect("studypath:about_you")
+    exam = baseline_exam.baseline_exam()
     context = {
         "dashboard": _real_dashboard(request),
+        # Same lengths/counts the Practice page and baseline start page show; the practice-test
+        # confirm popup below reuses this instead of hardcoding question counts.
+        "practice_test_options": [baseline_exam.plan(exam, length, request.user) for length in TestAttempt.Length.values] if exam else [],
         "config": {
             # URLs contain a 0 where the session id goes; dashboard.js swaps it for the real id.
             "urls": {

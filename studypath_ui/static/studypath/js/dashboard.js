@@ -181,7 +181,19 @@
 
     $('nt-big').textContent = s.next_test.label;
     $('nt-small').textContent = 'Next timed practice test, ' + fmtMins(s.next_test.duration_minutes);
+    renderNextTest(s.next_test);
     renderScore(s.score);
+  }
+
+  /* Keeps the "Next timed practice test" card's clickable/locked state in sync with is_today,
+     in case a render happens (after finishing a session) while the card is on screen. The dialog
+     itself only exists in the DOM when the server had real length options to offer. */
+  var ntOpen = $('nt-open'), ntLock = $('nt-lock');
+  function renderNextTest(nt) {
+    if (!ntOpen) return;
+    var clickable = nt.is_today && !!$('nt-dialog');
+    ntOpen.disabled = !clickable;
+    ntLock.hidden = nt.is_today;
   }
 
   /* ----------------------------------------------- session (question) screen */
@@ -385,6 +397,20 @@
   $('act-info-btn').addEventListener('click', function () { info.showModal(); });
   $('act-info-x').addEventListener('click', function () { info.close(); });
   info.addEventListener('click', function (e) { if (e.target === info) info.close(); }); /* click on the dark backdrop */
+
+  /* Weekly timed practice test confirm pop-up. Begin is a real form submit to the practice_test
+     view (same one the Practice page and baseline start page use), so starting the test is
+     handled entirely server-side; nothing here duplicates that logic. */
+  var ntDialog = $('nt-dialog');
+  if (ntOpen && ntDialog) {
+    var ntForm = $('nt-form'), ntBegin = $('nt-begin');
+    ntOpen.addEventListener('click', function () { ntDialog.showModal(); });
+    ntForm.addEventListener('change', function (e) { if (e.target.name === 'length') ntBegin.disabled = false; });
+    $('nt-cancel').addEventListener('click', function () { ntDialog.close(); });
+    $('nt-dialog-x').addEventListener('click', function () { ntDialog.close(); });
+    ntDialog.addEventListener('click', function (e) { if (e.target === ntDialog) ntDialog.close(); }); /* click on the dark backdrop */
+    ntDialog.addEventListener('close', function () { if (!ntOpen.disabled) ntOpen.focus(); });
+  }
 
   render(state);
 })();

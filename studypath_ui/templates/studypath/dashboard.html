@@ -87,12 +87,16 @@
       </div>
     </section>
 
-    <section class="card count" aria-label="Next timed practice test">
-      <div class="tile" style="background: var(--orange-tint); color: var(--orange);"><svg class="ico"><use href="#i-clock"/></svg></div>
-      <div>
-        <div class="big" id="nt-big" style="color: var(--orange); font-size: 20px;"></div>
-        <div class="small" id="nt-small"></div>
-      </div>
+    <section class="card count nt-card{% if not dashboard.next_test.is_today %} is-locked{% endif %}" aria-label="Next timed practice test">
+      <button type="button" class="nt-trigger" id="nt-open" aria-haspopup="dialog" aria-controls="nt-dialog"
+        {% if not dashboard.next_test.is_today or not practice_test_options %}disabled{% endif %}>
+        <span class="tile" style="background: var(--orange-tint); color: var(--orange);"><svg class="ico"><use href="#i-clock"/></svg></span>
+        <span class="nt-text">
+          <span class="big" id="nt-big" style="color: var(--orange); font-size: 20px;"></span>
+          <span class="small" id="nt-small"></span>
+        </span>
+        <span class="nt-lock" id="nt-lock" aria-hidden="true"{% if dashboard.next_test.is_today %} hidden{% endif %}><svg class="ico"><use href="#i-lock"/></svg></span>
+      </button>
     </section>
 
     <section class="card" aria-labelledby="score-h">
@@ -175,6 +179,41 @@
     <p class="info-note">Test day rules and registration are on <a href="https://www.act.org" target="_blank" rel="noopener">act.org</a>. Numbers above follow ACT's current format.</p>
   </div>
 </dialog>
+
+{% if practice_test_options %}
+{# Weekly timed practice test confirm pop-up. Only reachable from the "Next timed practice test"
+   card above, and only on the student's scheduled test day. Submits straight to the same
+   practice_test view the Practice page's "Take a practice test" button and the baseline start
+   page already use, so the attempt is created and resumed exactly the same way. #}
+<dialog class="info-dlg" id="nt-dialog" aria-labelledby="nt-dialog-h">
+  <form method="post" action="{% url 'studypath:practice_test' %}" id="nt-form">
+    {% csrf_token %}
+    <div class="info-head">
+      <h2 id="nt-dialog-h">Weekly timed practice test</h2>
+      <button type="button" class="info-x" id="nt-dialog-x" aria-label="Cancel">&times;</button>
+    </div>
+    <div class="info-body">
+      <fieldset class="bx-opts">
+        <legend>How long do you want this test to be?</legend>
+        {% for o in practice_test_options %}
+          <label class="bx-opt">
+            <input type="radio" name="length" value="{{ o.length }}" required>
+            <span class="bx-card">
+              <span class="bx-title">{{ o.label }}</span>
+              <span class="bx-meta">{{ o.questions }} questions &middot; {{ o.minutes }} min</span>
+            </span>
+          </label>
+        {% endfor %}
+      </fieldset>
+      <p class="info-note">This test is timed and works like the real ACT: once you press Begin, the clock starts and you can't go back or restart it.</p>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end;padding:0 20px 20px">
+      <button type="button" class="btn-out" id="nt-cancel" style="flex:none">Cancel</button>
+      <button type="submit" class="l-btn" id="nt-begin" disabled>Begin</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 {% endblock %}

@@ -136,12 +136,15 @@ def _test_minutes(profile):
 
 
 def _next_test(profile, today):
+    """`is_today` is the single source of truth for whether the dashboard's practice-test card
+    is clickable today; the template and JS both read it instead of re-deriving it."""
     if profile.practice_test_weekday is None:
-        return {"label": "Not scheduled", "duration_minutes": _test_minutes(profile)}, None
+        return {"label": "Not scheduled", "duration_minutes": _test_minutes(profile), "is_today": False}, None
     ahead = (profile.practice_test_weekday - today.weekday()) % 7
     day = today + timedelta(days=ahead)
     label = "Today" if ahead == 0 else DAY_NAMES[day.weekday()]
-    return {"label": f"{label}, {day.strftime('%b')} {day.day}", "duration_minutes": _test_minutes(profile)}, day
+    return {"label": f"{label}, {day.strftime('%b')} {day.day}", "duration_minutes": _test_minutes(profile),
+            "is_today": ahead == 0}, day
 
 
 def _focus_section(plan):
