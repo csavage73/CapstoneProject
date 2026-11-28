@@ -789,6 +789,8 @@
         <button type="button" class="switch" id="sci" role="switch" aria-checked="true" aria-labelledby="sci-t"></button>
       </div>
       <div class="note" id="sci-note" hidden></div>
+      {# Persistent, not just the toggle's one-time note above: shown on every load while it's true. #}
+      {% if science_needs_data %}<div class="note">Science has no test results yet, so its study time is based on an assumed average score.</div>{% endif %}
       <div class="actions"><button type="button" class="startbtn" id="plan-save" disabled>Update my plan</button><span class="msg" id="plan-m" role="status"></span></div>
       {{ plan_init|json_script:"sp-plan-init" }}
     </section>
@@ -953,7 +955,7 @@
   var planSave = $('plan-save'), goal = PLAN_INIT.hours;
   function planDirty() { planSave.disabled = !planValid(); $('plan-m').textContent = ''; }
   function planValid() {
-    var ok = true, hi = $('hi'), lo = hi, d = $('date');
+    var ok = true, hi = $('hi'), lo = $('lo'), d = $('date');
     var min = new Date(); min.setDate(min.getDate() + 7);
     d.removeAttribute('aria-invalid'); lo.removeAttribute('aria-invalid'); hi.removeAttribute('aria-invalid');
     $('date-m').textContent = ''; $('date-m').className = 'msg'; $('score-m').textContent = ''; $('score-m').className = 'msg';
@@ -986,7 +988,7 @@
     sci.setAttribute('aria-checked', String(on));
     var n = $('sci-note'); n.hidden = false;
     n.textContent = on
-      ? 'Science will be added to your plan. Your weekly hours are shared across four sections, and you can take the Science part of the diagnostic if you have not yet.'
+      ? "Science will be added to your plan. If your diagnostic didn't include it, StudyPath starts it from an average level and does not update it from later practice."
       : 'Science will be removed from your plan. Your weekly hours are shared across English, Math and Reading, and your composite score is not affected.';
     planChanged();
   });
@@ -1288,15 +1290,27 @@
   });
   avd.addEventListener('click', function (e) { if (e.target === avd) avd.close(); });
 
-  var pwd = $('pw-dlg');
+  var pwd = $('pw-dlg'), PW_URL = '{% url "studypath:change_password" %}';
   $('pw').addEventListener('click', function () { $('pw1').value = $('pw2').value = $('pw3').value = ''; $('pw-m').textContent = ''; pwd.showModal(); });
   $('pw-cancel').addEventListener('click', function () { pwd.close(); });
   $('pw-save').addEventListener('click', function () {
     var m = $('pw-m'); m.className = 'msg bad';
     if (!$('pw1').value) { m.textContent = 'Enter your current password.'; return; }
-    if ($('pw2').value.length < 8) { m.textContent = 'Use at least 8 characters.'; return; }
+    if (!$('pw2').value) { m.textContent = 'Enter a new password.'; return; }
     if ($('pw2').value !== $('pw3').value) { m.textContent = 'The new passwords do not match.'; return; }
-    pwd.close(); toast('Password updated. (Mockup)');
+    fetch(PW_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': CSRF },
+      body: 'old_password=' + encodeURIComponent($('pw1').value) + '&new_password1=' + encodeURIComponent($('pw2').value) +
+        '&new_password2=' + encodeURIComponent($('pw3').value),
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      if (r.ok) { pwd.close(); toast('Password updated.'); return; }
+      var errors = r.data.errors || {};
+      var first = errors.old_password || errors.new_password2 || errors.new_password1;
+      m.textContent = (first && first[0]) || 'Could not update your password. Please try again.';
+    }).catch(function () { m.textContent = 'Could not update your password. Please try again.'; });
   });
 
   /* Delete account dialog */

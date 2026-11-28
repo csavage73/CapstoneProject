@@ -78,10 +78,6 @@ def history(user):
         {"name": name, "score": score, "percent": round(100 * (score - low) / (high - low))}
         for name, score in zip(columns, latest["sections"]) if score is not None
     ]
-    if latest_sections:
-        lowest = min(s["score"] for s in latest_sections)
-        for s in latest_sections:
-            s["lowest"] = s["score"] == lowest
 
     topics = (
         PracticeScore.objects.filter(user=user, test_attempt__exam=exam, topic__isnull=False)

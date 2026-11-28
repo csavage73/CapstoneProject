@@ -136,7 +136,7 @@ class BaselineExamTests(TestCase):
         self.assertEqual(result["correct"], right)
         scaled = {s["name"]: s["scaled"] for s in result["sections"]}
         self.assertEqual(scaled, {"English": 36, "Math": 36, "Reading": 1, "Science": 1})
-        self.assertEqual(attempt.score, 19)  # (36 + 36 + 1 + 1) / 4 = 18.5, rounded up
+        self.assertEqual(attempt.score, 24)  # (36 + 36 + 1) / 3 = 24.33: Science is excluded from the composite
         # Finished students who haven't paid land on the payment page, not the baseline again.
         self.assertRedirects(self.client.get(reverse("studypath:dashboard")),
                              reverse("studypath:payment"))
@@ -181,6 +181,25 @@ class BaselineExamTests(TestCase):
         self.assertEqual(overview["weakest"]["name"], result["weakest"]["name"])
         self.assertNotContains(page, "Biggest focus")  # no label on a tie
         self.assertContains(page, "Your first week")
+
+    def test_composite_excludes_science_even_when_all_four_sections_are_taken(self):
+        """The real ACT's composite is English, Math and Reading only (see the dashboard's ACT
+        Info popup); Science gets its own score but never moves it."""
+        attempt = baseline.start(self.user, baseline.baseline_exam(), "short")
+        # Every non-Science question right, every Science question wrong, so a composite that
+        # still averaged Science in would visibly differ from one that doesn't.
+        for r in attempt.responses.select_related("question__exam_section"):
+            if r.question.exam_section.name != "Science":
+                baseline.save_answer(attempt, r.question_id, r.question.choices.get(is_correct=True).id)
+        baseline.finish(attempt)
+        attempt.refresh_from_db()
+        result = baseline.results(attempt)
+        scaled = {s["name"]: s["scaled"] for s in result["sections"]}
+        self.assertIn("Science", scaled)  # Science still gets its own score...
+        self.assertLess(scaled["Science"], scaled["English"])  # ...and it's the low one, so it would show if included
+        non_science = [s["scaled"] for s in result["sections"] if s["name"] != "Science"]
+        self.assertEqual(result["composite"], int(sum(non_science) / len(non_science) + 0.5))
+        self.assertEqual(attempt.score, result["composite"])  # the saved score matches, same as always
 
     def test_finishing_twice_saves_scores_once(self):
         attempt = self.start("short")
@@ -411,6 +430,20 @@ class WithoutScienceTests(TestCase):
         plan = weekly_plan.active_plan(self.user)
         self.assertTrue(plan.tasks.exists())
         self.assertFalse(plan.tasks.filter(exam_section=self.science).exists())
+
+    def test_composite_is_unaffected_when_science_is_off(self):
+        attempt = baseline.start(self.user, self.exam, "short")
+        responses = list(attempt.responses.select_related("question"))
+        for r in responses[:2]:  # a couple right, not a clean sweep, so the average isn't trivial
+            baseline.save_answer(attempt, r.question_id, r.question.choices.get(is_correct=True).id)
+        baseline.finish(attempt)
+        attempt.refresh_from_db()
+        result = baseline.results(attempt)
+        self.assertEqual({s["name"] for s in result["sections"]}, {"English", "Math", "Reading"})
+        # No Science section exists to exclude, so this is exactly the plain average, as before.
+        self.assertEqual(result["composite"],
+                          int(sum(s["scaled"] for s in result["sections"]) / len(result["sections"]) + 0.5))
+        self.assertEqual(attempt.score, result["composite"])
 
     def test_drills_leave_out_science(self):
         menu = practice.drill_menu(self.user, self.exam)

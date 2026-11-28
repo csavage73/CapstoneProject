@@ -217,6 +217,16 @@ def latest_scores(user, exam):
     return list(PracticeScore.objects.filter(user=user, test_attempt_id=latest, exam_section__isnull=False))
 
 
+def has_science_data(user, exam):
+    """Whether the student's latest scores (see latest_scores) actually include a Science
+    result, rather than Science having been turned on after a baseline that didn't cover it.
+    The one place that decides this, so templates and views don't each re-derive it."""
+    science_id = exam.sections.filter(name="Science").values_list("id", flat=True).first()
+    if science_id is None:
+        return False
+    return any(s.exam_section_id == science_id for s in latest_scores(user, exam))
+
+
 def study_sections(user, exam):
     """The sections of `exam` this student studies (StudyProfile.sections): all of them,
     without Science for students taking the ACT without it. Every section when they have no
@@ -280,6 +290,17 @@ def build_week_plan(user, start=None):
 
 def active_plan(user):
     return StudyPlan.objects.filter(user=user, status=StudyPlan.Status.ACTIVE).first()
+
+
+def current_plan(user):
+    """The active plan, rebuilt (replacing it) when there isn't one yet or this week has
+    already ended, so every caller sees a plan that actually covers today. The one place that
+    decides this, so pages don't each re-derive it (or forget to)."""
+    today = timezone.localdate()
+    plan = active_plan(user)
+    if plan is None or plan.end_date < today:
+        plan = build_week_plan(user) or plan
+    return plan
 
 
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]

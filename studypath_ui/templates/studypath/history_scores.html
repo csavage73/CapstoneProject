@@ -57,7 +57,13 @@
             {% for s in h.latest_sections %}
               <li>
                 <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.score }}</span></div>
-                <div class="bar{% if s.lowest %} hs-low{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
+                {% comment %}
+                Same fixed section colors as the dashboard path's dots and the Practice page's
+                section cards: English green (the bar's own default), Math blue, Reading
+                orange, Science purple. The bar's length is still the score; the name label
+                next to it is what actually identifies the section.
+                {% endcomment %}
+                <div class="bar{% if s.name == "Math" %} blue{% elif s.name == "Reading" %} orange{% elif s.name == "Science" %} purple{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
               </li>
             {% endfor %}
           </ul>
