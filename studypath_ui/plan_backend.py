@@ -38,11 +38,7 @@ def _profile(user):
 
 def _plan(user):
     """The active plan, rebuilt when this week's plan has run out (or none exists yet)."""
-    today = timezone.localdate()
-    plan = weekly_plan.active_plan(user)
-    if plan is None or plan.end_date < today:
-        plan = weekly_plan.build_week_plan(user) or plan
-    return plan
+    return weekly_plan.current_plan(user)
 
 
 def _play(request):

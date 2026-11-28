@@ -30,6 +30,8 @@ urlpatterns = [
     path("log/save/", views.log_save, name="log_save"),
     path("log/edit/", views.log_edit, name="log_edit"),
     path("profile/", views.profile, name="profile"),
+    path("profile/mood-checkin/", views.save_mood_checkin, name="save_mood_checkin"),
+    path("profile/password/", views.ProfilePasswordChangeView.as_view(), name="change_password"),
     path("chat/", views.chat, name="chat"),
 
     # ---- JSON API used by the dashboard (see DATA_CONTRACT.md) ----

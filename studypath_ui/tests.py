@@ -1,5 +1,6 @@
 import io
 import json
+import pathlib
 import re
 from datetime import timedelta
 from unittest import mock
@@ -18,7 +19,7 @@ from catalog.models import Question, Topic
 from planning import weekly_plan
 from planning.models import StudyPlan, StudyProfile, StudyTask
 from progress import score_history
-from progress.models import StudyLog
+from progress.models import PracticeScore, StudyLog
 from support import dewey
 from support.models import SupportMessage
 
@@ -413,6 +414,56 @@ class MergedGateTests(AfterBaselineTestCase):
                                  fetch_redirect_response=False, msg_prefix=name)
 
 
+class ChangePasswordTests(TestCase):
+    """The Profile page's "Change password" dialog, backed by Django's PasswordChangeView."""
+
+    def setUp(self):
+        self.password = "Cedar!River42Moon"
+        self.user = User.objects.create_user(email="pw-change@example.com", password=self.password)
+        self.client.force_login(self.user)
+
+    def change(self, old, new1, new2):
+        return self.client.post(reverse("studypath:change_password"), {
+            "old_password": old, "new_password1": new1, "new_password2": new2,
+        })
+
+    def still_logged_in(self):
+        # Home forwards an authenticated user to the dashboard and anyone else to login, so this
+        # is a real check of request.user.is_authenticated, not just a leftover session key.
+        self.assertRedirects(self.client.get(reverse("home")), reverse("studypath:dashboard"),
+                             fetch_redirect_response=False)
+
+    def test_wrong_current_password_is_rejected(self):
+        response = self.change("WrongPassword!1", "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("old_password", response.json()["errors"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.password))
+
+    def test_mismatched_new_passwords_are_rejected(self):
+        response = self.change(self.password, "NewSecret!99Moon", "Different!99Moon")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("new_password2", response.json()["errors"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.password))
+
+    def test_correct_change_works_and_keeps_the_user_logged_in(self):
+        response = self.change(self.password, "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"saved": True})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewSecret!99Moon"))
+        self.still_logged_in()
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.change(self.password, "NewSecret!99Moon", "NewSecret!99Moon")
+        self.assertEqual(response.status_code, 302)
+
+    def test_get_is_not_allowed(self):
+        self.assertEqual(self.client.get(reverse("studypath:change_password")).status_code, 405)
+
+
 class RealPlanTests(TestCase):
     """The dashboard, study plan and profile pages show the student's own onboarding answers
     and their real weekly plan, not the old demo student."""
@@ -483,6 +534,113 @@ class RealPlanTests(TestCase):
         self.assertEqual(s["exam"]["date"], new_date.isoformat())
         self.assertEqual(s["score"]["target_low"], 28)  # target 30 - TARGET_BAND
         self.assertEqual(s["week"]["goal_minutes"], 300)
+
+
+class ScienceNoticeTests(TestCase):
+    """The persistent "Science has no test results yet" notice, on Profile and the Study plan
+    page: shown only while Science is on and the student's latest scores don't cover it."""
+
+    NOTICE = "Science has no test results yet, so its study time is based on an assumed average score."
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="sci-notice@example.com", password="studypath123")
+        cls.exam = baseline.baseline_exam()
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=25, weekly_study_hours=4,
+            exam_date=timezone.localdate() + timedelta(days=45),
+            weekly_availability={str(d): 90 for d in range(7)}, include_science=False,
+        )
+        cls.attempt = baseline.start(cls.user, cls.exam, "short")
+        baseline.finish(cls.attempt)  # taken with Science off: no Science PracticeScore rows at all
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def set_science(self, on):
+        # Mirrors "Update my plan": the toggle and a plan rebuild happen together.
+        self.profile.include_science = on
+        self.profile.save(update_fields=["include_science"])
+        weekly_plan.build_week_plan(self.user)
+
+    def assertNoticeOn(self, expected):
+        assertion = self.assertContains if expected else self.assertNotContains
+        assertion(self.client.get(reverse("studypath:profile")), self.NOTICE)
+        assertion(self.client.get(reverse("studypath:plan")), self.NOTICE)
+
+    def test_hidden_when_science_is_off(self):
+        self.assertNoticeOn(False)
+
+    def test_shown_when_science_is_on_with_no_science_data(self):
+        self.set_science(True)
+        self.assertNoticeOn(True)
+
+    def test_hidden_once_the_latest_attempt_covers_science(self):
+        self.set_science(True)
+        section = self.exam.sections.get(name="Science")
+        PracticeScore.objects.create(user=self.user, exam_section=section, score=5, max_score=8,
+                                     test_attempt=self.attempt)
+        self.assertNoticeOn(False)
+
+
+class StudyPlanFutureWeeksTests(TestCase):
+    """The Study plan page: self-heals an expired plan the same way the dashboard does, and
+    future weeks that only have the timed-test row say sessions aren't added yet."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_act", stdout=io.StringIO())
+        cls.user = User.objects.create_user(email="plan-future@example.com", password="studypath123")
+        cls.exam = baseline.baseline_exam()
+        cls.profile = StudyProfile.objects.create(
+            user=cls.user, exam=cls.exam, target_score=30, weekly_study_hours=6,
+            exam_date=timezone.localdate() + timedelta(days=60),
+            weekly_availability={str(d): 90 for d in range(6)},  # Mon-Sat free, Sunday is not
+            practice_test_weekday=6,  # Sunday: never one of the free study days above
+        )
+        baseline.finish(baseline.start(cls.user, cls.exam, "short"))  # also builds the first plan
+        give_pro(cls.user)
+        cls.user.about_you_done_at = timezone.now()
+        cls.user.save(update_fields=["about_you_done_at"])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_visiting_after_the_plan_expired_rebuilds_it_with_no_missed_tasks(self):
+        old = weekly_plan.build_week_plan(self.user, start=timezone.localdate() - timedelta(days=30))
+        self.assertTrue(old.tasks.exists())
+
+        page = self.client.get(reverse("studypath:plan"))
+        self.assertEqual(page.status_code, 200)
+
+        fresh = weekly_plan.active_plan(self.user)
+        self.assertNotEqual(fresh.id, old.id)
+        self.assertEqual(fresh.start_date, timezone.localdate())
+        old.refresh_from_db()
+        self.assertEqual(old.status, StudyPlan.Status.ARCHIVED)
+
+        statuses = {r["status"] for w in page.context["plan_json"]["weeks"] for r in w["rows"]}
+        self.assertNotIn("Missed", statuses)
+
+    def test_future_week_with_only_the_test_row_gets_the_new_line_current_week_does_not(self):
+        page = self.client.get(reverse("studypath:plan"))
+        data = page.context["plan_json"]
+
+        current = data["weeks"][data["current"]]
+        self.assertTrue(any(not r["test"] for r in current["rows"]), current)  # real sessions this week
+
+        future = next(w for w in data["weeks"][data["current"] + 1:] if w["rows"])
+        self.assertTrue(all(r["test"] for r in future["rows"]), future)  # only the test row, no sessions
+
+        # The page renders both weeks' schedules client-side from this same data (plan.html's
+        # show()), so this is the exact condition it branches on: the current week's row list
+        # has a real session (the old message's own check, left untouched, wouldn't even fire
+        # here since rows.length isn't 0 either way), while the future week's doesn't.
+        self.assertContains(page, "Study sessions for this week are added when the week starts.")
 
 
 class PracticeTestTests(AfterBaselineTestCase):
@@ -697,6 +855,63 @@ class DashboardPracticeTestCardTests(TestCase):
             baseline.finish(attempt)
 
 
+class MoodCheckinTests(AfterBaselineTestCase):
+    """The Profile page's "Ask how I'm feeling when I log my day" switch, and what it gates on
+    the Log page."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+        self.profile = StudyProfile.objects.get(user=self.user, is_active=True)
+
+    def set_mood_checkin(self, on):
+        return self.client.post(reverse("studypath:save_mood_checkin"), json.dumps({"ask_mood": on}),
+                                content_type="application/json")
+
+    def test_toggle_saves(self):
+        self.assertTrue(self.profile.ask_mood)  # default
+        r = self.set_mood_checkin(False)
+        self.assertEqual(r.json(), {"saved": True, "ask_mood": False})
+        self.profile.refresh_from_db()
+        self.assertFalse(self.profile.ask_mood)
+        self.set_mood_checkin(True)
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.ask_mood)
+
+    def test_log_page_shows_the_mood_question_only_when_on(self):
+        page = self.client.get(reverse("studypath:log"))
+        self.assertContains(page, "How are you feeling?")
+        self.assertContains(page, 'id="mood-switch"')
+        self.assertContains(page, 'type="radio" name="mood"')
+
+        self.set_mood_checkin(False)
+        page = self.client.get(reverse("studypath:log"))
+        self.assertNotContains(page, 'id="mood-switch"')
+        self.assertNotContains(page, 'type="radio" name="mood"')
+        self.assertContains(page, "Mood check-ins are off.")
+
+    def test_logging_with_it_off_saves_fine(self):
+        self.set_mood_checkin(False)
+        plan = weekly_plan.active_plan(self.user)
+        current = next(s for s in real_sessions.session_items(plan, timezone.localdate()) if s["status"] == "current")
+        r = self.client.post(reverse("studypath:log_save"), json.dumps({
+            "tasks": [current["id"]], "off_plan": False, "status": "done", "minutes": current["minutes"],
+            "mood": None, "notes": "",
+        }), content_type="application/json")
+        self.assertEqual(r.json(), {"ok": True})
+        log = StudyLog.objects.get(user=self.user, study_task_id=current["id"])
+        self.assertIsNone(log.mood_rating)
+
+    def test_pages_that_read_mood_rating_still_load(self):
+        self.set_mood_checkin(False)
+        StudyLog.objects.create(
+            user=self.user, exam_section=self.profile.exam.sections.first(),
+            actual_duration_minutes=20, mood_rating=None,
+        )
+        self.assertEqual(self.client.get(reverse("studypath:log")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("studypath:history")).status_code, 200)
+
+
 class LogEditTests(AfterBaselineTestCase):
     """log_edit: changing what was logged today, and only today (studypath_ui/views.py)."""
 
@@ -855,3 +1070,30 @@ class FeedbackTests(AfterBaselineTestCase):
                              content_type="application/json")
         self.assertRedirects(r, reverse("login") + "?next=" + url, fetch_redirect_response=False)
         self.assertFalse(SupportMessage.objects.exists())
+
+
+class TemplateCommentTests(SimpleTestCase):
+    """Django's {# ... #} comment tag only comments out its own line: anything after the first
+    newline inside one prints as literal page text instead of being hidden. {% comment %} ...
+    {% endcomment %} has no such limit, so use that for anything longer than one line."""
+
+    def test_every_hash_comment_closes_on_the_same_line(self):
+        templates_dir = pathlib.Path(__file__).resolve().parent / "templates"
+        offenders = []
+        for path in sorted(templates_dir.rglob("*.html")):
+            text = path.read_text(encoding="utf-8")
+            pos = 0
+            while True:
+                start = text.find("{#", pos)
+                if start == -1:
+                    break
+                end = text.find("#}", start + 2)
+                line = text.count("\n", 0, start) + 1
+                rel = path.relative_to(templates_dir)
+                if end == -1:
+                    offenders.append(f"{rel}:{line}: {{# is never closed with #}}")
+                    break
+                if "\n" in text[start:end]:
+                    offenders.append(f"{rel}:{line}: {{# ... #}} spans multiple lines (use {{% comment %}})")
+                pos = end + 2
+        self.assertEqual(offenders, [])

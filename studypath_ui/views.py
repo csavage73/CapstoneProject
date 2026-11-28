@@ -12,10 +12,11 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import PasswordChangeView
 from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -313,6 +314,24 @@ def about(request):
     return JsonResponse({"saved": True})
 
 
+@login_required
+@require_POST
+def save_mood_checkin(request):
+    """Profile page's "Ask how I'm feeling when I log my day" switch. Just a prompt preference:
+    saved on the active StudyProfile, and carried forward whenever "Update my plan" rebuilds it
+    (see weekly_plan.save_profile) since this form never asks about it."""
+    try:
+        data = _body(request)
+    except _BadRequest as e:
+        return _bad(str(e))
+    profile = StudyProfile.objects.filter(user=request.user, is_active=True).first()
+    if profile is None:
+        return _bad("Finish onboarding first.")
+    profile.ask_mood = bool(data.get("ask_mood"))
+    profile.save(update_fields=["ask_mood"])
+    return JsonResponse({"saved": True, "ask_mood": profile.ask_mood})
+
+
 SECTION_COLORS = {
     "English": "var(--green)", "Math": "var(--blue)",
     "Reading": "var(--orange)", "Science": "var(--purple)",
@@ -402,6 +421,7 @@ def _plan_data(study_plan):
         "test_day": DAY_NAMES[profile.practice_test_weekday] if profile.practice_test_weekday is not None else "Not set",
         "bubble": (f"{focus} is your biggest focus, so it shows up most often. I'll keep adjusting as you log."
                    if focus else "I'll keep adjusting your plan as you log your sessions."),
+        "science_needs_data": profile.include_science and not weekly_plan.has_science_data(profile.user, profile.exam),
     }
     current = min(max((today - start).days // 7, 0), n_weeks - 1)
     return header, {"weeks": weeks, "sections": sections, "current": current}
@@ -409,7 +429,7 @@ def _plan_data(study_plan):
 
 @pro_required
 def plan(request):
-    study_plan = weekly_plan.active_plan(request.user)
+    study_plan = weekly_plan.current_plan(request.user)
     if study_plan is None:
         return redirect("studypath:onboarding")
     header, data = _plan_data(study_plan)
@@ -537,6 +557,8 @@ def log(request):
     study_plan = weekly_plan.active_plan(request.user)
     today = timezone.localdate()
     tasks, sections, today_total = [], [], 0
+    profile = StudyProfile.objects.filter(user=request.user, is_active=True).first()
+    ask_mood = profile.ask_mood if profile else True
     if study_plan:
         every = list(study_plan.tasks.select_related("exam_section", "topic"))
         sessions = real_sessions.session_items(study_plan, today)
@@ -554,7 +576,9 @@ def log(request):
         for t in every:
             seen.setdefault(t.exam_section_id, t.exam_section.name)
         sections = [{"id": i, "name": n} for i, n in seen.items()]
-    return render(request, "studypath/log.html", {"tasks": tasks, "off_sections": sections, "today": today, "today_total": today_total})
+    return render(request, "studypath/log.html", {
+        "tasks": tasks, "off_sections": sections, "today": today, "today_total": today_total, "ask_mood": ask_mood,
+    })
 
 
 @pro_required
@@ -679,7 +703,8 @@ def profile(request):
         return guard
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
-           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True}}
+           "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True},
+           "ask_mood": True, "science_needs_data": False}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
@@ -689,8 +714,25 @@ def profile(request):
             "plan_hours": hours, "plan_test_day": sp.practice_test_weekday,
             "plan_init": {"exam": sp.exam.code, "hours": float(hours), "availability": sp.weekly_availability or {},
                           "science": sp.include_science},
+            "ask_mood": sp.ask_mood,
+            "science_needs_data": sp.include_science and not weekly_plan.has_science_data(request.user, sp.exam),
         })
     return render(request, "studypath/profile.html", ctx)
+
+
+class ProfilePasswordChangeView(PasswordChangeView):
+    """Backs the Profile page's "Change password" dialog. Only ever POSTed to (via fetch from
+    that dialog, already rendered server-side in profile.html), so there's no template to GET
+    and no separate page: success and errors both come back as JSON for the dialog to show."""
+    http_method_names = ["post"]
+    success_url = reverse_lazy("studypath:profile")  # never actually redirected to; just needs to resolve
+
+    def form_valid(self, form):
+        super().form_valid(form)  # saves the new password and keeps the current session logged in
+        return JsonResponse({"saved": True})
+
+    def form_invalid(self, form):
+        return JsonResponse({"errors": form.errors}, status=400)
 
 
 FEEDBACK_TOPICS = (

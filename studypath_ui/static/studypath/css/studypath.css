@@ -255,6 +255,8 @@
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--green); transition: width .4s ease; }
   .bar i::after { content: ""; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.35); }
   .bar.blue i { background: var(--blue); }
+  .bar.orange i { background: var(--orange); }
+  .bar.purple i { background: var(--purple); }
   .goal-note { margin-top: 10px; font-size: 13.5px; color: var(--ink-soft); }
 
   .count { display: flex; align-items: center; gap: 14px; }
