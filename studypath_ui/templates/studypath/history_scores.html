@@ -13,23 +13,8 @@
     <nav class="hs-tabs" aria-label="History view">
       <a href="{% url 'studypath:history' %}">Calendar</a>
       <a href="{% url 'studypath:history_scores' %}" aria-current="page">Test scores</a>
+      <a href="{% url 'studypath:history_study_time' %}">Study time</a>
     </nav>
-
-    <section class="card bx-break">
-      <h2>Study time by subject</h2>
-      {% if not study_time %}
-        <p class="goal-note">No study time logged yet. Finish a session and it will show up here.</p>
-      {% else %}
-        <ul>
-          {% for s in study_time %}
-            <li>
-              <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.label }}</span></div>
-              <div class="bar{% if s.name == "Math" %} blue{% elif s.name == "Reading" %} orange{% elif s.name == "Science" %} purple{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
-            </li>
-          {% endfor %}
-        </ul>
-      {% endif %}
-    </section>
 
     {% if not h.tests %}
       <section class="card">

@@ -542,6 +542,12 @@
 .hs-table th { color: var(--ink-soft); font-size: 14px; }
 .hs-table .c { text-align: center; }
 
+/* ---- History: Study time tab (history_study_time.html) ---- */
+.st-chart { display: flex; align-items: flex-end; gap: 6px; height: 140px; margin-top: 16px; overflow-x: auto; }
+.st-bar-col { flex: 1; min-width: 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.st-bar { width: 100%; max-width: 28px; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--blue); }
+.st-bar-label { margin-top: 6px; color: var(--ink-soft); font-size: 11px; font-weight: 700; white-space: nowrap; }
+
 /* ---- Baseline results: "Your plan is ready" (moved from onboarding's plan screen) ---- */
 .pr { margin-top: 16px; }
 .pr-head { display: flex; align-items: center; gap: 16px; }

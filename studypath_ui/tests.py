@@ -249,6 +249,22 @@ class HistoryScoresTests(AfterBaselineTestCase):
         self.assertContains(self.client.get(reverse("studypath:history")), reverse("studypath:history_scores"))
         self.assertContains(self.client.get(reverse("studypath:history_scores")), reverse("studypath:history"))
 
+
+class HistoryStudyTimeTests(AfterBaselineTestCase):
+    """The History page's "Study time" tab: minutes by subject and over time (studypath_ui/
+    views.py:history_study_time, progress/score_history.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.finish_signup()
+
+    def test_all_three_tabs_link_to_each_other(self):
+        urls = [reverse(f"studypath:{n}") for n in ("history", "history_scores", "history_study_time")]
+        for name in ("history", "history_scores", "history_study_time"):
+            page = self.client.get(reverse(f"studypath:{name}"))
+            for url in urls:
+                self.assertContains(page, url)
+
     def test_study_time_by_subject_totals(self):
         profile = StudyProfile.objects.get(user=self.user, is_active=True)
         exam = profile.exam
@@ -258,7 +274,7 @@ class HistoryScoresTests(AfterBaselineTestCase):
         StudyLog.objects.create(user=self.user, exam_section=reading, actual_duration_minutes=60)
         StudyLog.objects.create(user=self.user, exam_section=science, actual_duration_minutes=45)
 
-        page = self.client.get(reverse("studypath:history_scores"))
+        page = self.client.get(reverse("studypath:history_study_time"))
         by_name = {s["name"]: s for s in page.context["study_time"]}
         self.assertEqual(by_name["Math"]["label"], "2 hrs")
         self.assertEqual(by_name["Reading"]["label"], "1 hr")
@@ -272,16 +288,48 @@ class HistoryScoresTests(AfterBaselineTestCase):
         # Turning Science off hides it from the totals and percentages, same as the plan does.
         profile.include_science = False
         profile.save(update_fields=["include_science"])
-        study_time = self.client.get(reverse("studypath:history_scores")).context["study_time"]
+        study_time = self.client.get(reverse("studypath:history_study_time")).context["study_time"]
         self.assertEqual({s["name"] for s in study_time}, {"Math", "Reading"})
         by_name = {s["name"]: s for s in study_time}
         self.assertEqual(by_name["Math"]["percent"], 67)    # 120 of 180, Science excluded
         self.assertEqual(by_name["Reading"]["percent"], 33)
 
-    def test_study_time_empty_state(self):
-        page = self.client.get(reverse("studypath:history_scores"))
+    def test_empty_state_when_no_logs_in_range(self):
+        page = self.client.get(reverse("studypath:history_study_time"))
         self.assertEqual(page.context["study_time"], [])
-        self.assertContains(page, "No study time logged yet.")
+        self.assertEqual(page.context["timeline"], [])
+        self.assertContains(page, "No study time logged in this range")
+
+    def test_range_filter_excludes_logs_outside_the_window(self):
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        math = profile.exam.sections.get(name="Math")
+        StudyLog.objects.create(user=self.user, exam_section=math, actual_duration_minutes=30)
+        old = StudyLog.objects.create(user=self.user, exam_section=math, actual_duration_minutes=90)
+        old.completed_at = timezone.now() - timedelta(days=45)
+        old.save(update_fields=["completed_at"])
+
+        page30 = self.client.get(reverse("studypath:history_study_time"), {"range": 30})
+        self.assertEqual({s["name"]: s["label"] for s in page30.context["study_time"]}, {"Math": "30m"})
+
+        page60 = self.client.get(reverse("studypath:history_study_time"), {"range": 60})
+        self.assertEqual({s["name"]: s["label"] for s in page60.context["study_time"]}, {"Math": "2 hrs"})
+
+    def test_timeline_buckets_daily_for_short_ranges_and_weekly_for_long_ones(self):
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        math = profile.exam.sections.get(name="Math")
+        StudyLog.objects.create(user=self.user, exam_section=math, actual_duration_minutes=30)
+
+        page7 = self.client.get(reverse("studypath:history_study_time"), {"range": 7})
+        timeline7 = page7.context["timeline"]
+        self.assertEqual(len(timeline7), 7)
+        # Every bucket label names a month, not just a bare day number, so it reads as a date.
+        self.assertTrue(all(b["label"][:3].isalpha() for b in timeline7), timeline7)
+        self.assertContains(page7, 'class="st-chart"')
+        self.assertContains(page7, 'class="st-bar-col"')
+
+        timeline60 = self.client.get(reverse("studypath:history_study_time"), {"range": 60}).context["timeline"]
+        self.assertLess(len(timeline60), 60)
+        self.assertEqual(sum(b["minutes"] for b in timeline60), 30)
 
 
 class DrillApiTests(AfterBaselineTestCase):
