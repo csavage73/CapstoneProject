@@ -16,6 +16,15 @@ from catalog.models import AnswerChoice, Exam, ExamSection, Passage, Question, T
 
 DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "act_sample_questions.json"
 
+# A prompt that was typo-fixed after already being seeded elsewhere: maps its old wording to the
+# new one so a rerun renames the existing row instead of creating a duplicate under the new text.
+RENAMED_PROMPTS = {
+    "Choose the best replacement for the bracketed word.\n\n"
+    "The comittee of scientists [have] reached a unamimous conclusion.":
+        "Choose the best replacement for the bracketed word.\n\n"
+        "The committee of scientists [have] reached a unanimous conclusion.",
+}
+
 
 class Command(BaseCommand):
     help = "Load the ACT exam and its question bank."
@@ -46,6 +55,13 @@ class Command(BaseCommand):
                 topic, _ = Topic.objects.get_or_create(exam_section=section, name=q["topic"])
                 passage = passages[q["passage"]] if q.get("passage") else None
                 explanation = q.get("explanation", "")
+                old_prompt = next(
+                    (old for old, new in RENAMED_PROMPTS.items() if new == q["text"]), None
+                )
+                if old_prompt:
+                    Question.objects.filter(
+                        exam_section=section, prompt_text=old_prompt
+                    ).update(prompt_text=q["text"])
                 question, created = Question.objects.get_or_create(
                     exam_section=section, prompt_text=q["text"],
                     defaults={"topic": topic, "passage": passage, "explanation": explanation},
