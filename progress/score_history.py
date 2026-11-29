@@ -11,8 +11,9 @@ from django.db.models import Sum
 from assessments.baseline import scale
 from assessments.models import TestAttempt
 from planning.models import StudyProfile
+from planning.weekly_plan import length
 
-from .models import PracticeScore
+from .models import PracticeScore, StudyLog
 
 WEAKEST_TOPICS = 3
 # The chart is drawn on a 320 x 140 SVG: x from 30 to 290, y from 120 (lowest score) to 10 (highest).
@@ -124,3 +125,24 @@ def _chart(tests, user, exam, low, high):
         "label": f"Composite went from {points[0]['score']} to {points[-1]['score']} over {len(points)} tests"
         if len(points) > 1 else (f"Composite {points[0]['score']}" if points else "No scores yet"),
     }
+
+
+def study_time_by_section(user):
+    """Total minutes studied per exam section, in exam order, for the Test scores tab's "Study
+    time by subject" display. Empty when the student has no study logs yet. Hides Science when
+    the student's active profile has turned it off, same as the plan and drills already do."""
+    profile = StudyProfile.objects.filter(user=user, is_active=True).first()
+    rows = (
+        StudyLog.objects.filter(user=user)
+        .values("exam_section__name", "exam_section__display_order")
+        .annotate(minutes=Sum("actual_duration_minutes"))
+    )
+    if profile and not profile.include_science:
+        rows = rows.exclude(exam_section__name=StudyProfile.OPTIONAL_SECTION)
+    rows = sorted(rows, key=lambda r: r["exam_section__display_order"])
+    total = sum(r["minutes"] for r in rows)
+    return [
+        {"name": r["exam_section__name"], "label": length(r["minutes"]),
+         "percent": round(100 * r["minutes"] / total) if total else 0}
+        for r in rows
+    ]

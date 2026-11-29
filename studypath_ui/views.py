@@ -516,7 +516,10 @@ def chat(request):
 
 @pro_required
 def history_scores(request):
-    return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
+    return render(request, "studypath/history_scores.html", {
+        "h": score_history.history(request.user),
+        "study_time": score_history.study_time_by_section(request.user),
+    })
 
 
 @login_required

@@ -249,6 +249,40 @@ class HistoryScoresTests(AfterBaselineTestCase):
         self.assertContains(self.client.get(reverse("studypath:history")), reverse("studypath:history_scores"))
         self.assertContains(self.client.get(reverse("studypath:history_scores")), reverse("studypath:history"))
 
+    def test_study_time_by_subject_totals(self):
+        profile = StudyProfile.objects.get(user=self.user, is_active=True)
+        exam = profile.exam
+        math, reading, science = (exam.sections.get(name=n) for n in ("Math", "Reading", "Science"))
+        StudyLog.objects.create(user=self.user, exam_section=math, actual_duration_minutes=90)
+        StudyLog.objects.create(user=self.user, exam_section=math, actual_duration_minutes=30)
+        StudyLog.objects.create(user=self.user, exam_section=reading, actual_duration_minutes=60)
+        StudyLog.objects.create(user=self.user, exam_section=science, actual_duration_minutes=45)
+
+        page = self.client.get(reverse("studypath:history_scores"))
+        by_name = {s["name"]: s for s in page.context["study_time"]}
+        self.assertEqual(by_name["Math"]["label"], "2 hrs")
+        self.assertEqual(by_name["Reading"]["label"], "1 hr")
+        self.assertEqual(by_name["Science"]["label"], "45m")
+        self.assertEqual(by_name["Math"]["percent"], 53)    # 120 of 225 minutes
+        self.assertEqual(by_name["Reading"]["percent"], 27)  # 60 of 225
+        self.assertEqual(by_name["Science"]["percent"], 20)  # 45 of 225
+        self.assertContains(page, "Study time by subject")
+        self.assertContains(page, "2 hrs")
+
+        # Turning Science off hides it from the totals and percentages, same as the plan does.
+        profile.include_science = False
+        profile.save(update_fields=["include_science"])
+        study_time = self.client.get(reverse("studypath:history_scores")).context["study_time"]
+        self.assertEqual({s["name"] for s in study_time}, {"Math", "Reading"})
+        by_name = {s["name"]: s for s in study_time}
+        self.assertEqual(by_name["Math"]["percent"], 67)    # 120 of 180, Science excluded
+        self.assertEqual(by_name["Reading"]["percent"], 33)
+
+    def test_study_time_empty_state(self):
+        page = self.client.get(reverse("studypath:history_scores"))
+        self.assertEqual(page.context["study_time"], [])
+        self.assertContains(page, "No study time logged yet.")
+
 
 class DrillApiTests(AfterBaselineTestCase):
     """The practice page and its drill endpoints (start, answer, finish)."""
