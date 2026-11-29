@@ -75,7 +75,7 @@ TEST_ITEM = {"type": "test", "title": "Weekly timed practice test",
              "subtitle": "All sections, 2h 30m, timed", "status": "locked"}
 
 
-def path(sessions, today, upcoming=None, test_weekday=None, is_today_test=False):
+def path(sessions, today, upcoming=None, test_weekday=None, is_today_test=False, test_done_this_week=False):
     """Today's sessions, then each coming day's sessions, with the weekly test on its day.
 
     `is_today_test` is the dashboard's own next_test.is_today (see plan_backend._next_test):
@@ -83,13 +83,17 @@ def path(sessions, today, upcoming=None, test_weekday=None, is_today_test=False)
     today". When it's True, today's header shows even if the test day has no study sessions
     (it's excluded from study days), with an unlocked, clickable trophy node under it, instead
     of the trophy being pushed out to the end of the path after every later day.
+
+    `test_done_this_week` is the same next_test.done: whenever it's True, the trophy shows as
+    done (a check, like a finished session) instead of active or locked, wherever it would
+    otherwise appear, regardless of which day the finished attempt was actually taken on.
     """
     items = []
     if sessions or is_today_test:
         items.append({"type": "divider", "label": today.strftime("%A") + ", today", "today": True})
         items.extend(sessions)
         if is_today_test:
-            items.append({**TEST_ITEM, "status": "active"})
+            items.append({**TEST_ITEM, "status": "done" if test_done_this_week else "active"})
 
     days = dict(upcoming or [])
     test_date = None
@@ -100,7 +104,8 @@ def path(sessions, today, upcoming=None, test_weekday=None, is_today_test=False)
         items.append({"type": "divider", "label": day.strftime("%A")})
         items.extend(days[day])
         if day == test_date:
-            items.append(dict(TEST_ITEM))  # a future test day: still locked/display-only
+            # a future test day: still locked/display-only, unless this week's test is already done
+            items.append({**TEST_ITEM, "status": "done" if test_done_this_week else "locked"})
     return items
 
 

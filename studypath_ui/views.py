@@ -135,6 +135,7 @@ def _real_dashboard(request):
     data["path"] = real_sessions.path(
         sessions, today, upcoming=real_sessions.upcoming_items(plan, today),
         test_weekday=profile.practice_test_weekday, is_today_test=data["next_test"]["is_today"],
+        test_done_this_week=data["next_test"]["done"],
     )
     data["today"] = real_sessions.today_block(user, sessions, today)
     data["mascot"] = real_sessions.mascot(sessions)

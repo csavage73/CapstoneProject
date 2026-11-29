@@ -87,15 +87,15 @@
       </div>
     </section>
 
-    <section class="card count nt-card{% if not dashboard.next_test.is_today %} is-locked{% endif %}" aria-label="Next timed practice test">
+    <section class="card count nt-card{% if not dashboard.next_test.is_today or dashboard.next_test.done %} is-locked{% endif %}" aria-label="Next timed practice test">
       <button type="button" class="nt-trigger" id="nt-open" aria-haspopup="dialog" aria-controls="nt-dialog"
-        {% if not dashboard.next_test.is_today or not practice_test_options %}disabled{% endif %}>
+        {% if not dashboard.next_test.is_today or dashboard.next_test.done or not practice_test_options %}disabled{% endif %}>
         <span class="tile" style="background: var(--orange-tint); color: var(--orange);"><svg class="ico"><use href="#i-clock"/></svg></span>
         <span class="nt-text">
           <span class="big" id="nt-big" style="color: var(--orange); font-size: 20px;"></span>
           <span class="small" id="nt-small"></span>
         </span>
-        <span class="nt-lock" id="nt-lock" aria-hidden="true"{% if dashboard.next_test.is_today %} hidden{% endif %}><svg class="ico"><use href="#i-lock"/></svg></span>
+        <span class="nt-lock" id="nt-lock" aria-hidden="true"{% if dashboard.next_test.is_today and not dashboard.next_test.done %} hidden{% endif %}><svg class="ico"><use href="#i-lock"/></svg></span>
       </button>
     </section>
 

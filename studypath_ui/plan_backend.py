@@ -15,6 +15,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from assessments import baseline as baseline_exam
+from assessments.models import TestAttempt
 from catalog.models import Passage, Question
 from planning import weekly_plan
 from planning.models import StudyPlan, StudyProfile, StudyTask
@@ -131,16 +132,30 @@ def _test_minutes(profile):
     return full - 40 if profile.exam.code == "ACT" and not profile.include_science else full
 
 
-def _next_test(profile, today):
-    """`is_today` is the single source of truth for whether the dashboard's practice-test card
-    is clickable today; the template and JS both read it instead of re-deriving it."""
+def _timed_test_done_this_week(user, plan):
+    """Whether the student already has a finished timed practice test within the current plan
+    week (started from the dashboard trigger or the unlimited Practice page, either counts), so
+    the weekly-test card and trophy stop offering it again until the plan moves to a new week."""
+    if plan is None:
+        return False
+    return TestAttempt.objects.filter(
+        user=user, attempt_type=TestAttempt.AttemptType.TIMED_TEST,
+        completed_at__date__gte=plan.start_date, completed_at__date__lte=plan.end_date,
+    ).exists()
+
+
+def _next_test(profile, today, done_this_week=False):
+    """`is_today` says only whether today is the scheduled weekday; `done` is the separate,
+    single source of truth for whether this week's test is already finished. The template and
+    JS read both instead of re-deriving either."""
     if profile.practice_test_weekday is None:
-        return {"label": "Not scheduled", "duration_minutes": _test_minutes(profile), "is_today": False}, None
+        return {"label": "Not scheduled", "duration_minutes": _test_minutes(profile),
+                "is_today": False, "done": done_this_week}, None
     ahead = (profile.practice_test_weekday - today.weekday()) % 7
     day = today + timedelta(days=ahead)
     label = "Today" if ahead == 0 else DAY_NAMES[day.weekday()]
     return {"label": f"{label}, {day.strftime('%b')} {day.day}", "duration_minutes": _test_minutes(profile),
-            "is_today": ahead == 0}, day
+            "is_today": ahead == 0, "done": done_this_week}, day
 
 
 def _focus_section(plan):
@@ -237,12 +252,13 @@ def _build(request, ps):
         items.append({"type": "session", "id": s["id"], "title": s["title"], "kind": s["kind"],
                       "section": s["section"], "section_label": s["section_label"],
                       "minutes": s["minutes"], "status": status})
-    next_test, test_day = _next_test(profile, today)
+    done_this_week = _timed_test_done_this_week(user, plan)
+    next_test, test_day = _next_test(profile, today, done_this_week)
     if test_day is not None:
         items.append({"type": "divider", "label": next_test["label"]})
         items.append({"type": "test", "title": "Weekly timed practice test",
                       "subtitle": f"All sections, {weekly_plan.length(next_test['duration_minutes'])}, timed",
-                      "status": "locked"})
+                      "status": "done" if done_this_week else "locked"})
 
     # ---- numbers
     main_today = [s for s in sessions if s["kind"] == "main"]
