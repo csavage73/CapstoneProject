@@ -175,13 +175,13 @@ def study_time_timeline(user, since, today):
     if total_days <= TIMELINE_DAILY_LIMIT:
         for i in range(total_days):
             day = since + timedelta(days=i)
-            buckets.append({"start": day, "minutes": by_date.get(day, 0), "label": day.strftime("%b %-d")})
+            buckets.append({"start": day, "minutes": by_date.get(day, 0), "label": f"{day:%b} {day.day}"})
     else:
         start = since
         while start <= today:
             end = min(start + timedelta(days=6), today)
             minutes = sum(by_date.get(start + timedelta(days=i), 0) for i in range((end - start).days + 1))
-            buckets.append({"start": start, "minutes": minutes, "label": start.strftime("%b %-d")})
+            buckets.append({"start": start, "minutes": minutes, "label": f"{start:%b} {start.day}"})
             start = end + timedelta(days=1)
 
     if not any(b["minutes"] for b in buckets):

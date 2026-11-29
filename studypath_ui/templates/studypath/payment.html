@@ -1,6 +1,7 @@
 {% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: Start Pro</title>
@@ -11,9 +12,18 @@
 <style>
   /* Pro page: a locked look at the student's own first week, next to the unlock card. Scoped to .pp. */
   .pp, .pp * { box-sizing: border-box; }
-  body { background: #F3F8F6; }
-  .pp { --ink: #243532; --soft: #5F716D; --line: #DCE6E3; --green: #38BF70; --green-d: #2B9C55;
-        --blue: #2E9BE8; --blue-bg: #E1F0FC; --tint: #E3F6EA; --card: #fff; --orange: #FF8F3F;
+  /* Page-only colors. The shared ones (--ink, --line, --card, --green...) come from account-flow.css,
+     which also switches them for dark mode. */
+  :root { --af-page: #F3F8F6; --af-chip: #F1F5F4; --af-row: #FAFCFB; --af-lockink: #8FA19C; --af-track: #E6ECEA;
+          --af-test-line: #F2B27F; --af-test-bg: #FFF7EF; --af-test-ink: #B85B10; --af-test-chip: #FFE9D4; --af-err: #C0392B; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --af-page: var(--bg); --af-chip: #1F3335; --af-row: #172B2D; --af-lockink: #607C78; --af-track: #1F3335;
+          --af-test-line: #8A5A30; --af-test-bg: #3A2A1B; --af-test-ink: #FFA05C; --af-test-chip: #4A341F; --af-err: #FF7A7F; }
+  }
+  :root[data-theme="dark"] { --af-page: var(--bg); --af-chip: #1F3335; --af-row: #172B2D; --af-lockink: #607C78; --af-track: #1F3335;
+          --af-test-line: #8A5A30; --af-test-bg: #3A2A1B; --af-test-ink: #FFA05C; --af-test-chip: #4A341F; --af-err: #FF7A7F; }
+  body { background: var(--af-page); }
+  .pp { --soft: var(--ink-soft); --green-d: var(--green-edge); --blue-bg: var(--blue-tint); --tint: var(--green-tint);
         min-height: 100vh; padding: 26px 16px 48px; color: var(--ink); font-family: 'Nunito', Arial, sans-serif; }
   .pp [hidden] { display: none !important; }
   .pp-wrap { max-width: 1040px; margin: 0 auto; }
@@ -41,20 +51,20 @@
             border-radius: 14px; padding: 12px 14px; }
   .pp-day b { font-weight: 900; font-size: 16px; }
   .pp-day .nm { font-weight: 800; font-size: 15px; filter: blur(6px); user-select: none; -webkit-user-select: none; }
-  .pp-day .len { font-weight: 800; font-size: 13.5px; color: var(--soft); background: #F1F5F4; border-radius: 999px; padding: 4px 10px; }
+  .pp-day .len { font-weight: 800; font-size: 13.5px; color: var(--soft); background: var(--af-chip); border-radius: 999px; padding: 4px 10px; }
   .pp-sec { font-weight: 900; font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin: 14px 0 8px; }
   .pp-day .nm { filter: none; user-select: auto; -webkit-user-select: auto; }
-  .pp-wk { display: grid; grid-template-columns: 70px minmax(0, 1fr) 24px; align-items: center; gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #FAFCFB; }
+  .pp-wk { display: grid; grid-template-columns: 70px minmax(0, 1fr) 24px; align-items: center; gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--af-row); }
   .pp-wk b { font-weight: 900; font-size: 15px; }
   .pp-wk .nm { font-weight: 800; font-size: 15px; filter: blur(6px); user-select: none; -webkit-user-select: none; }
-  .pp-wk .lk { color: #8FA19C; display: grid; place-items: center; }
+  .pp-wk .lk { color: var(--af-lockink); display: grid; place-items: center; }
   .pp-wk .lk svg { width: 19px; height: 19px; }
   .pp-more { margin: 2px 4px 0; font-weight: 800; font-size: 14px; color: var(--soft); }
-  .pp-day.test { border-style: dashed; border-color: #F2B27F; background: #FFF7EF; }
-  .pp-day.test .len { color: #B85B10; background: #FFE9D4; }
+  .pp-day.test { border-style: dashed; border-color: var(--af-test-line); background: var(--af-test-bg); }
+  .pp-day.test .len { color: var(--af-test-ink); background: var(--af-test-chip); }
   .pp-lock { display: flex; align-items: center; gap: 12px; margin-top: 12px; background: var(--blue-bg); border-radius: 16px; padding: 12px 14px;
              font-weight: 900; font-size: 15px; line-height: 1.3; }
-  .pp-lock .ring { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #fff; color: var(--blue); display: grid; place-items: center; }
+  .pp-lock .ring { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--card); color: var(--blue); display: grid; place-items: center; }
   .pp-lock .ring svg { width: 21px; height: 21px; }
   .pp-lock small { display: block; font-weight: 700; font-size: 13px; color: var(--soft); }
 
@@ -65,7 +75,7 @@
   .pp-score .big { font-weight: 900; font-size: 34px; color: var(--green-d); line-height: 1; }
   .pp-bar .t { display: flex; justify-content: space-between; font-weight: 800; font-size: 14.5px; }
   .pp-bar .t span:last-child { color: var(--soft); }
-  .pp-bar .trk { height: 12px; border-radius: 6px; background: #E6ECEA; overflow: hidden; margin-top: 6px; }
+  .pp-bar .trk { height: 12px; border-radius: 6px; background: var(--af-track); overflow: hidden; margin-top: 6px; }
   .pp-bar .trk i { display: block; height: 100%; border-radius: 6px; background: var(--green); }
   .pp-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; font-weight: 800; font-size: 15px; }
 
@@ -74,8 +84,8 @@
   .pp-dw { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .pp-dewey { width: 68px; height: 68px; flex: none; border-radius: 50%; background: var(--tint); display: grid; place-items: center; }
   .pp-dewey svg { width: 58px; height: 58px; display: block; }
-  .pp-bubble { position: relative; background: #fff; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 13px; font-weight: 800; font-size: 14.5px; line-height: 1.3; }
-  .pp-bubble::before { content: ""; position: absolute; left: -8px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: #fff;
+  .pp-bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 8px 13px; font-weight: 800; font-size: 14.5px; line-height: 1.3; }
+  .pp-bubble::before { content: ""; position: absolute; left: -8px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: var(--card);
                        border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); transform: rotate(45deg); }
   .pp-buy h2 { font-size: 26px; font-weight: 900; margin: 0 0 2px; }
   .pp-price { font-size: 40px; font-weight: 900; line-height: 1.15; min-height: 46px; }
@@ -86,11 +96,11 @@
                       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .pp .chk { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
   .pp .chk input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--green-d); }
-  .pp .has-err .chk { color: #C0392B; }
-  .pp .err { color: #C0392B; font-weight: 800; font-size: 14px; margin: 6px 0 0; }
+  .pp .has-err .chk { color: var(--af-err); }
+  .pp .err { color: var(--af-err); font-weight: 800; font-size: 14px; margin: 6px 0 0; }
   .pp .err:empty { display: none; }
   .pp-btn { width: 100%; height: 56px; margin-top: 14px; border: 0; border-bottom: 5px solid var(--green-d); border-radius: 16px; background: var(--green);
-            color: #fff; font: 900 16px 'Nunito', Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+            color: var(--on-solid); font: 900 16px 'Nunito', Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
   .pp-btn:active { transform: translateY(2px); border-bottom-width: 3px; }
   .pp-btn[disabled] { opacity: .7; cursor: default; }
   .pp-status { margin: 10px 0 0; font-weight: 800; font-size: 14.5px; color: var(--ink); text-align: center; }
@@ -183,12 +193,6 @@
         </div>
         <button class="pp-btn" id="submit" type="submit">{% if price %}Pay {{ price }}{% else %}Continue to payment{% endif %}</button>
       </form>
-      {% if debug %}
-      <form method="post" action="{% url 'studypath:demo_skip_payment' %}" style="margin-top:14px;text-align:center">
-        {% csrf_token %}
-        <button type="submit" style="background:none;border:2px dashed #b0b0b0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;color:#777;cursor:pointer">Skip payment (demo only)</button>
-      </form>
-      {% endif %}
       <p class="pp-status" id="status" role="status"></p>
       <p class="pp-note">You’ll enter your card on Stripe’s secure checkout. Cancel anytime from your profile.</p>
 

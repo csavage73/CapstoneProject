@@ -1,6 +1,7 @@
 {% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>/*sp_theme_boot*/try{var t=localStorage.getItem("sp_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StudyPath: Tell us about you</title>
@@ -11,9 +12,15 @@
 <style>
   /* About you, single-card layout. Everything is scoped to .ay so it cannot leak into other pages. */
   .ay, .ay * { box-sizing: border-box; }
-  body { background: #F3F8F6; }
-  .ay { --ink: #243532; --soft: #5F716D; --line: #DCE6E3; --green: #38BF70; --green-d: #2B9C55;
-        --blue: #2E9BE8; --blue-bg: #E1F0FC; --tint: #E3F6EA; --card: #fff;
+  /* Page-only colors. The shared ones (--ink, --line, --card, --green...) come from account-flow.css,
+     which also switches them for dark mode. */
+  :root { --af-page: #F3F8F6; --af-err: #C0392B; --af-err-line: #E88C84; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --af-page: var(--bg); --af-err: #FF7A7F; --af-err-line: #A8484C; }
+  }
+  :root[data-theme="dark"] { --af-page: var(--bg); --af-err: #FF7A7F; --af-err-line: #A8484C; }
+  body { background: var(--af-page); }
+  .ay { --soft: var(--ink-soft); --green-d: var(--green-edge); --blue-bg: var(--blue-tint); --tint: var(--green-tint);
         min-height: 100vh; padding: 28px 16px 48px; color: var(--ink); font-family: 'Nunito', Arial, sans-serif; }
   .ay-wrap { max-width: 600px; margin: 0 auto; }
   .ay-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
@@ -39,7 +46,7 @@
   .ay-face { position: relative; cursor: pointer; text-align: center; }
   .ay-face input, .ay-year input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
   .ay-face .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 7px; border: 2px solid var(--line);
-                   border-bottom-width: 4px; border-radius: 16px; background: #fff; transition: transform .12s; }
+                   border-bottom-width: 4px; border-radius: 16px; background: var(--card); transition: transform .12s; }
   .ay-face .tile svg { width: 100%; max-width: 58px; aspect-ratio: 1; background: var(--tint); border-radius: 50%; }
   .ay-face .nm { font-weight: 800; font-size: 12.5px; }
   .ay-face:hover .tile { transform: translateY(-2px); }
@@ -47,31 +54,31 @@
   .ay-face input:focus-visible + .tile, .ay-year input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
   .ay-saved:empty { display: none; }
   .ay-saved { margin: 10px 0 0; font-weight: 800; font-size: 14px; color: var(--green-d); }
-  .ay-saved.bad { color: #C0392B; }
+  .ay-saved.bad { color: var(--af-err); }
 
   /* year in school */
   .ay-years { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .ay-year { position: relative; cursor: pointer; }
   .ay-year span { display: flex; align-items: center; justify-content: center; min-height: 52px; border: 2px solid var(--line); border-bottom-width: 4px;
-                  border-radius: 14px; background: #fff; font-weight: 800; font-size: 16px; transition: transform .12s; }
+                  border-radius: 14px; background: var(--card); font-weight: 800; font-size: 16px; transition: transform .12s; }
   .ay-year:hover span { transform: translateY(-2px); }
   .ay-year input:checked + span { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
-  .has-err .ay-year span { border-color: #E88C84; }
-  .ay .err { color: #C0392B; font-weight: 800; font-size: 14px; margin: 8px 0 0; min-height: 0; }
+  .has-err .ay-year span { border-color: var(--af-err-line); }
+  .ay .err { color: var(--af-err); font-weight: 800; font-size: 14px; margin: 8px 0 0; min-height: 0; }
   .ay .err:empty { display: none; }
 
   .ay input[type=text] { width: 100%; height: 52px; padding: 0 16px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px;
-                         font: 700 16px 'Nunito', Arial, sans-serif; color: var(--ink); background: #fff; }
+                         font: 700 16px 'Nunito', Arial, sans-serif; color: var(--ink); background: var(--card); }
   .ay input[type=text]:focus { outline: none; border-color: var(--blue); }
   .ay .hint { color: var(--soft); font-weight: 700; font-size: 13.5px; margin: 10px 0 0; }
 
   .ay-actions { display: grid; gap: 10px; margin-top: 4px; }
   .ay-btn, .ay-btn-alt { width: 100%; height: 54px; border-radius: 16px; font: 900 16px 'Nunito', Arial, sans-serif; letter-spacing: .06em;
                          text-transform: uppercase; cursor: pointer; }
-  .ay-btn { border: 0; border-bottom: 5px solid var(--green-d); background: var(--green); color: #fff; }
+  .ay-btn { border: 0; border-bottom: 5px solid var(--green-d); background: var(--green); color: var(--on-solid); }
   .ay-btn:active { transform: translateY(2px); border-bottom-width: 3px; }
   .ay-btn[disabled] { opacity: .7; cursor: default; }
-  .ay-btn-alt { border: 2px solid var(--line); border-bottom-width: 5px; background: #fff; color: var(--blue); }
+  .ay-btn-alt { border: 2px solid var(--line); border-bottom-width: 5px; background: var(--card); color: var(--blue); }
 
   .ay-dewey.hop { animation: ay-hop .5s ease; }
   .ay-dewey.shake { animation: ay-shake .4s ease; }

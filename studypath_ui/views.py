@@ -214,7 +214,6 @@ def payment(request):
         "interval": INTERVALS.get(plan.billing_interval, plan.billing_interval) if plan else None,
         "attempt": attempt,
         "results": baseline_exam.results(attempt) if attempt else None,
-        "debug": settings.DEBUG,
     })
 
 
