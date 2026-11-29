@@ -519,6 +519,26 @@ def history_scores(request):
     return render(request, "studypath/history_scores.html", {"h": score_history.history(request.user)})
 
 
+@pro_required
+def history_study_time(request):
+    """The Study time tab: minutes by subject and over time, for a student-chosen date range
+    (default 30 days). Both read from the same range so the bars and the chart always agree."""
+    try:
+        days = int(request.GET.get("range", score_history.DEFAULT_STUDY_TIME_RANGE))
+    except ValueError:
+        days = score_history.DEFAULT_STUDY_TIME_RANGE
+    if days not in score_history.STUDY_TIME_RANGES:
+        days = score_history.DEFAULT_STUDY_TIME_RANGE
+    today = timezone.localdate()
+    since = today - timedelta(days=days - 1)
+    return render(request, "studypath/history_study_time.html", {
+        "range_days": days,
+        "ranges": score_history.STUDY_TIME_RANGES,
+        "study_time": score_history.study_time_by_section(request.user, since=since),
+        "timeline": score_history.study_time_timeline(request.user, since, today),
+    })
+
+
 @login_required
 def test_results(request, attempt_id):
     """The detailed results for one finished test (diagnostic or weekly practice test)."""

@@ -13,6 +13,7 @@
     <nav class="hs-tabs" aria-label="History view">
       <a href="{% url 'studypath:history' %}">Calendar</a>
       <a href="{% url 'studypath:history_scores' %}" aria-current="page">Test scores</a>
+      <a href="{% url 'studypath:history_study_time' %}">Study time</a>
     </nav>
 
     {% if not h.tests %}

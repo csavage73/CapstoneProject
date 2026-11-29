@@ -1,0 +1,62 @@
+{% extends "studypath/base.html" %}
+{% block title %}Study time{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include "studypath/_nav.html" with current="history" %}
+  <main class="center">
+    <div class="topbar">
+      <a class="logo" href="{% url 'studypath:dashboard' %}" aria-label="StudyPath home">StudyPath</a>
+      <div class="chips"><a class="chip pf" href="{% url 'studypath:profile' %}" aria-label="Profile and settings"><svg class="ico-av" viewBox="0 0 100 100" aria-hidden="true"><use href="#{% firstof request.user.avatar "dw-happy" %}"/></svg></a></div>
+    </div>
+
+    <h1 class="hs-title">History</h1>
+    <nav class="hs-tabs" aria-label="History view">
+      <a href="{% url 'studypath:history' %}">Calendar</a>
+      <a href="{% url 'studypath:history_scores' %}">Test scores</a>
+      <a href="{% url 'studypath:history_study_time' %}" aria-current="page">Study time</a>
+    </nav>
+
+    <nav class="hs-tabs" aria-label="Date range">
+      {% for days, name in ranges.items %}
+        <a href="?range={{ days }}"{% if days == range_days %} aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if not study_time %}
+      <section class="card">
+        <h2>No study time logged in this range</h2>
+        <p class="goal-note">Finish a session and it will show up here.</p>
+      </section>
+    {% else %}
+      <section class="card bx-break">
+        <h2>Study time by subject</h2>
+        <ul>
+          {% for s in study_time %}
+            <li>
+              <div class="goal-head"><b>{{ s.name }}</b><span>{{ s.label }}</span></div>
+              {% comment %}
+              Same fixed section colors as the Test scores tab's own bars: English green (the
+              bar's own default), Math blue, Reading orange, Science purple.
+              {% endcomment %}
+              <div class="bar{% if s.name == "Math" %} blue{% elif s.name == "Reading" %} orange{% elif s.name == "Science" %} purple{% endif %}"><i style="width: {{ s.percent }}%"></i></div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="card bx-break">
+        <h2>Study time over time</h2>
+        <p class="goal-note">{% if timeline|length > 14 %}Total minutes per week.{% else %}Total minutes per day.{% endif %}</p>
+        <div class="st-chart" role="img" aria-label="Study minutes over the selected range">
+          {% for b in timeline %}
+            <div class="st-bar-col">
+              <div class="st-bar" style="height: {{ b.percent }}%" title="{{ b.label }}: {{ b.minutes }} min"></div>
+              <span class="st-bar-label">{{ b.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
