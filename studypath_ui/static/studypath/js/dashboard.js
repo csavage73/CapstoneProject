@@ -92,10 +92,13 @@
           '<div class="plabel"><div class="ptitle">' + esc(it.title) + '</div><div class="psub">' + sub + '</div></div></li>';
       } else if (it.type === 'test') {
         var active = it.status === 'active';
+        var done = it.status === 'done';
         var trophy = active
           ? '<button class="node chest active" type="button" id="nt-open-path" aria-haspopup="dialog" aria-controls="nt-dialog" aria-label="' +
             esc(it.title) + ', ' + esc(it.subtitle) + '">' + ICON('i-trophy') + '</button>'
-          : '<div class="node chest locked" aria-hidden="true">' + ICON('i-trophy') + '</div>';
+          : done
+            ? '<div class="node" aria-hidden="true">' + ICON('i-check') + '</div>'
+            : '<div class="node chest locked" aria-hidden="true">' + ICON('i-trophy') + '</div>';
         html += '<li class="pnode' + (active ? '' : ' is-locked') + '" style="--x: 0px">' + trophy +
           '<div class="plabel"><div class="ptitle">' + esc(it.title) + '</div><div class="psub">' + esc(it.subtitle) + '</div></div></li>';
       }
@@ -184,21 +187,27 @@
     var dateLabel = new Date(ex.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
     $('cd-small').textContent = 'until your ' + ex.name + ' on ' + dateLabel;
 
-    $('nt-big').textContent = s.next_test.label;
-    $('nt-small').textContent = 'Next timed practice test, ' + fmtMins(s.next_test.duration_minutes);
+    if (s.next_test.done) {
+      $('nt-big').textContent = 'Completed';
+      $('nt-small').textContent = "This week's timed practice test is done.";
+    } else {
+      $('nt-big').textContent = s.next_test.label;
+      $('nt-small').textContent = 'Next timed practice test, ' + fmtMins(s.next_test.duration_minutes);
+    }
     renderNextTest(s.next_test);
     renderScore(s.score);
   }
 
-  /* Keeps the "Next timed practice test" card's clickable/locked state in sync with is_today,
-     in case a render happens (after finishing a session) while the card is on screen. The dialog
-     itself only exists in the DOM when the server had real length options to offer. */
+  /* Keeps the "Next timed practice test" card's clickable/locked/done state in sync with
+     is_today and done, in case a render happens (after finishing a session) while the card is
+     on screen. The dialog itself only exists in the DOM when the server had real length
+     options to offer. */
   var ntOpen = $('nt-open'), ntLock = $('nt-lock');
   function renderNextTest(nt) {
     if (!ntOpen) return;
-    var clickable = nt.is_today && !!$('nt-dialog');
+    var clickable = nt.is_today && !nt.done && !!$('nt-dialog');
     ntOpen.disabled = !clickable;
-    ntLock.hidden = nt.is_today;
+    ntLock.hidden = clickable;
   }
 
   /* ----------------------------------------------- session (question) screen */

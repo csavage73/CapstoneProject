@@ -856,6 +856,25 @@ class DashboardPracticeTestCardTests(TestCase):
         self.assertEqual(trophies[0]["status"], "locked")
         self.assertFalse(any(it.get("today") for it in items[items.index(trophies[0]):]))
 
+    def test_card_and_trophy_show_done_once_this_weeks_test_is_finished(self):
+        today = timezone.localdate().weekday()
+        self.set_test_day(today)
+
+        attempt = baseline.start(self.user, baseline.baseline_exam(), "short", baseline.PRACTICE_TEST)
+        baseline.finish(attempt)
+
+        page = self.client.get(reverse("studypath:dashboard"))
+        self.assertIn("disabled", self.nt_open_tag(page))
+        self.assertTrue(self.dashboard_state(page)["next_test"]["done"])
+
+        trophies = [i for i in self.path_items(page) if i["type"] == "test"]
+        self.assertEqual(len(trophies), 1)
+        self.assertEqual(trophies[0]["status"], "done")
+
+        # The unlimited Practice page flow itself must stay unaffected: starting another timed
+        # practice test is not blocked just because this week's one is already finished.
+        self.assertIsNotNone(baseline.start(self.user, baseline.baseline_exam(), "short", baseline.PRACTICE_TEST))
+
     def test_no_trophy_node_when_no_test_day_is_scheduled(self):
         self.profile.practice_test_weekday = None
         self.profile.save(update_fields=["practice_test_weekday"])
@@ -919,6 +938,11 @@ class MoodCheckinTests(AfterBaselineTestCase):
 
     def test_logging_with_it_off_saves_fine(self):
         self.set_mood_checkin(False)
+        # Every weekday is a study day, so there's always a "current" session today regardless
+        # of which day of the week the suite happens to run on.
+        self.profile.weekly_availability = {str(d): 60 for d in range(7)}
+        self.profile.save(update_fields=["weekly_availability"])
+        weekly_plan.build_week_plan(self.user)
         plan = weekly_plan.active_plan(self.user)
         current = next(s for s in real_sessions.session_items(plan, timezone.localdate()) if s["status"] == "current")
         r = self.client.post(reverse("studypath:log_save"), json.dumps({
