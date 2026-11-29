@@ -1204,6 +1204,32 @@ class FeedbackTests(AfterBaselineTestCase):
         self.assertRedirects(r, reverse("login") + "?next=" + url, fetch_redirect_response=False)
         self.assertFalse(SupportMessage.objects.exists())
 
+    def test_student_sees_their_own_past_messages_newest_first(self):
+        first = SupportMessage.objects.create(
+            user=self.user, subject="An idea or feedback", message="First message."
+        )
+        first.created_at = timezone.now() - timedelta(minutes=5)
+        first.save(update_fields=["created_at"])
+        SupportMessage.objects.create(user=self.user, subject="Something is not working", message="Second message.")
+
+        page = self.client.get(reverse("studypath:profile"))
+        self.assertContains(page, "Your past messages")
+        self.assertContains(page, "First message.")
+        self.assertContains(page, "Second message.")
+        self.assertEqual([m.message for m in page.context["past_messages"]], ["Second message.", "First message."])
+
+    def test_never_shows_another_students_messages(self):
+        other = User.objects.create_user(email="otherfeedback@example.com", password="studypath123")
+        SupportMessage.objects.create(user=other, subject="An idea or feedback", message="Someone else's secret.")
+
+        page = self.client.get(reverse("studypath:profile"))
+        self.assertNotContains(page, "Someone else's secret.")
+        self.assertEqual(list(page.context["past_messages"]), [])
+
+    def test_empty_state_when_no_messages_sent(self):
+        page = self.client.get(reverse("studypath:profile"))
+        self.assertContains(page, "You haven't sent any messages yet.")
+
 
 class TemplateCommentTests(SimpleTestCase):
     """Django's {# ... #} comment tag only comments out its own line: anything after the first

@@ -541,6 +541,10 @@
   .msg.bad { color: var(--red); font-weight: 800; }
   .rowset { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 2px solid var(--line); }
   .rowset:first-of-type { border-top: 0; }
+  .pm-row { padding: 14px 0; border-top: 2px solid var(--line); }
+  .pm-row:first-of-type { border-top: 0; }
+  .pm-row .pm-date { display: block; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); margin-bottom: 4px; }
+  .pm-row p { margin: 0; white-space: pre-wrap; }
   .rowset .t b { display: block; font-size: 15.5px; }
   .rowset .t span { display: block; font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; max-width: 52ch; }
   .switch { flex-shrink: 0; position: relative; width: 54px; height: 32px; border-radius: 16px; border: 0; padding: 0; cursor: pointer; background: var(--lock-edge); transition: background .15s; }
@@ -839,6 +843,18 @@
         <div class="full"><label class="fl" for="fbm">Message</label><textarea class="inp" id="fbm" rows="4" maxlength="1000" style="resize:vertical"></textarea><p class="msg" id="fb-m" role="status"></p></div>
       </div>
       <div class="actions"><button type="button" class="startbtn sm" id="fb-send">Send</button></div>
+
+      <p class="fl" style="margin-top:22px">Your past messages</p>
+      {% if not past_messages %}
+        <p class="goal-note">You haven't sent any messages yet.</p>
+      {% else %}
+        {% for m in past_messages %}
+          <div class="pm-row">
+            <span class="pm-date">{{ m.created_at|date:"M j, Y" }}</span>
+            <p>{{ m.message }}</p>
+          </div>
+        {% endfor %}
+      {% endif %}
     </section>
 
     <!-- SESSION + DANGER -->

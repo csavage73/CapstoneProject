@@ -725,7 +725,9 @@ def profile(request):
     sp = StudyProfile.objects.filter(user=request.user, is_active=True).order_by("-id").first()
     ctx = {"plan_exam_date": "", "plan_lo": 20, "plan_hi": 24, "plan_hours": "6", "plan_test_day": None,
            "plan_init": {"exam": "ACT", "hours": 6, "availability": {}, "science": True},
-           "ask_mood": True, "science_needs_data": False}
+           "ask_mood": True, "science_needs_data": False,
+           # Newest first (SupportMessage's own default ordering); strictly this user's own, never anyone else's.
+           "past_messages": SupportMessage.objects.filter(user=request.user)}
     if sp:
         target = int(sp.target_score)
         hours = f"{sp.weekly_study_hours.normalize():f}"
