@@ -1171,6 +1171,13 @@ class RealSessionsTests(AfterBaselineTestCase):
         r = self.client.post(reverse("studypath:session_start", args=[self.second.id]))
         self.assertEqual(r.status_code, 403)
 
+    def test_a_merged_60_minute_session_gets_10_questions_not_5(self):
+        self.first.planned_duration_minutes = 60
+        self.first.save(update_fields=["planned_duration_minutes"])
+        r = self.client.post(reverse("studypath:session_start", args=[self.first.id]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["session"]["questions"]), 10)
+
 
 class FeedbackTests(AfterBaselineTestCase):
     """Profile's Help and feedback form (not paywalled: login is enough)."""
