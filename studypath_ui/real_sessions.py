@@ -21,6 +21,7 @@ from assessments import practice as drills
 from assessments.models import QuestionResponse, TestAttempt
 from catalog.models import Topic
 from planning.models import StudyTask
+from planning.weekly_plan import BLOCK_MINUTES
 from progress.models import StudyLog
 
 KEY = "sp_real"          # Django-session key: which attempt belongs to which task, banked seconds
@@ -154,7 +155,11 @@ def start(request, plan, task_id):
     if topic is None:
         return None
 
-    attempt = drills.start_drill(request.user, topic)
+    # weekly_plan merges same-topic blocks into one longer session, so a 60 or 90 minute
+    # session gets proportionally more questions than the drills.DRILL_SIZE default (its
+    # rate for one BLOCK_MINUTES block), instead of the same handful either way.
+    size = max(1, round(task.planned_duration_minutes / BLOCK_MINUTES * drills.DRILL_SIZE))
+    attempt = drills.start_drill(request.user, topic, size=size)
     if attempt is None:
         return None
 
