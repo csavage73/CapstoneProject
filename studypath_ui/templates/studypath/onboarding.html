@@ -691,11 +691,6 @@
       S.date = null; dateIn.setAttribute('aria-invalid', 'true'); m.className = 'msg bad'; m.textContent = 'Pick a date at least a week away.';
       say('dw-stressed', "That's a bit too soon!", true); validate(); return;
     }
-    if (d.getDay() !== 6) {
-      S.date = null; dateIn.setAttribute('aria-invalid', 'true'); m.className = 'msg bad';
-      m.textContent = 'ACT test dates are on Saturdays. Pick a Saturday.';
-      say('dw-focused', 'ACT tests are on Saturdays.', true); validate(); return;
-    }
     S.date = d;
     m.textContent = longDate(d) + ' is ' + w + (w === 1 ? ' week' : ' weeks') + ' away.' + (w < 3 ? ' Short runway, so we will pack your plan tightly.' : w > 12 ? ' Plenty of time to build habits.' : ' Good runway!');
     say(w < 3 ? 'dw-focused' : 'dw-confident', w < 3 ? "Short runway! Let's focus." : w + ' weeks. We can do a lot with that!', true); validate();
